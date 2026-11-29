@@ -1,8 +1,51 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Profile } from "@/lib/types";
+
+/**
+ * Browser speech recognition. Supports Urdu ("ur-PK") and English.
+ * Falls back silently if the browser lacks SpeechRecognition.
+ */
+function useSpeech(onText: (text: string) => void, lang: string) {
+  const [live, setLive] = useState(false);
+  const [supported, setSupported] = useState(true);
+  const recRef = useRef<any>(null);
+  useEffect(() => {
+    const SR = (globalThis as any).SpeechRecognition || (globalThis as any).webkitSpeechRecognition;
+    if (!SR) setSupported(false);
+  }, []);
+  function toggle() {
+    const SR = (globalThis as any).SpeechRecognition || (globalThis as any).webkitSpeechRecognition;
+    if (!SR) return;
+    if (live) {
+      recRef.current?.stop();
+      setLive(false);
+      return;
+    }
+    const rec = new SR();
+    rec.lang = lang;
+    rec.interimResults = true;
+    rec.continuous = true;
+    let final = "";
+    rec.onresult = (e: any) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) final += r[0].transcript + " ";
+        else interim += r[0].transcript;
+      }
+      onText((final + interim).trim());
+    };
+    rec.onend = () => setLive(false);
+    rec.onerror = () => setLive(false);
+    recRef.current = rec;
+    rec.start();
+    setLive(true);
+  }
+  return { live, supported, toggle };
+}
 
 export default function ProfileForm({ initial }: { initial: Profile }) {
   const router = useRouter();
@@ -10,8 +53,12 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const [voiceLang, setVoiceLang] = useState<"ur-PK" | "en-US">("en-US");
 
   const update = <K extends keyof Profile>(k: K, v: Profile[K]) => setP((old) => ({ ...old, [k]: v }));
+
+  const achSpeech = useSpeech((t) => update("achievements", t), voiceLang);
+  const goalSpeech = useSpeech((t) => update("goals", t), voiceLang);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -30,13 +77,29 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
     }
     setSaved(true);
     router.refresh();
-    setTimeout(() => setSaved(false), 1500);
+    setTimeout(() => setSaved(false), 2000);
   }
+
+  const showVoice = achSpeech.supported;
 
   return (
     <form className="panel form" onSubmit={save}>
       {saved && <div className="banner ok full">Saved. The feed just updated.</div>}
       {errors.length > 0 && <div className="banner danger full">{errors.join(". ")}</div>}
+
+      {showVoice && (
+        <div className="full" style={{ display: "flex", alignItems: "center", gap: 10, padding: 12, background: "var(--bg-elev)", border: "1px solid var(--line)", borderRadius: 10 }}>
+          <span className="hint" style={{ fontSize: 13, color: "var(--muted)" }}>Voice input language</span>
+          <label className="check" style={{ padding: "6px 10px", gap: 6 }}>
+            <input type="radio" name="vl" checked={voiceLang === "en-US"} onChange={() => setVoiceLang("en-US")} />
+            English
+          </label>
+          <label className="check" style={{ padding: "6px 10px", gap: 6 }}>
+            <input type="radio" name="vl" checked={voiceLang === "ur-PK"} onChange={() => setVoiceLang("ur-PK")} />
+            اردو
+          </label>
+        </div>
+      )}
 
       <label>Full name
         <input value={p.name} onChange={(e) => update("name", e.target.value)} required />
@@ -69,21 +132,37 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
       <label className="full">Skills <span className="hint">Comma-separated. The matcher reads them literally.</span>
         <input value={p.skills.join(", ")} onChange={(e) => update("skills", e.target.value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))} placeholder="python, react, sql, research, leadership" />
       </label>
-      <label className="full">Languages <span className="hint">Include English if you work in it.</span>
+      <label className="full">Languages
         <input value={p.languages.join(", ")} onChange={(e) => update("languages", e.target.value.split(",").map((s) => s.trim()).filter(Boolean))} placeholder="English, Urdu" />
       </label>
-      <label className="full">A concrete achievement <span className="hint">One or two sentences. The agent quotes it in your statement.</span>
+      <label className="full">
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>A concrete achievement <span className="hint">The agent quotes this in your statement.</span></span>
+          {showVoice && (
+            <button type="button" className={`voice${achSpeech.live ? " live" : ""}`} onClick={achSpeech.toggle}>
+              {achSpeech.live ? "Listening…" : voiceLang === "ur-PK" ? "بولیں" : "Speak"}
+            </button>
+          )}
+        </span>
         <textarea value={p.achievements} onChange={(e) => update("achievements", e.target.value)} placeholder="Built a donation-tracking app used by three local charities, handling about 400 records a month." />
       </label>
-      <label className="full">Your goals
+      <label className="full">
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span>Your goals</span>
+          {showVoice && (
+            <button type="button" className={`voice${goalSpeech.live ? " live" : ""}`} onClick={goalSpeech.toggle}>
+              {goalSpeech.live ? "Listening…" : voiceLang === "ur-PK" ? "بولیں" : "Speak"}
+            </button>
+          )}
+        </span>
         <textarea value={p.goals} onChange={(e) => update("goals", e.target.value)} placeholder="I want to build data tools for small organisations in Pakistan and lead a team doing it at scale." />
       </label>
       <div className="full check">
         <input id="need" type="checkbox" checked={p.financialNeed} onChange={(e) => update("financialNeed", e.target.checked)} />
-        <label htmlFor="need" style={{ display: "inline" }}>I would qualify for need-based support</label>
+        <label htmlFor="need" style={{ display: "inline", textTransform: "none", letterSpacing: "normal", fontSize: 14.5, color: "var(--ink)", fontWeight: 500 }}>I would qualify for need-based support</label>
       </div>
       <div className="full actions" style={{ justifyContent: "flex-end" }}>
-        <button className="btn primary" disabled={saving}>{saving ? "Saving…" : "Save profile"}</button>
+        <button className="btn primary" disabled={saving}>{saving ? "Saving…" : "Save profile →"}</button>
       </div>
     </form>
   );
