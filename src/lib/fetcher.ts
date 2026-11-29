@@ -48,7 +48,7 @@ export async function fetchFeed(source: Source, timeoutMs = 10000): Promise<RssI
   try {
     const res = await fetch(source.url, {
       signal: ctrl.signal,
-      headers: { "user-agent": "Khamyabi/1.0 opportunity agent" },
+      headers: { "user-agent": "Qadam/1.0 opportunity agent" },
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const xml = await res.text();

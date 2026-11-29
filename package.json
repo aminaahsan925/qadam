@@ -1,8 +1,8 @@
 {
-  "name": "road-to-khamyabi",
+  "name": "road-to-qadam",
   "version": "0.1.0",
   "private": true,
-  "description": "Khamyabi: an AI opportunity agent that finds scholarships, jobs and fellowships a student qualifies for and drafts ready-to-submit applications.",
+  "description": "Qadam: an AI opportunity agent that finds scholarships, jobs and fellowships a student qualifies for and drafts ready-to-submit applications.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

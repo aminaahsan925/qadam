@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     return new NextResponse(Buffer.from(bytes), {
       headers: {
         "content-type": "application/zip",
-        "content-disposition": `attachment; filename="khamyabi-applications.zip"`,
+        "content-disposition": `attachment; filename="qadam-applications.zip"`,
       },
     });
   }
