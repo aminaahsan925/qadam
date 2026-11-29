@@ -25,7 +25,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
         </div>
         <div className="masthead-bar">
           <Link href="/feed" className="brand-title" style={{ color: "var(--ink)" }}>
-            <span className="brand-mark"><span>Q</span></span>
+            <span className="brand-mark"><span className="ur">قدم</span></span>
             <span>
               <span className="brand-name">Qadam</span>
               <div className="brand-tag">Opportunity agent</div>

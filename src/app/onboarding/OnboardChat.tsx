@@ -65,7 +65,7 @@ export default function OnboardChat({ name }: { name: string }) {
   return (
     <main className="onboard-wrap">
       <div className="onboard-head">
-        <div className="brand-mark"><span>Q</span></div>
+        <div className="brand-mark"><span className="ur">قدم</span></div>
         <div>
           <div className="brand-name">Qadam · First conversation</div>
           <div className="brand-tag">Step {Math.min(stepIdx + 1, STEPS.length - 1)} of {STEPS.length - 1}</div>

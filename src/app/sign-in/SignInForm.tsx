@@ -62,7 +62,7 @@ export default function SignInForm() {
             animate={{ scale: 1, opacity: 1, rotate: 0 }}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           >
-            <span>Q</span>
+            <span className="ur">قدم</span>
           </motion.span>
           <div>
             <div className="brand-name">Qadam</div>

@@ -102,7 +102,7 @@ export default function Chat() {
               <header className="chat-head">
                 <div>
                   <div className="chat-brand">
-                    <span className="brand-mark"><span>Q</span></span>
+                    <span className="brand-mark"><span className="ur">قدم</span></span>
                     <span>
                       <div className="chat-title">Qadam · Advisor</div>
                       <div className="chat-sub"><span className="live" /> Powered by Google Gemini</div>
