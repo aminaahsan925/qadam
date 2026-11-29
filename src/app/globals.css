@@ -484,3 +484,33 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
 .crew-sum .value { font-family: var(--serif); font-size: 28px; font-weight: 500; color: var(--ink); letter-spacing: -0.03em; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ── Onboarding ────────────────────────────── */
+.onboard-wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px; display: flex; flex-direction: column; min-height: 100vh; }
+.onboard-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.onboard-progress { width: 180px; height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.onboard-progress > div { height: 100%; background: linear-gradient(90deg, var(--brand), color-mix(in srgb, var(--brand) 60%, var(--accent))); transition: width .4s var(--ease); border-radius: 999px; }
+.onboard-chat { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 24px 0; min-height: 300px; }
+.onboard-input { display: flex; gap: 10px; padding: 16px 0 0; border-top: 1px solid var(--line); }
+.onboard-input input { flex: 1; font-size: 15.5px; padding: 14px 16px; background: var(--surface); }
+
+/* ── Rehearser ───────────────────────────────── */
+.reh-progress { display: flex; gap: 6px; margin: 16px 0 20px; }
+.reh-progress span { flex: 1; height: 4px; background: var(--line); border-radius: 999px; transition: background .3s var(--ease); }
+.reh-progress span.done { background: var(--brand); }
+.reh-progress span.active { background: var(--accent); }
+.reh-qnum { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.reh-q { font-family: var(--serif); font-weight: 500; font-size: 30px; letter-spacing: -0.02em; margin-top: 10px; color: var(--ink); line-height: 1.15; }
+.reh-mic-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
+.reh-mic { display: inline-flex; align-items: center; gap: 10px; padding: 12px 22px; border-radius: 999px; background: var(--ink); color: var(--paper); border: 1px solid var(--ink); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; transition: all .2s var(--ease); }
+.reh-mic:hover { transform: translateY(-1px); box-shadow: var(--shadow-2); }
+.reh-mic.live { background: var(--accent); border-color: var(--accent); }
+.reh-mic .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent); }
+.reh-mic.live .dot { background: #fff; animation: pulse 1.1s ease-in-out infinite; }
+.reh-lang { display: flex; gap: 6px; }
+.reh-answer { margin-top: 10px; font-size: 14.5px; line-height: 1.6; color: var(--ink-2); padding: 14px 16px; background: var(--paper); border: 1px solid var(--line-2); border-radius: 10px; white-space: pre-wrap; }
+.reh-metrics { display: grid; gap: 1px; grid-template-columns: repeat(4, 1fr); margin-top: 14px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.reh-metric { background: var(--surface); padding: 12px 14px; }
+.reh-metric .label { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+.reh-metric .value { font-family: var(--serif); font-size: 24px; font-weight: 500; color: var(--ink); letter-spacing: -0.025em; }
+.reh-metric.big .value { color: var(--accent); font-size: 30px; }

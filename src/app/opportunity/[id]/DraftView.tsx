@@ -169,6 +169,12 @@ export default function DraftView({ id }: { id: string }) {
                     ))}
                   </ul>
                 </section>
+                <section className="panel" style={{ background: "linear-gradient(135deg, color-mix(in srgb, var(--brand) 8%, var(--paper)), color-mix(in srgb, var(--accent) 6%, var(--paper)))", borderColor: "var(--line-2)" }}>
+                  <div className="kicker">Interview prep</div>
+                  <h3 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 18, marginTop: 6 }}>Practice with Qadam</h3>
+                  <p style={{ marginTop: 8, color: "var(--ink-2)", fontSize: 14, lineHeight: 1.5 }}>Use voice or text to answer interview questions about this opportunity. Qadam scores your responses in real-time.</p>
+                  <Link href={`/rehearse/${id}`} className="btn accent" style={{ marginTop: 12, display: "inline-block" }}>Start rehearsal →</Link>
+                </section>
                 <section className="panel">
                   <h3 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 18, marginBottom: 10 }}>Before you submit</h3>
                   <ul className="reasons">
