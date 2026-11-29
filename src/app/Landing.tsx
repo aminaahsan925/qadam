@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 
-export default function Landing() {
+export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
   return (
     <main className="landing">
       {/* Navigation */}
@@ -16,12 +16,20 @@ export default function Landing() {
             </div>
           </div>
           <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
-            <Link href="/sign-in" className="btn">
-              Sign in
-            </Link>
-            <Link href="/sign-in" className="btn primary">
-              Start free
-            </Link>
+            {signedIn ? (
+              <Link href="/feed" className="btn primary">
+                Open feed →
+              </Link>
+            ) : (
+              <>
+                <Link href="/sign-in" className="btn">
+                  Sign in
+                </Link>
+                <Link href="/sign-in" className="btn primary">
+                  Start free
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </nav>
@@ -57,8 +65,8 @@ export default function Landing() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.3 }}
         >
-          <Link href="/sign-in" className="btn primary">
-            Get started →
+          <Link href={signedIn ? "/feed" : "/sign-in"} className="btn primary">
+            {signedIn ? "Open feed →" : "Get started →"}
           </Link>
           <Link href="#how" className="btn">
             How it works
