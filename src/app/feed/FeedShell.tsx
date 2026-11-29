@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
+import Chat from "../Chat";
 
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
@@ -226,6 +227,7 @@ export default function FeedShell({
       </AnimatePresence>
 
       <Topbar session={session} />
+      <Chat />
 
       <motion.main
         className="wrap"

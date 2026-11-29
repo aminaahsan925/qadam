@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Palette from "../../Palette";
+import Chat from "../../Chat";
 import type { Session } from "@/lib/auth";
 
 export default function Topbar({ session }: { session: Session }) {

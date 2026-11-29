@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import Palette from "../../Palette";
 import Topbar from "./Topbar";
+import Chat from "../../Chat";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function OpportunityPage({ params }: { params: Promise<{ id
   return (
     <>
       <Topbar session={session} />
+      <Chat />
       <DraftView id={id} />
     </>
   );
