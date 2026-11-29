@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import ProfileForm from "./ProfileForm";
 import Palette from "../Palette";
+import Chat from "../Chat";
 import type { Session } from "@/lib/auth";
 import type { Profile } from "@/lib/types";
 
@@ -43,6 +44,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
           </div>
         </div>
       </header>
+      <Chat />
       <motion.main
         className="wrap"
         initial={{ opacity: 0, y: 12 }}
