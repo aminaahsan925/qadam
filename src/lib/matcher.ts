@@ -1,0 +1,112 @@
+import type { Opportunity, Profile, MatchResult } from "./types";
+
+const norm = (s: string) => s.trim().toLowerCase();
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole days from `today` to the deadline. null for rolling listings. */
+export function daysUntil(deadline: string | null, today: Date): number | null {
+  if (!deadline) return null;
+  const end = Date.UTC(Number(deadline.slice(0, 4)), Number(deadline.slice(5, 7)) - 1, Number(deadline.slice(8, 10)));
+  const start = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+  return Math.round((end - start) / DAY_MS);
+}
+
+/**
+ * Rules-first matcher. Hard requirements become blockers. Soft fit
+ * (field, skills, CGPA headroom, need, location) produces a 0–100 score
+ * and human-readable reasons. This is deterministic, so it is testable and
+ * costs nothing to run. An LLM can rephrase the reasons later, but never
+ * decides eligibility.
+ */
+export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date): MatchResult {
+  const blockers: string[] = [];
+  const reasons: string[] = [];
+
+  const daysLeft = daysUntil(opp.deadline, today);
+  if (daysLeft !== null && daysLeft < 0) blockers.push("Deadline has passed");
+
+  if (opp.levels.length && !opp.levels.includes(profile.level)) {
+    blockers.push(`Requires ${opp.levels.join(" or ")} level`);
+  }
+  if (opp.countries.length && !opp.countries.map(norm).includes(norm(profile.country))) {
+    blockers.push(`Open to ${opp.countries.join(", ")} only`);
+  }
+  if (opp.minCgpa && profile.cgpa < opp.minCgpa) {
+    blockers.push(`Needs CGPA ${opp.minCgpa.toFixed(1)}+ (you have ${profile.cgpa.toFixed(2)})`);
+  }
+  if (opp.needBased && !profile.financialNeed) {
+    blockers.push("Requires demonstrated financial need");
+  }
+
+  // Field fit (30 points)
+  let score = 0;
+  if (opp.fields.length === 0) {
+    score += 20;
+    reasons.push("Open to any field");
+  } else if (opp.fields.map(norm).includes(norm(profile.field))) {
+    score += 30;
+    reasons.push(`Fits your field: ${profile.field}`);
+  }
+  // A different field lowers the score but never blocks: many programmes accept any discipline.
+
+  // Skills overlap (30 points)
+  const have = new Set(profile.skills.map(norm));
+  const matchedSkills = opp.skills.filter((s) => have.has(norm(s)));
+  if (opp.skills.length) {
+    score += Math.round(30 * (matchedSkills.length / opp.skills.length));
+    if (matchedSkills.length) reasons.push(`Your skills match: ${matchedSkills.join(", ")}`);
+  } else {
+    score += 15;
+  }
+
+  // CGPA headroom (15 points)
+  if (!opp.minCgpa) {
+    score += 10;
+  } else {
+    const headroom = Math.min(1, Math.max(0, (profile.cgpa - opp.minCgpa) / 1.0));
+    score += Math.round(15 * headroom);
+    if (profile.cgpa >= opp.minCgpa + 0.3) reasons.push(`Your CGPA (${profile.cgpa.toFixed(2)}) clears the bar comfortably`);
+  }
+
+  // Need fit (10 points)
+  if (opp.needBased && profile.financialNeed) {
+    score += 10;
+    reasons.push("Built for students with financial need, which you have");
+  } else if (!opp.needBased) {
+    score += 5;
+  }
+
+  // Location and language (15 points)
+  if (opp.countries.length === 0 || opp.countries.map(norm).includes(norm(profile.country))) {
+    score += 10;
+    reasons.push(`Open to students in ${profile.country}`);
+  }
+  if (profile.languages.map(norm).includes("english")) score += 5;
+
+  // Deadline urgency is shown, not scored. A fit that closes next week still counts.
+  if (daysLeft !== null && daysLeft >= 0 && daysLeft <= 30) reasons.push(`Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`);
+
+  const eligible = blockers.length === 0;
+  return {
+    opportunity: opp,
+    score: eligible ? Math.min(100, score) : 0,
+    eligible,
+    reasons,
+    blockers,
+    matchedSkills,
+    daysLeft,
+  };
+}
+
+/** Eligible first, then by score, then by soonest deadline. Closed listings are dropped. */
+export function rankFeed(profile: Profile, opps: Opportunity[], today: Date): MatchResult[] {
+  return opps
+    .map((o) => matchOpportunity(profile, o, today))
+    .filter((m) => !m.blockers.some((b) => b.startsWith("Deadline")))
+    .sort((a, b) => {
+      if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+      if (b.score !== a.score) return b.score - a.score;
+      return (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999);
+    });
+}
