@@ -7,4 +7,4 @@
 5. Click the top card (highest fit). Say: "One click. The agent reads the eligibility, scores it, then writes a complete statement using _my own_ achievement, not invented facts."
 6. Scroll the statement. Then click **Download PDF**. Open the PDF: "This is ready to attach."
 7. Say: "It stops at ready-to-submit, on purpose. We draft the application. The student submits it, in control, on the real site."
-8. Close with: "Khamyabi — road to کامیابی. End of demo."
+8. Close with: "Qadam — first qadam. End of demo."

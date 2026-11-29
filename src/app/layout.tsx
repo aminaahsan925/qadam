@@ -17,7 +17,7 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Khamyabi · Opportunity agent",
+  title: "Qadam · Opportunity agent",
   description: "An AI agent that finds scholarships, fellowships and internships you qualify for, and drafts ready-to-submit applications.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
@@ -37,8 +37,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="topbar">
           <div className="topbar-inner">
             <Link href="/" className="brand" style={{ color: "var(--ink)" }}>
-              <span className="brand-mark">K</span>
-              <span>Khamyabi</span>
+              <span className="brand-mark">Q</span>
+              <span>Qadam</span>
             </Link>
             <nav className="nav">
               <Link href="/">Feed</Link>

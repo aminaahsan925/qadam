@@ -1,6 +1,6 @@
-# Khamyabi — Road to Khamyabi 🇵🇰
+# Qadam · Opportunity agent
 
-> **Khamyabi** (کامیابی) means _success_ in Urdu.
+> **Qadam** (قدم) means _step_ in Urdu — every opportunity begins with one.
 > An AI agent that reads your profile, finds the scholarships, fellowships
 > and internships you actually qualify for, and drafts a ready-to-submit
 > application for every one of them.
@@ -10,7 +10,7 @@ Built for the **Google DevFest Builtathon**.
 ## Why this wins
 
 Students lose opportunities for two reasons: they don't know they exist,
-and they can't finish the applications. Khamyabi fixes both halves in one flow.
+and they can't finish the applications. Qadam fixes both halves in one flow.
 
 1. **Discover** — a curated store of 30 real opportunities (Chevening, Fulbright, DAAD, Erasmus Mundus, GSoC, Commonwealth, Gates Cambridge, Rhodes, HEC, Mastercard, Schwarzman, Knight-Hennessy, Clarendon, Vanier, MEXT, CSC, Türkiye Scholarships, KAIST, Aga Khan Foundation, Islamic Development Bank, Swedish Institute, Reach Oxford, Yenching, Meta PhD, Google PhD, Mitacs Globalink, DAAD WISE, UNDP Internships, World Bank, Schmidt Science).
 2. **Match** — a deterministic rules engine scores every opportunity 0–100, explains the fit in plain English, and surfaces blockers.

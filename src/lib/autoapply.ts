@@ -86,7 +86,7 @@ export async function buildQueueZip(now: Date = new Date()): Promise<Uint8Array>
   const { opportunities } = await allOpportunities(OPPORTUNITIES);
   const queue = await readQueue();
   const zip = new JSZip();
-  const index: string[] = ["# Khamyabi auto-prepared applications", "", `Prepared: ${queue.records.length}`, ""];
+  const index: string[] = ["# Qadam auto-prepared applications", "", `Prepared: ${queue.records.length}`, ""];
   for (const rec of queue.records) {
     const opp = opportunities.find((o) => o.id === rec.id);
     if (!opp) continue;

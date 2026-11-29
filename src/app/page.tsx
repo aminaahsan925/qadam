@@ -135,7 +135,7 @@ export default async function FeedPage() {
       )}
 
       <p className="disclaimer">
-        <strong>How the agent works:</strong> discovery pulls public RSS feeds daily (scholars4dev, opportunity desk, Google News and more). Auto-apply prepares every pack above a fit threshold. Scholarship portals don't accept automated submissions, so Khamyabi stops at ready-to-submit — you click submit on the real site. Deadlines change every cycle; always verify on the official page.
+        <strong>How the agent works:</strong> discovery pulls public RSS feeds daily (scholars4dev, opportunity desk, Google News and more). Auto-apply prepares every pack above a fit threshold. Scholarship portals don't accept automated submissions, so Qadam stops at ready-to-submit — you click submit on the real site. Deadlines change every cycle; always verify on the official page.
       </p>
     </main>
   );
