@@ -319,6 +319,11 @@ export default function FeedShell({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: Math.min(i, 8) * 0.045, ease: easeOut }}
                     whileHover={{ y: -2 }}
+                    onMouseMove={(e) => {
+                      const r = e.currentTarget.getBoundingClientRect();
+                      (e.currentTarget as HTMLElement).style.setProperty("--mx", `${e.clientX - r.left}px`);
+                      (e.currentTarget as HTMLElement).style.setProperty("--my", `${e.clientY - r.top}px`);
+                    }}
                   >
                     <div className="row-main">
                       <div className="title-line">
@@ -396,7 +401,7 @@ export default function FeedShell({
               <div className="actions">
                 <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
                 <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
-                <button className="btn primary" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
+                <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
                   {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}
                 </button>
                 <a className="btn" href="/api/autoapply?format=zip">Download all PDFs</a>
