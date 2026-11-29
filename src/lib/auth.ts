@@ -40,20 +40,33 @@ function decode<T>(value: string): T | null {
   }
 }
 
-export async function signIn(email: string, name: string, provider: "google" | "email"): Promise<Session> {
-  const session: Session = {
+export const SESSION_COOKIE = COOKIE;
+
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  secure: true,
+  maxAge: 60 * 60 * 24 * 30,
+};
+
+export function makeSession(email: string, name: string, provider: "google" | "email"): Session {
+  return {
     email: email.toLowerCase(),
     name: name || email.split("@")[0],
     signedUpAt: new Date().toISOString(),
     provider,
   };
-  (await cookies()).set(COOKIE, encode(session), {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    secure: true,
-    maxAge: 60 * 60 * 24 * 30,
-  });
+}
+
+/** Serialise a session into the cookie value used by SESSION_COOKIE. */
+export function encodeSession(session: Session): string {
+  return encode(session);
+}
+
+export async function signIn(email: string, name: string, provider: "google" | "email"): Promise<Session> {
+  const session = makeSession(email, name, provider);
+  (await cookies()).set(COOKIE, encode(session), SESSION_COOKIE_OPTIONS);
   return session;
 }
 

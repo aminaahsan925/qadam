@@ -2,7 +2,17 @@
 
 import { motion, AnimatePresence } from "motion/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_unconfigured: "Google sign-in isn't set up yet on the server. Use email for now.",
+  google_denied: "Google sign-in was cancelled.",
+  google_state: "Google sign-in expired — please try again.",
+  google_no_code: "Google sign-in didn't complete — please try again.",
+  google_token: "Couldn't verify your Google account. Please try again.",
+  google_userinfo: "Couldn't read your Google profile. Please try again.",
+  google_exchange: "Google sign-in failed. Please try again.",
+};
 
 export default function SignInForm() {
   const router = useRouter();
@@ -11,6 +21,19 @@ export default function SignInForm() {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    if (code) {
+      setError(GOOGLE_ERRORS[code] ?? "Sign-in failed. Please try again.");
+      window.history.replaceState({}, "", "/sign-in");
+    }
+  }, []);
+
+  function continueWithGoogle() {
+    setBusy(true);
+    window.location.href = "/api/auth/google";
+  }
 
   async function submit(provider: "google" | "email", fixed?: { email: string; name: string }) {
     setBusy(true);
@@ -91,15 +114,16 @@ export default function SignInForm() {
               <button
                 className="btn google"
                 disabled={busy}
-                onClick={() => submit("google", { email: "demo.student@gmail.com", name: "Amina Student" })}
+                onClick={continueWithGoogle}
               >
-                <GoogleIcon /> Continue with Google
+                <GoogleIcon /> {busy ? "Redirecting to Google…" : "Continue with Google"}
               </button>
               <button className="btn" disabled={busy} onClick={() => setMode("email")}>
                 Continue with email
               </button>
+              {error && <div className="banner danger">{error}</div>}
               <p className="signin-foot">
-                By signing in you agree to our terms. Google sign-in is wired as a demo for the DevFest Builtathon; a production OAuth client ID drops in at <code>src/app/sign-in/SignInForm.tsx</code>.
+                By continuing you agree to our terms. Google sign-in uses your real Google account.
               </p>
             </motion.div>
           ) : (
