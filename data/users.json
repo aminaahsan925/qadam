@@ -1,0 +1,13 @@
+{
+  "users": {
+    "demo@example.com": {
+      "session": {
+        "email": "demo@example.com",
+        "name": "Amina",
+        "signedUpAt": "2026-11-29T11:47:10.138Z",
+        "provider": "email"
+      },
+      "onboarded": false
+    }
+  }
+}

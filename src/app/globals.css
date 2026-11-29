@@ -367,3 +367,90 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
 .timeline-steps li.done { color: var(--ink); }
 .timeline-steps li.done::before { background: var(--brand); }
 .timeline-steps li b { display: block; color: inherit; font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+
+/* Sign-in */
+.signin-page { min-height: 100vh; position: relative; overflow: hidden; display: grid; place-items: center; padding: 48px 20px; }
+.signin-bg { position: absolute; inset: 0; pointer-events: none; }
+.signin-bg svg { width: 100%; height: 100%; }
+.signin-card {
+  position: relative; width: min(520px, 100%); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 22px; padding: 36px 36px 30px; box-shadow: var(--shadow-float);
+}
+.signin-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+.signin-brand .brand-name { font-family: var(--serif); font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+.signin-brand .brand-tag { font-size: 11.5px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.signin-card h1 { font-family: var(--serif); font-weight: 400; font-size: 36px; letter-spacing: -0.03em; line-height: 1.1; color: var(--ink); margin-bottom: 12px; }
+.signin-card h1 em { color: var(--accent); font-style: italic; font-weight: 500; }
+.lead-copy { color: var(--ink-2); font-size: 15.5px; margin-bottom: 26px; line-height: 1.55; }
+.signin-actions { display: grid; gap: 10px; }
+.signin-actions label { display: grid; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; }
+.signin-actions input { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px; width: 100%; text-transform: none; font-weight: 400; letter-spacing: normal; }
+.signin-actions .btn { padding: 12px 16px; font-size: 14.5px; }
+.signin-actions .btn.google { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.signin-actions .btn.google:hover { border-color: var(--ink); }
+.signin-foot { font-size: 11.5px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+.signin-foot code { font-size: 11px; background: var(--paper-2); padding: 1px 6px; border-radius: 4px; }
+
+/* Landing */
+.landing { max-width: 1100px; margin: 0 auto; padding: 0 24px 100px; }
+.landing-hero { padding: 72px 0 40px; position: relative; }
+.landing-hero .kicker { color: var(--accent); font-size: 11.5px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; margin-bottom: 14px; }
+.landing-hero h1 { font-family: var(--serif); font-weight: 400; font-size: 72px; letter-spacing: -0.035em; line-height: 1.02; color: var(--ink); max-width: 940px; }
+.landing-hero h1 em { color: var(--accent); font-style: italic; font-weight: 500; }
+.landing-hero .sub { color: var(--ink-2); font-size: 18.5px; max-width: 640px; margin-top: 22px; line-height: 1.5; }
+.landing-hero .cta { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; }
+.landing-hero .btn { padding: 12px 20px; font-size: 14.5px; }
+@media (max-width: 720px) { .landing-hero h1 { font-size: 46px; } .landing-hero .sub { font-size: 16px; } }
+
+.pipeline-row {
+  display: grid; gap: 14px; grid-template-columns: repeat(2, 1fr); margin-top: 56px;
+}
+@media (min-width: 900px) { .pipeline-row { grid-template-columns: repeat(4, 1fr); } }
+.pipe-card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px;
+  min-height: 170px; position: relative; overflow: hidden;
+}
+.pipe-card .num { font-family: var(--serif); font-size: 46px; color: var(--accent); line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
+.pipe-card h3 { font-family: var(--serif); font-weight: 500; font-size: 18px; margin-top: 10px; letter-spacing: -0.01em; }
+.pipe-card p { font-size: 13.5px; margin-top: 6px; color: var(--muted); line-height: 1.5; }
+
+.landing-sect { margin: 80px 0; }
+.landing-sect h2 { font-family: var(--serif); font-weight: 500; font-size: 36px; letter-spacing: -0.02em; margin-bottom: 14px; }
+.landing-sect .sub { color: var(--muted); font-size: 15.5px; max-width: 620px; margin-bottom: 30px; }
+.footprints { position: absolute; left: 0; right: 0; bottom: -20px; pointer-events: none; opacity: 0.4; }
+.footprints svg { width: 100%; height: 44px; display: block; }
+
+/* Agent intro overlay */
+.intro-scrim {
+  position: fixed; inset: 0; background: var(--paper); z-index: 100;
+  display: grid; place-items: center; padding: 20px;
+}
+.intro-card { width: min(520px, 100%); text-align: center; position: relative; }
+.intro-card .brand-mark { width: 56px; height: 56px; border-radius: 16px; font-size: 28px; margin: 0 auto 20px; }
+.intro-card h2 { font-family: var(--serif); font-weight: 400; font-size: 32px; letter-spacing: -0.02em; margin-bottom: 20px; }
+.intro-steps { display: grid; gap: 10px; margin-top: 18px; text-align: left; }
+.intro-step { display: grid; grid-template-columns: 36px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
+.intro-step .idx { width: 28px; height: 28px; border-radius: 8px; background: var(--paper-2); display: grid; place-items: center; font-weight: 700; color: var(--muted); font-size: 12px; }
+.intro-step.done .idx { background: var(--brand); color: var(--brand-ink); }
+.intro-step .val { font-family: var(--serif); font-size: 18px; font-weight: 500; color: var(--ink); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
+.intro-step .label { font-weight: 600; color: var(--ink); }
+.intro-step .sub { color: var(--muted); font-size: 12.5px; }
+
+/* Topbar with user */
+.topbar-user {
+  display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+  font-size: 13px; color: var(--ink); cursor: pointer;
+}
+.topbar-user:hover { border-color: var(--ink); }
+.topbar-user .avatar {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--brand);
+  color: var(--brand-ink); display: grid; place-items: center; font-weight: 700; font-size: 12px;
+}
+.topbar-user form { display: contents; }
+.topbar-user button { all: unset; cursor: pointer; }
+
+/* Motion defaults for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
