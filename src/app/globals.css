@@ -291,3 +291,26 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
 .opp-head { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line-soft); }
 .opp-head .org { font-size: 14px; }
 .opp-head h1 { font-family: var(--serif); font-weight: 500; font-size: 32px; margin: 8px 0 14px; letter-spacing: -0.02em; }
+
+.agent-bar {
+  display: grid; gap: 14px; grid-template-columns: 1fr; margin: 0 0 24px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 18px 22px; box-shadow: var(--shadow-1); position: relative;
+}
+@media (min-width: 840px) { .agent-bar { grid-template-columns: 1fr auto; align-items: center; } }
+.agent-info { display: flex; gap: 14px; align-items: center; }
+.agent-dot {
+  width: 12px; height: 12px; border-radius: 50%; background: var(--brand);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 20%, transparent);
+  animation: pulse 2.2s ease-in-out infinite;
+}
+.agent-title { font-weight: 600; color: var(--ink); font-size: 15px; letter-spacing: -0.005em; }
+.agent-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.agent-sub .hot { color: var(--brand); font-weight: 600; }
+.agent-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.agent-toast {
+  position: absolute; left: 22px; right: 22px; bottom: -14px; transform: translateY(100%);
+  background: var(--ink); color: var(--bg-elev); padding: 10px 14px; border-radius: 10px;
+  font-size: 13px; box-shadow: var(--shadow-2);
+}
+.tag.live { color: var(--brand); border-color: var(--brand-tint); background: var(--brand-soft); font-weight: 600; letter-spacing: 0; }

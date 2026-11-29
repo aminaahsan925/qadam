@@ -1,0 +1,86 @@
+{
+  "threshold": 60,
+  "records": [
+    {
+      "id": "oxford-reach",
+      "title": "Reach Oxford Scholarship",
+      "org": "University of Oxford",
+      "score": 62,
+      "deadline": "2027-01-24",
+      "applyUrl": "https://www.ox.ac.uk/admissions/undergraduate/fees-and-funding/oxford-support/reach-oxford-scholarship",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "csc-china",
+      "title": "Chinese Government Scholarship (CSC)",
+      "org": "China Scholarship Council",
+      "score": 64,
+      "deadline": "2027-04-15",
+      "applyUrl": "https://www.csc.edu.cn/studyinchina",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "turkiye-burslari",
+      "title": "Türkiye Scholarships",
+      "org": "Government of Türkiye",
+      "score": 64,
+      "deadline": "2027-02-20",
+      "applyUrl": "https://www.turkiyeburslari.gov.tr/",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "aga-khan-foundation",
+      "title": "Aga Khan Foundation International Scholarship Programme",
+      "org": "Aga Khan Foundation",
+      "score": 66,
+      "deadline": "2027-03-31",
+      "applyUrl": "https://www.akdn.org/our-agencies/aga-khan-foundation/international-scholarship-programme",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "isdb-scholarship",
+      "title": "Islamic Development Bank Scholarship Programme",
+      "org": "Islamic Development Bank",
+      "score": 66,
+      "deadline": "2027-02-28",
+      "applyUrl": "https://www.isdb.org/scholarships",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "erasmus-mundus",
+      "title": "Erasmus Mundus Joint Master's",
+      "org": "European Commission",
+      "score": 71,
+      "deadline": "2027-01-20",
+      "applyUrl": "https://erasmus-plus.ec.europa.eu/",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "hec-need-based",
+      "title": "HEC Need-Based Scholarship",
+      "org": "Higher Education Commission, Pakistan",
+      "score": 73,
+      "deadline": null,
+      "applyUrl": "https://www.hec.gov.pk/english/scholarshipsgrants/",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    },
+    {
+      "id": "gsoc-2027",
+      "title": "Google Summer of Code",
+      "org": "Google",
+      "score": 83,
+      "deadline": "2027-03-15",
+      "applyUrl": "https://summerofcode.withgoogle.com/",
+      "preparedAt": "2026-11-29T11:28:57.353Z",
+      "status": "prepared"
+    }
+  ],
+  "lastRunAt": "2026-11-29T11:28:57.557Z"
+}
