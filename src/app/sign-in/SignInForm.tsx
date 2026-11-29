@@ -27,7 +27,7 @@ export default function SignInForm() {
       setError(body.error ?? "Could not sign in");
       return;
     }
-    router.push("/feed");
+    router.push("/onboarding");
   }
 
   return (
