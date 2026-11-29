@@ -66,6 +66,9 @@ export default function Landing() {
         </motion.div>
       </motion.section>
 
+      {/* Line divider */}
+      <div className="line-divider" />
+
       {/* Stats */}
       <section className="wrap">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "24px", textAlign: "center" }}>
@@ -100,6 +103,9 @@ export default function Landing() {
           </motion.div>
         </div>
       </section>
+
+      {/* Line divider */}
+      <div className="line-divider" />
 
       {/* How it works */}
       <section id="how" className="wrap" style={{ background: "#f5f5f5", margin: "60px -24px 0", padding: "60px 24px" }}>
@@ -211,6 +217,9 @@ export default function Landing() {
           ))}
         </div>
       </section>
+
+      {/* Line divider */}
+      <div className="line-divider" />
 
       {/* Features */}
       <section className="wrap">
