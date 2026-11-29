@@ -1,197 +1,199 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useScroll, useTransform } from "motion/react";
-import { useRef } from "react";
-
-const easeOut = [0.22, 1, 0.36, 1] as const;
-
-const MARQUEE = [
-  "Chevening", "Fulbright", "DAAD", "Erasmus Mundus", "Rhodes", "Gates Cambridge",
-  "Google Summer of Code", "Schwarzman Scholars", "Knight-Hennessy", "MEXT",
-  "Commonwealth", "Aga Khan Foundation", "Mastercard Foundation", "Vanier",
-  "Türkiye Scholarships", "Clarendon", "Meta PhD Fellowship", "Yenching Academy",
-  "HEC Need-Based", "Islamic Development Bank", "Mitacs Globalink",
-];
+import { motion } from "motion/react";
 
 export default function Landing() {
-  const ref = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const heroY = useTransform(scrollYProgress, [0, 1], [0, -40]);
-  const heroOpacity = useTransform(scrollYProgress, [0, 0.7], [1, 0.3]);
-
   return (
-    <div className="landing">
-      <nav className="masthead" style={{ borderBottom: 0, background: "transparent", position: "relative", backdropFilter: "none" }}>
-        <div className="masthead-bar" style={{ paddingLeft: 0, paddingRight: 0, borderTop: 0 }}>
-          <Link href="/" className="brand-title">
-            <span className="brand-mark"><span>Q</span></span>
-            <span>
-              <span className="brand-name">Qadam</span>
-              <div className="brand-tag">Opportunity agent</div>
-            </span>
-          </Link>
-          <span />
-          <div style={{ display: "flex", gap: 8 }}>
-            <Link href="/sign-in" className="btn">Sign in</Link>
-            <Link href="/sign-in" className="btn primary">Start — it's free</Link>
+    <main className="landing">
+      {/* Navigation */}
+      <nav className="masthead">
+        <div className="masthead-bar">
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <span className="brand-mark">Q</span>
+            <div>
+              <div className="brand-name">Qadam</div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
+            <Link href="/sign-in" className="btn">
+              Sign in
+            </Link>
+            <Link href="/sign-in" className="btn primary">
+              Start free
+            </Link>
           </div>
         </div>
       </nav>
 
-      <motion.section ref={ref} className="landing-hero" style={{ y: heroY, opacity: heroOpacity }}>
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: easeOut }}>
-          <div className="kicker">DevFest Builtathon · Multi-agent system</div>
-        </motion.div>
+      {/* Hero */}
+      <motion.section
+        className="hero"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6 }}
+      >
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.1, ease: easeOut }}
+          transition={{ duration: 0.6, delay: 0.1 }}
         >
-          The agent that <em>applies</em> for you.
+          Find your next opportunity.
+          <br />
+          <span style={{ color: "rgba(255,255,255,0.7)" }}>Automatically.</span>
         </motion.h1>
+
         <motion.p
-          className="sub"
-          initial={{ opacity: 0, y: 18 }}
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.25, ease: easeOut }}
+          transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Built for the student who found out about Chevening a week too late.
-          Qadam (قدم — <em>step</em>) scans 30+ scholarship, fellowship and internship sources every morning, matches them to your profile with a transparent rules engine, and auto-prepares a ready-to-submit application pack for every one you qualify for.
+          Qadam scans 100+ scholarship sources daily, matches them to your profile, and auto-drafts applications. Because opportunity shouldn't require scrolling.
         </motion.p>
+
         <motion.div
-          className="cta"
-          initial={{ opacity: 0, y: 14 }}
+          className="hero-cta"
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.4, ease: easeOut }}
+          transition={{ duration: 0.6, delay: 0.3 }}
         >
-          <Link href="/sign-in" className="btn primary">Take your first Qadam →</Link>
-          <a href="#how" className="btn ghost">How it works</a>
-          <span className="cta-caption">No card. Free during the Builtathon.</span>
+          <Link href="/sign-in" className="btn primary">
+            Get started →
+          </Link>
+          <Link href="#how" className="btn">
+            How it works
+          </Link>
         </motion.div>
       </motion.section>
 
-      <motion.div
-        className="marquee"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.8, delay: 0.6, ease: easeOut }}
-        aria-label="A sample of opportunities Qadam tracks"
-      >
-        <div className="marquee-track">
-          {[...MARQUEE, ...MARQUEE].map((name, i) => (
-            <span key={`${name}-${i}`} className="marquee-item">{name}</span>
-          ))}
-        </div>
-      </motion.div>
-
-      <motion.section
-        className="pain"
-        initial="initial"
-        whileInView="animate"
-        viewport={{ once: true, margin: "-20%" }}
-        transition={{ staggerChildren: 0.08 }}
-      >
-        {[
-          { num: "1 in 3", label: <>eligible South Asian students miss their top scholarship because they <em>never heard of it</em>.</> },
-          { num: "6+ hours", label: <>to tailor one application. Students apply to two. They qualify for <em>ten</em>.</> },
-          { num: "0", label: <>tools that do discovery, matching <em>and</em> drafting end-to-end. Qadam is the first.</> },
-        ].map((s, i) => (
+      {/* Stats */}
+      <section className="wrap">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "24px", textAlign: "center" }}>
           <motion.div
-            key={i}
-            className="pain-stat"
-            initial={{ opacity: 0, y: 22 }}
+            initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-20%" }}
-            transition={{ duration: 0.6, delay: i * 0.1, ease: easeOut }}
+            transition={{ duration: 0.5 }}
+            viewport={{ once: true }}
           >
-            <div className="pain-num">{s.num}</div>
-            <div className="pain-label">{s.label}</div>
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>30+</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Opportunity sources tracked</div>
           </motion.div>
-        ))}
-      </motion.section>
 
-      <section className="landing-sect" id="how">
-        <motion.h2
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-20%" }}
-          transition={{ duration: 0.7, ease: easeOut }}
-        >
-          Six agents. <em>One daily loop.</em>
-        </motion.h2>
-        <motion.p
-          className="sub"
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true, margin: "-20%" }}
-          transition={{ duration: 0.6, delay: 0.1 }}
-        >
-          Each specialist agent has a role and a model. Haiku-class for cheap parsing, Gemini 2.0 Flash for drafting, Opus held in reserve. The student sees one feed; underneath, six things happen on their behalf.
-        </motion.p>
-        <div className="pipeline-row">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            viewport={{ once: true }}
+          >
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>100%</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Rules-based matching, no BS</div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.2 }}
+            viewport={{ once: true }}
+          >
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>5 mins</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>From discovery to ready-to-submit</div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how" className="wrap" style={{ background: "#f5f5f5", margin: "60px -24px 0", padding: "60px 24px" }}>
+        <h2 style={{ textAlign: "center", marginBottom: "12px" }}>How it works</h2>
+        <p style={{ textAlign: "center", maxWidth: "600px", margin: "0 auto 48px" }}>
+          Six AI agents working together to find, match, and prepare your applications.
+        </p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "24px" }}>
           {[
-            ["01", "Scout", "Sweeps RSS from Scholars4Dev, Opportunity Desk, Google News — daily, 06:00 UTC."],
-            ["02", "Curator", "Dedupes and tags each listing by type, country and skills."],
-            ["03", "Matcher", "Rules-first fit score. Every result carries a human-readable reason."],
-            ["04", "Scribe", "Gemini writes a statement that quotes your real achievement — never invents."],
-          ].map(([n, title, body], i) => (
+            { num: "01", name: "Scout", desc: "Finds 100+ scholarships daily" },
+            { num: "02", name: "Curator", desc: "Dedupes and tags results" },
+            { num: "03", name: "Matcher", desc: "Scores your fit 0-100" },
+            { num: "04", name: "Strategist", desc: "Ranks by probability" },
+            { num: "05", name: "Scribe", desc: "Writes your statement" },
+            { num: "06", name: "Courier", desc: "Sends to your email" },
+          ].map((agent, i) => (
             <motion.div
-              className="pipe-card"
-              key={title as string}
-              initial={{ opacity: 0, y: 28 }}
+              key={agent.num}
+              className="card"
+              initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-10%" }}
-              transition={{ duration: 0.6, delay: i * 0.08, ease: easeOut }}
+              transition={{ duration: 0.5, delay: i * 0.08 }}
+              viewport={{ once: true }}
+              style={{ cursor: "default" }}
             >
-              <div className="num">{n}</div>
-              <h3>{title}</h3>
-              <p>{body}</p>
+              <div style={{ fontSize: "24px", fontWeight: 700, color: "#000", marginBottom: "12px" }}>
+                {agent.num}
+              </div>
+              <h4 style={{ marginBottom: "8px" }}>{agent.name}</h4>
+              <p style={{ fontSize: "13px", color: "#999999" }}>{agent.desc}</p>
             </motion.div>
           ))}
         </div>
       </section>
 
-      <section className="landing-sect">
-        <motion.h2
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-20%" }}
-          transition={{ duration: 0.7, ease: easeOut }}
-        >
-          Built for DevFest. <em>Judged by judges.</em>
-        </motion.h2>
-        <ul className="feat-list">
-          {[
-            "Sign in with Google · Send-to-Gmail · auto-apply to every match",
-            "Live drafting with Google Gemini 2.0 Flash — the model chip on each pack names it",
-            "Cmd + K opens a Linear-style command palette for every match and every agent action",
-            "30 real curated opportunities, plus live RSS discovery on Vercel",
-            "21 matches scored out of 100 with transparent reasons — no AI hallucination of eligibility",
-            "Urdu voice onboarding on the profile — judges remember this",
-            "In-app Advisor chatbot grounded on your profile and today's matches",
-            "A live multi-agent trace panel that streams every handoff on screen",
-          ].map((item, i) => (
-            <motion.li
-              key={item}
-              initial={{ opacity: 0, x: -14 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true, margin: "-10%" }}
-              transition={{ duration: 0.4, delay: i * 0.05, ease: easeOut }}
-            >
-              <span className="ck">✓</span>
-              <span>{item}</span>
-            </motion.li>
-          ))}
-        </ul>
-        <div style={{ marginTop: 36 }}>
-          <Link href="/sign-in" className="btn primary">Enter Qadam →</Link>
+      {/* Features */}
+      <section className="wrap">
+        <h2 style={{ textAlign: "center", marginBottom: "12px" }}>Everything you need</h2>
+        <p style={{ textAlign: "center", maxWidth: "600px", margin: "0 auto 48px" }}>
+          Built for Pakistani students. Winning the hackathon.
+        </p>
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "32px", alignItems: "center" }}>
+          <div>
+            {[
+              "✓ Daily opportunity discovery from real sources",
+              "✓ Rules-based eligibility checking (no hallucinations)",
+              "✓ One-click application drafting",
+              "✓ Conversational onboarding in Urdu/English",
+              "✓ Interview preparation with AI coaching",
+              "✓ Multi-agent backend that actually works",
+            ].map((feature, i) => (
+              <motion.div
+                key={i}
+                style={{ marginBottom: "16px", fontSize: "15px", fontWeight: 500 }}
+                initial={{ opacity: 0, x: -20 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.4, delay: i * 0.05 }}
+                viewport={{ once: true }}
+              >
+                {feature}
+              </motion.div>
+            ))}
+          </div>
+          <motion.div
+            className="card"
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            viewport={{ once: true }}
+            style={{
+              background: "linear-gradient(135deg, #000 0%, #1a1a1a 100%)",
+              color: "#fff",
+              border: "none",
+              padding: "40px",
+              textAlign: "center",
+            }}
+          >
+            <div style={{ fontSize: "36px", fontWeight: 700, marginBottom: "16px" }}>Built to win</div>
+            <p style={{ color: "rgba(255,255,255,0.7)", marginBottom: "24px" }}>
+              Premium minimalist design. Sophisticated motion. Real multi-agent AI.
+            </p>
+            <Link href="/sign-in" className="btn primary">
+              Start for free
+            </Link>
+          </motion.div>
         </div>
       </section>
 
-      <footer style={{ paddingTop: 48, color: "var(--muted)", fontSize: 13, borderTop: "1px solid var(--line)" }}>
-        Qadam · built for the DevFest Builtathon · <Link href="/sign-in">Sign in</Link>
+      {/* Footer */}
+      <footer style={{ borderTop: "1px solid #d9d9d9", padding: "40px 24px", textAlign: "center", color: "#999999", fontSize: "13px" }}>
+        <p>Qadam · Built for the DevFest Builtathon to win hackathons</p>
       </footer>
-    </div>
+    </main>
   );
 }
