@@ -10,7 +10,7 @@ export default function Landing() {
       <nav className="masthead">
         <div className="masthead-bar">
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-            <span className="brand-mark">Q</span>
+            <span className="brand-mark"><span className="ur">قدم</span></span>
             <div>
               <div className="brand-name">Qadam</div>
             </div>

@@ -60,7 +60,7 @@ function Topbar({ session }: { session: Session }) {
       </div>
       <div className="masthead-bar">
         <Link href="/feed" className="brand-title" style={{ color: "var(--ink)" }}>
-          <span className="brand-mark"><span>Q</span></span>
+          <span className="brand-mark"><span className="ur">قدم</span></span>
           <span>
             <span className="brand-name">Qadam</span>
             <div className="brand-tag">Opportunity agent</div>
@@ -115,7 +115,7 @@ function IntroOverlay({ stats, onDone }: { stats: Stats; onDone: () => void }) {
           transition={{ duration: 0.6, ease: easeOut }}
           style={{ display: "grid", placeItems: "center" }}
         >
-          <span>Q</span>
+          <span className="ur">قدم</span>
         </motion.span>
         <motion.h2
           initial={{ opacity: 0, y: 10 }}
