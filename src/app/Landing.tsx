@@ -103,10 +103,24 @@ export default function Landing() {
 
       {/* How it works */}
       <section id="how" className="wrap" style={{ background: "#f5f5f5", margin: "60px -24px 0", padding: "60px 24px" }}>
-        <h2 style={{ textAlign: "center", marginBottom: "12px" }}>How it works</h2>
-        <p style={{ textAlign: "center", maxWidth: "600px", margin: "0 auto 48px" }}>
+        <motion.h2
+          style={{ textAlign: "center", marginBottom: "12px" }}
+          initial={{ opacity: 0, y: -20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          viewport={{ once: true }}
+        >
+          How it works
+        </motion.h2>
+        <motion.p
+          style={{ textAlign: "center", maxWidth: "600px", margin: "0 auto 48px" }}
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          transition={{ duration: 0.6, delay: 0.1 }}
+          viewport={{ once: true }}
+        >
           Six AI agents working together to find, match, and prepare your applications.
-        </p>
+        </motion.p>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "24px" }}>
           {[
@@ -119,18 +133,80 @@ export default function Landing() {
           ].map((agent, i) => (
             <motion.div
               key={agent.num}
-              className="card"
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: i * 0.08 }}
+              className="card agent-card"
+              initial={{ opacity: 0, y: 32, scale: 0.92 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              whileHover={{ y: -8, boxShadow: "0 24px 48px rgba(0,0,0,0.12)" }}
+              transition={{
+                duration: 0.5,
+                delay: i * 0.12,
+                type: "spring",
+                stiffness: 100,
+                damping: 15
+              }}
               viewport={{ once: true }}
-              style={{ cursor: "default" }}
+              style={{ cursor: "pointer", position: "relative" }}
             >
-              <div style={{ fontSize: "24px", fontWeight: 700, color: "#000", marginBottom: "12px" }}>
+              {/* Hover glow effect */}
+              <motion.div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  borderRadius: "12px",
+                  background: "linear-gradient(135deg, rgba(0,0,0,0.05) 0%, rgba(0,0,0,0) 100%)",
+                  opacity: 0,
+                  pointerEvents: "none",
+                }}
+                whileHover={{ opacity: 1 }}
+                transition={{ duration: 0.3 }}
+              />
+
+              {/* Number with animation */}
+              <motion.div
+                style={{
+                  fontSize: "32px",
+                  fontWeight: 700,
+                  color: "#000",
+                  marginBottom: "16px",
+                  position: "relative",
+                  zIndex: 1,
+                }}
+                whileHover={{ scale: 1.15, color: "#1a1a1a" }}
+                transition={{ type: "spring", stiffness: 200 }}
+              >
                 {agent.num}
-              </div>
-              <h4 style={{ marginBottom: "8px" }}>{agent.name}</h4>
-              <p style={{ fontSize: "13px", color: "#999999" }}>{agent.desc}</p>
+              </motion.div>
+
+              {/* Agent name */}
+              <h4 style={{ marginBottom: "8px", position: "relative", zIndex: 1 }}>{agent.name}</h4>
+
+              {/* Description with staggered fade */}
+              <motion.p
+                style={{ fontSize: "13px", color: "#999999", position: "relative", zIndex: 1 }}
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: i * 0.12 + 0.2 }}
+                viewport={{ once: true }}
+              >
+                {agent.desc}
+              </motion.p>
+
+              {/* Accent dot */}
+              <motion.div
+                style={{
+                  position: "absolute",
+                  top: 20,
+                  right: 20,
+                  width: "4px",
+                  height: "4px",
+                  background: "#000",
+                  borderRadius: "50%",
+                  opacity: 0.3,
+                  zIndex: 0,
+                }}
+                whileHover={{ opacity: 1, scale: 1.5 }}
+                transition={{ duration: 0.3 }}
+              />
             </motion.div>
           ))}
         </div>
