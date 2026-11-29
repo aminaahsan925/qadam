@@ -220,27 +220,26 @@ export default function Landing() {
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "32px", alignItems: "center" }}>
-          <div>
+          <ul className="check-list">
             {[
-              "✓ Daily opportunity discovery from real sources",
-              "✓ Rules-based eligibility checking (no hallucinations)",
-              "✓ One-click application drafting",
-              "✓ Conversational onboarding in Urdu/English",
-              "✓ Interview preparation with AI coaching",
-              "✓ Multi-agent backend that actually works",
+              "Daily opportunity discovery from real sources",
+              "Rules-based eligibility checking (no hallucinations)",
+              "One-click application drafting",
+              "Conversational onboarding in Urdu/English",
+              "Interview preparation with AI coaching",
+              "Multi-agent backend that actually works",
             ].map((feature, i) => (
-              <motion.div
+              <motion.li
                 key={i}
-                style={{ marginBottom: "16px", fontSize: "15px", fontWeight: 500 }}
                 initial={{ opacity: 0, x: -20 }}
                 whileInView={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.4, delay: i * 0.05 }}
                 viewport={{ once: true }}
               >
                 {feature}
-              </motion.div>
+              </motion.li>
             ))}
-          </div>
+          </ul>
           <motion.div
             className="card"
             initial={{ opacity: 0, y: 20 }}
