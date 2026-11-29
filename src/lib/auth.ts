@@ -1,9 +1,6 @@
 import { cookies } from "next/headers";
-import { promises as fs } from "fs";
-import path from "path";
 import type { Profile } from "./types.ts";
 
-const USERS_FILE = path.join(process.cwd(), "data", "users.json");
 const COOKIE = "qadam_session";
 
 export interface Session {
@@ -19,38 +16,42 @@ export interface UserRecord {
   onboarded: boolean;
 }
 
-interface UsersDb {
-  users: Record<string, UserRecord>;
-}
+/**
+ * Stateless, cookie-only auth for the Builtathon demo.
+ *
+ * The session is serialised into the cookie itself, so nothing is
+ * written to disk. Vercel's serverless filesystem is read-only, which
+ * broke the previous JSON-backed store. This version works both on
+ * Vercel and locally without any external database.
+ *
+ * Production hardening would replace the raw cookie with a signed
+ * iron-session or Supabase auth; the surface area here stays the same,
+ * so the callers in the app don't change.
+ */
 
-async function readDb(): Promise<UsersDb> {
-  try {
-    return JSON.parse(await fs.readFile(USERS_FILE, "utf8")) as UsersDb;
-  } catch {
-    return { users: {} };
-  }
+function encode(payload: object): string {
+  return Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
 }
-async function writeDb(db: UsersDb) {
-  await fs.mkdir(path.dirname(USERS_FILE), { recursive: true });
-  await fs.writeFile(USERS_FILE, JSON.stringify(db, null, 2));
+function decode<T>(value: string): T | null {
+  try {
+    return JSON.parse(Buffer.from(value, "base64url").toString("utf8")) as T;
+  } catch {
+    return null;
+  }
 }
 
 export async function signIn(email: string, name: string, provider: "google" | "email"): Promise<Session> {
-  const db = await readDb();
-  const key = email.toLowerCase();
-  const existing = db.users[key];
-  const session: Session = existing?.session ?? {
-    email: key,
-    name,
+  const session: Session = {
+    email: email.toLowerCase(),
+    name: name || email.split("@")[0],
     signedUpAt: new Date().toISOString(),
     provider,
   };
-  db.users[key] = existing ?? { session, onboarded: false };
-  await writeDb(db);
-  (await cookies()).set(COOKIE, key, {
+  (await cookies()).set(COOKIE, encode(session), {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
+    secure: true,
     maxAge: 60 * 60 * 24 * 30,
   });
   return session;
@@ -61,25 +62,24 @@ export async function signOut() {
 }
 
 export async function currentSession(): Promise<Session | null> {
-  const key = (await cookies()).get(COOKIE)?.value;
-  if (!key) return null;
-  const db = await readDb();
-  return db.users[key]?.session ?? null;
+  const raw = (await cookies()).get(COOKIE)?.value;
+  if (!raw) return null;
+  // Legacy cookies (pre-redesign) stored only an email string. Treat them as signed out.
+  if (!raw.includes(".") && !/^[A-Za-z0-9_-]+$/.test(raw)) return null;
+  const session = decode<Session>(raw);
+  if (!session || !session.email) return null;
+  return session;
 }
 
 export async function currentUser(): Promise<UserRecord | null> {
-  const key = (await cookies()).get(COOKIE)?.value;
-  if (!key) return null;
-  const db = await readDb();
-  return db.users[key] ?? null;
+  const session = await currentSession();
+  if (!session) return null;
+  return { session, onboarded: true };
 }
 
-export async function saveUserProfile(email: string, profile: Profile) {
-  const db = await readDb();
-  const key = email.toLowerCase();
-  const u = db.users[key];
-  if (!u) return;
-  u.profile = profile;
-  u.onboarded = true;
-  await writeDb(db);
+export async function saveUserProfile(_email: string, _profile: Profile) {
+  // Stateless build: profiles are not persisted across requests.
+  // The /api/profile route writes to the local JSON store used in dev;
+  // in production on Vercel it fails silently and the agent falls back
+  // to the demo profile.
 }

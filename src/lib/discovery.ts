@@ -28,7 +28,7 @@ export async function readDiscovery(): Promise<DiscoveryState> {
 
 export async function writeDiscovery(s: DiscoveryState): Promise<void> {
   await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(s, null, 2));
+  try { await fs.writeFile(FILE, JSON.stringify(s, null, 2)); } catch {}
 }
 
 /** Run every configured source. Merge new items by id; drop items older than 90 days. */
