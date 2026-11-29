@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useMemo, useState } from "react";
 
 interface Pack {
   opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
@@ -14,6 +15,7 @@ interface Response {
   match: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
   pack: Pack;
   aiError: string | null;
+  generatedBy: "template" | "claude" | "gemini";
 }
 
 type Step = "discover" | "match" | "draft" | "ready";
@@ -23,6 +25,14 @@ const STEPS: { key: Step; label: string; desc: string }[] = [
   { key: "draft", label: "Draft", desc: "Statement written" },
   { key: "ready", label: "Ready", desc: "Review and submit" },
 ];
+
+const MODEL_LABEL: Record<Response["generatedBy"], string> = {
+  claude: "Written by Claude Sonnet",
+  gemini: "Written by Google Gemini",
+  template: "Offline template draft",
+};
+
+const easeOut = [0.22, 1, 0.36, 1] as const;
 
 export default function DraftView({ id }: { id: string }) {
   const [data, setData] = useState<Response | null>(null);
@@ -54,91 +64,122 @@ export default function DraftView({ id }: { id: string }) {
 
   const stepIndex = STEPS.findIndex((s) => s.key === step);
 
+  const gmailHref = useMemo(() => {
+    if (!data) return "";
+    const subject = encodeURIComponent(`My application draft — ${data.pack.opportunity.title}`);
+    const body = encodeURIComponent(
+      `I prepared this application with Qadam. Submit on: ${data.pack.opportunity.applyUrl}\n\nDeadline: ${data.pack.opportunity.deadline ?? "rolling"}\n\n--- STATEMENT ---\n\n${data.pack.statement}\n\n--- CHECKLIST ---\n${data.pack.checklist.map((c) => `• ${c}`).join("\n")}\n\nDownload the PDF: ${location.origin}/api/draft/${id}?format=pdf\n`,
+    );
+    return `https://mail.google.com/mail/?view=cm&fs=1&tf=cm&su=${subject}&body=${body}`;
+  }, [data, id]);
+
   return (
-    <main className="wrap">
-      <Link className="back" href="/">← Back to the feed</Link>
+    <motion.main
+      className="wrap"
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, ease: easeOut }}
+    >
+      <Link className="back" href="/feed">← Back to the feed</Link>
       <ol className="timeline-steps" aria-label="Agent progress">
         {STEPS.map((s, i) => (
           <li key={s.key} className={i <= stepIndex ? "done" : ""}>
-            <b><span className="num">{i + 1}</span>{s.label}</b>
+            <b>{s.label}</b>
             <span>{s.desc}</span>
           </li>
         ))}
       </ol>
 
       {error && <div className="banner danger">{error}</div>}
-      {!data && !error && <div className="panel empty">Agent is drafting your application…</div>}
+      {!data && !error && <div className="empty">Agent is drafting your application…</div>}
 
-      {data && (
-        <>
-          <section className="panel opp-head">
-            <div className="org">{data.pack.opportunity.org}</div>
-            <h1>{data.pack.opportunity.title}</h1>
-            <div className="tags">
-              <span className="tag type">Fit {data.match.score}/100</span>
-              {data.match.daysLeft !== null ? (
-                <span className={data.match.daysLeft <= 14 ? "tag danger" : "tag warn"}>{data.match.daysLeft} days left</span>
-              ) : (
-                <span className="tag">Rolling deadline</span>
+      <AnimatePresence>
+        {data && (
+          <motion.div
+            key="draft"
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, ease: easeOut }}
+          >
+            <section className="panel opp-head">
+              <div className="org">{data.pack.opportunity.org}</div>
+              <h1>{data.pack.opportunity.title}</h1>
+              <div className="tags" style={{ marginTop: 10 }}>
+                <span className="tag type">Fit {data.match.score}/100</span>
+                {data.match.daysLeft !== null ? (
+                  <span className={data.match.daysLeft <= 14 ? "tag danger" : "tag warn"}>{data.match.daysLeft} days left</span>
+                ) : (
+                  <span className="tag">Rolling deadline</span>
+                )}
+                <span className={`tag ${data.generatedBy !== "template" ? "type" : ""}`}>{MODEL_LABEL[data.generatedBy]}</span>
+              </div>
+              {data.match.reasons.length > 0 && (
+                <ul className="reasons" style={{ marginTop: 14 }}>
+                  {data.match.reasons.map((r) => <li key={r}>{r}</li>)}
+                </ul>
               )}
-              <span className="tag">{data.pack.generatedBy === "claude" ? "Written by Claude Sonnet" : "Offline draft"}</span>
-            </div>
-            {data.match.reasons.length > 0 && (
-              <ul className="reasons" style={{ marginTop: 14 }}>
-                {data.match.reasons.map((r) => <li key={r}>{r}</li>)}
-              </ul>
-            )}
-          </section>
-
-          {data.aiError && <div className="banner warn">Live drafting failed ({data.aiError}). Showing the offline draft instead.</div>}
-          <div className="banner ok"><b>Ready to submit.</b>&nbsp; Review the statement, attach the documents, then submit on the official site yourself.</div>
-
-          <div className="split">
-            <section className="panel">
-              <div className="section-head" style={{ marginTop: 0 }}>
-                <h2>Your statement</h2>
-                <button
-                  className="btn ghost"
-                  onClick={async () => {
-                    await navigator.clipboard.writeText(data.pack.statement);
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1500);
-                  }}
-                >
-                  {copied ? "✓ Copied" : "Copy text"}
-                </button>
-              </div>
-              <div className="small muted" style={{ marginBottom: 10 }}>Prompt: {data.pack.opportunity.title} application</div>
-              <div className="statement">{data.pack.statement}</div>
-              <div className="actions" style={{ marginTop: 20 }}>
-                <a className="btn primary" href={`/api/draft/${id}?format=pdf`}>Download PDF</a>
-                <a className="btn" href={`/api/draft/${id}?format=docx`}>Download DOCX</a>
-                <a className="btn ghost" href={data.pack.opportunity.applyUrl} target="_blank" rel="noreferrer">Open official site ↗</a>
-              </div>
             </section>
 
-            <aside>
+            {data.aiError && (
+              <div className="banner warn" style={{ marginTop: 14 }}>
+                Live drafting fell back to the template — {data.aiError}. Add a GEMINI_API_KEY or ANTHROPIC_API_KEY in production to enable live AI.
+              </div>
+            )}
+            <div className="banner ok" style={{ marginTop: 14 }}>
+              <b>Ready to submit.</b>&nbsp; Review the statement, attach the documents, then submit on the official site yourself.
+            </div>
+
+            <div className="split" style={{ marginTop: 20 }}>
               <section className="panel">
-                <h2 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 22, marginBottom: 10 }}>Documents</h2>
-                <ul className="doc-list">
-                  {data.pack.documents.map((d) => (
-                    <li key={d.name}>
-                      <span style={{ color: "var(--ink)" }}>{d.name}</span>
-                      <span className={d.status === "ready" ? "tag type" : "tag warn"}>{d.status}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="sec" style={{ marginTop: 0, marginBottom: 14 }}>
+                  <h2>Your statement</h2>
+                  <div className="ruled" />
+                  <button
+                    className="btn ghost"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(data.pack.statement);
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    {copied ? "✓ Copied" : "Copy text"}
+                  </button>
+                </div>
+                <div className="small muted" style={{ marginBottom: 10 }}>Prompt: {data.pack.opportunity.title} application</div>
+                <div className="statement">{data.pack.statement}</div>
+                <div className="actions" style={{ marginTop: 20 }}>
+                  <a className="btn primary" href={`/api/draft/${id}?format=pdf`}>Download PDF</a>
+                  <a className="btn" href={`/api/draft/${id}?format=docx`}>Download DOCX</a>
+                  <a className="btn" href={gmailHref} target="_blank" rel="noreferrer" title="Opens Gmail compose with the statement pre-filled">
+                    ✉ Send to Gmail
+                  </a>
+                  <a className="btn ghost" href={data.pack.opportunity.applyUrl} target="_blank" rel="noreferrer">Open official site ↗</a>
+                </div>
               </section>
-              <section className="panel">
-                <h2 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 22, marginBottom: 10 }}>Before you submit</h2>
-                <ul className="reasons">
-                  {data.pack.checklist.map((c) => <li key={c}>{c}</li>)}
-                </ul>
-              </section>
-            </aside>
-          </div>
-        </>
-      )}
-    </main>
+
+              <aside style={{ display: "grid", gap: 14 }}>
+                <section className="panel">
+                  <h3 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 18, marginBottom: 10 }}>Documents</h3>
+                  <ul className="doc-list">
+                    {data.pack.documents.map((d) => (
+                      <li key={d.name}>
+                        <span style={{ color: "var(--ink)" }}>{d.name}</span>
+                        <span className={d.status === "ready" ? "tag type" : "tag warn"}>{d.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+                <section className="panel">
+                  <h3 style={{ fontFamily: "var(--serif)", fontWeight: 500, fontSize: 18, marginBottom: 10 }}>Before you submit</h3>
+                  <ul className="reasons">
+                    {data.pack.checklist.map((c) => <li key={c}>{c}</li>)}
+                  </ul>
+                </section>
+              </aside>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.main>
   );
 }

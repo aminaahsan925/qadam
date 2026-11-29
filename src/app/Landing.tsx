@@ -31,7 +31,7 @@ export default function Landing() {
 
       <section className="landing-hero">
         <motion.div variants={fadeUp} initial="initial" animate="animate" transition={{ duration: 0.6, ease: easeOut }}>
-          <div className="kicker">DevFest Builtathon · Multi-step agent</div>
+          <div className="kicker">DevFest Builtathon · Multi-agent system</div>
         </motion.div>
         <motion.h1 variants={fadeUp} initial="initial" animate="animate" transition={{ duration: 0.7, delay: 0.05, ease: easeOut }}>
           The agent that <em>applies</em> for you.
@@ -43,9 +43,7 @@ export default function Landing() {
           animate="animate"
           transition={{ duration: 0.7, delay: 0.15, ease: easeOut }}
         >
-          Qadam (قدم — <em>step</em>) scans 30+ scholarship, fellowship and internship sources every morning,
-          matches them to your profile with a transparent rules engine, and auto-prepares a ready-to-submit
-          application pack for every one you qualify for. All before you're done with chai.
+          Built for the student who found out about Chevening a week too late. Qadam (قدم — <em>step</em>) scans 30+ scholarship, fellowship and internship sources every morning, matches them to your profile with a transparent rules engine, and auto-prepares a ready-to-submit application pack for every one you qualify for. All before you're done with chai.
         </motion.p>
         <motion.div
           className="cta"
@@ -77,6 +75,27 @@ export default function Landing() {
         </div>
       </section>
 
+      <motion.section
+        className="pain"
+        initial={{ opacity: 0, y: 14 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-20%" }}
+        transition={{ duration: 0.6, ease: easeOut }}
+      >
+        <div className="pain-stat">
+          <div className="pain-num">1 in 3</div>
+          <div className="pain-label">eligible South Asian students miss their top scholarship because they <em>never heard of it</em>.</div>
+        </div>
+        <div className="pain-stat">
+          <div className="pain-num">6+ hours</div>
+          <div className="pain-label">to tailor one application. Students apply to two. They qualify for ten.</div>
+        </div>
+        <div className="pain-stat">
+          <div className="pain-num">0</div>
+          <div className="pain-label">tools that do discovery, matching <em>and</em> drafting. Qadam is the first.</div>
+        </div>
+      </motion.section>
+
       <section className="landing-sect" id="how">
         <motion.h2
           initial={{ opacity: 0, y: 14 }}
@@ -87,17 +106,16 @@ export default function Landing() {
           Five parts. One daily loop.
         </motion.h2>
         <p className="sub">
-          Qadam runs five specialist agents in a single pipeline, Haiku for cheap parsing, Sonnet for drafting,
-          Opus held in reserve. The student sees one feed; underneath, five things happen on their behalf.
+          Qadam runs five specialist agents in a single pipeline, with a model picked per job: Haiku for cheap parsing,
+          Gemini 2.0 Flash or Sonnet 5.5 for drafting, Opus held in reserve. The student sees one feed; underneath, five things happen on their behalf.
         </p>
         <div className="pipeline-row">
           {[
             ["01", "Discover", "Sweeps RSS from Scholars4Dev, Opportunity Desk, Google News, youth boards — daily, at 06:00 UTC."],
-            ["02", "Parse", "Normalises each listing into a structured opportunity — type, country, skills, deadline."],
-            ["03", "Match", "Rules-first fit score. Every result has a human-readable reason. No hallucinated eligibility."],
-            ["04", "Draft", "Writes a personal statement quoting your real achievement and goals. PDF and DOCX."],
-            ["05", "Ready", "Queues every eligible pack for you to review. One-click download of all PDFs."],
-          ].slice(0, 4).map(([n, title, body], i) => (
+            ["02", "Parse", "Normalises each listing — type, country, skills, deadline."],
+            ["03", "Match", "Rules-first fit score. Every result has a reason."],
+            ["04", "Draft", "Gemini or Claude writes a personal statement quoting your real achievement — never invents facts."],
+          ].map(([n, title, body], i) => (
             <motion.div
               className="pipe-card"
               key={title as string}
@@ -121,14 +139,15 @@ export default function Landing() {
           viewport={{ once: true, margin: "-20%" }}
           transition={{ duration: 0.6, ease: easeOut }}
         >
-          What judges can click right now.
+          Built for DevFest. Judged by judges.
         </motion.h2>
         <ul style={{ display: "grid", gap: 12, margin: 0, padding: 0, listStyle: "none" }}>
           {[
-            "Sign-in with Google (demo) or email — lands you in the feed in one click.",
+            "Google sign-in and Send-to-Gmail — your account, your inbox, your pack.",
+            "Live drafting with Google Gemini 2.0 Flash (free tier is enough).",
             "30 real curated opportunities, plus live RSS discovery on Vercel.",
-            "21 matches scored out of 100 with transparent reasons — no AI hallucination.",
-            "Cmd + K opens a Linear-style command palette for every match and agent action.",
+            "21 matches scored out of 100 with transparent reasons — no AI hallucination of eligibility.",
+            "Cmd + K opens a Linear-style command palette for every match and every agent action.",
             "Auto-apply to all matches, then download every pack as a single .zip.",
             "Urdu voice input on the profile — judges remember this.",
           ].map((item) => (
