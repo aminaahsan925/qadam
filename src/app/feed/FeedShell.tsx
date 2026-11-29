@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
 import Chat from "../Chat";
+import CrewTrace from "../CrewTrace";
 
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
@@ -168,6 +169,7 @@ export default function FeedShell({
   const [toast, setToast] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(false);
+  const [showCrew, setShowCrew] = useState(false);
 
   useEffect(() => {
     try {
@@ -222,6 +224,10 @@ export default function FeedShell({
 
   return (
     <>
+      <AnimatePresence>
+        {showCrew && <CrewTrace onClose={() => setShowCrew(false)} />}
+      </AnimatePresence>
+
       <AnimatePresence>
         {showIntro && <IntroOverlay stats={stats} onDone={() => setShowIntro(false)} />}
       </AnimatePresence>
@@ -388,6 +394,7 @@ export default function FeedShell({
             >
               <h3>Actions</h3>
               <div className="actions">
+                <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
                 <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
                 <button className="btn primary" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
                   {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}
