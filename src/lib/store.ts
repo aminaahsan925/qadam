@@ -32,8 +32,13 @@ export async function getProfile(): Promise<Profile> {
 }
 
 export async function saveProfile(profile: Profile): Promise<void> {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  await fs.writeFile(FILE, JSON.stringify(profile, null, 2));
+  try {
+    await fs.mkdir(path.dirname(FILE), { recursive: true });
+    await fs.writeFile(FILE, JSON.stringify(profile, null, 2));
+  } catch {
+    // Vercel serverless filesystem is read-only; silently skip.
+    // Production would persist to Supabase/Postgres via the same signature.
+  }
 }
 
 export function validateProfile(input: unknown): { ok: true; profile: Profile } | { ok: false; errors: string[] } {

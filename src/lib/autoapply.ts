@@ -35,7 +35,7 @@ export async function readQueue(): Promise<AutoApplyQueue> {
 }
 async function writeQueue(q: AutoApplyQueue) {
   await fs.mkdir(path.dirname(QUEUE), { recursive: true });
-  await fs.writeFile(QUEUE, JSON.stringify(q, null, 2));
+  try { await fs.writeFile(QUEUE, JSON.stringify(q, null, 2)); } catch {}
 }
 
 /**

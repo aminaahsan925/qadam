@@ -29,8 +29,10 @@ export async function POST(_req: Request) {
 
       // Persist the zip so the Download button can pick it up.
       if (ctx.zipBytes) {
-        await fs.mkdir(path.join(process.cwd(), "data"), { recursive: true });
-        await fs.writeFile(path.join(process.cwd(), "data", "last-crew.zip"), Buffer.from(ctx.zipBytes));
+        try {
+          await fs.mkdir(path.join(process.cwd(), "data"), { recursive: true });
+          await fs.writeFile(path.join(process.cwd(), "data", "last-crew.zip"), Buffer.from(ctx.zipBytes));
+        } catch { /* Vercel: read-only FS, zip served inline via POST summary */ }
       }
 
       controller.enqueue(
