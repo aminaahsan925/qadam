@@ -57,7 +57,7 @@ export default function DraftView({ id }: { id: string }) {
   return (
     <main className="wrap">
       <Link className="back" href="/">← Back to the feed</Link>
-      <ol className="timeline" aria-label="Agent progress">
+      <ol className="timeline-steps" aria-label="Agent progress">
         {STEPS.map((s, i) => (
           <li key={s.key} className={i <= stepIndex ? "done" : ""}>
             <b><span className="num">{i + 1}</span>{s.label}</b>
