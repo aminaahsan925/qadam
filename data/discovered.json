@@ -1,6 +1,17 @@
 {
   "runs": [
     {
+      "at": "2026-11-29T11:38:53.912Z",
+      "found": 0,
+      "errors": [
+        "Scholars4Dev: fetch failed",
+        "Opportunity Desk: fetch failed",
+        "Youth Opportunities: fetch failed",
+        "Google News · scholarships: fetch failed",
+        "Google News · fellowships: fetch failed"
+      ]
+    },
+    {
       "at": "2026-11-29T11:28:57.557Z",
       "found": 0,
       "errors": [
