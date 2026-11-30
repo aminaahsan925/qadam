@@ -3,6 +3,7 @@ import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
 import { itemToOpportunity, rejectReason, titleTokens, sameStory, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
+import { readCommunity } from "./community.ts";
 
 const KEY = "discovered";
 const MAX_ITEMS = 400;
@@ -148,13 +149,20 @@ async function sweep(now: Date, opts: RunOpts): Promise<RunResult> {
   return { newItems: added, errors: run.errors, state: next, run };
 }
 
-/** Curated listings plus everything discovered; a live copy of a curated programme is dropped. */
-export async function allOpportunities(curated: Opportunity[]): Promise<{ opportunities: Opportunity[]; discovered: DiscoveredRecord[]; lastRun?: DiscoveryRun }> {
-  const state = await readDiscovery();
-  const curatedTokens = curated.map((o) => titleTokens(o.title));
-  const discovered = state.items.filter((r) => {
-    const t = titleTokens(r.opportunity.title);
-    return !curatedTokens.some((c) => sameStory(c, t));
-  });
-  return { opportunities: [...curated, ...discovered.map((r) => r.opportunity)], discovered, lastRun: state.runs[0] };
+/**
+ * Curated listings, then posts students shared, then everything discovered.
+ * A later copy of a programme already in an earlier group is dropped.
+ */
+export async function allOpportunities(curated: Opportunity[]): Promise<{ opportunities: Opportunity[]; discovered: DiscoveredRecord[]; shared: Opportunity[]; lastRun?: DiscoveryRun }> {
+  const [state, community] = await Promise.all([readDiscovery(), readCommunity()]);
+  const seen = curated.map((o) => titleTokens(o.title));
+  const fresh = (title: string) => {
+    const t = titleTokens(title);
+    if (seen.some((c) => sameStory(c, t))) return false;
+    seen.push(t);
+    return true;
+  };
+  const shared = community.map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
+  const discovered = state.items.filter((r) => fresh(r.opportunity.title));
+  return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
 }

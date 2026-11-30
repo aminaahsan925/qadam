@@ -1,0 +1,31 @@
+import { currentSession } from "@/lib/auth";
+import { geminiSpeak } from "@/lib/gemini";
+import { rateLimit } from "@/lib/ratelimit";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+
+const g = globalThis as typeof globalThis & { __qadamTts?: Map<string, Uint8Array> };
+const cache: Map<string, Uint8Array> = (g.__qadamTts ??= new Map());
+
+/** Qadam's voice. Any failure returns 502 quickly so the browser's own voice takes over. */
+export async function POST(req: Request) {
+  const session = await currentSession();
+  if (!session) return Response.json({ error: "Sign in first." }, { status: 401 });
+  if (!rateLimit(`tts:${session.email}`, 30, 60_000).ok) return Response.json({ error: "Too many requests" }, { status: 429 });
+  const { text } = (await req.json().catch(() => ({}))) as { text?: string };
+  const clean = String(text ?? "").replace(/[*_#>`]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
+  if (!clean) return Response.json({ error: "Nothing to say." }, { status: 400 });
+
+  let wav = cache.get(clean);
+  if (!wav) {
+    try {
+      wav = await geminiSpeak(clean, { timeoutMs: 12_000 });
+    } catch (e) {
+      return Response.json({ error: (e as Error).message, fallback: true }, { status: 502 });
+    }
+    cache.set(clean, wav);
+    if (cache.size > 40) cache.delete(cache.keys().next().value!);
+  }
+  return new Response(new Uint8Array(wav), { headers: { "content-type": "audio/wav", "cache-control": "private, max-age=3600" } });
+}

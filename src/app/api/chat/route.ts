@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     try {
       const { stream, model } = await geminiStream({
         system: systemPrompt(profile, feed.filter((m) => m.eligible)),
-        contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+        messages: messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: 0.55,
         maxOutputTokens: 800,
       });
