@@ -48,13 +48,16 @@ const PROFILE_SCHEMA = {
 const TURN_SCHEMA = {
   type: "object",
   properties: {
-    transcript: { type: "string", description: "What the student just said, verbatim, in the script they used. Empty for typed input." },
+    transcript: { type: "string", description: "What the student just said, verbatim, in the script they used. For typed input, repeat what they typed." },
     language: { type: "string", enum: ["en", "ur", "roman", "pa"] },
     profile: PROFILE_SCHEMA,
     reply: { type: "string" },
   },
-  required: ["language", "profile", "reply"],
+  required: ["transcript", "language", "profile", "reply"],
 };
+
+/** Talk about money/fees in English, Roman Urdu, Urdu or Punjabi. */
+const MONEY_TALK = /\b(fees?|afford|money|financial|financially|income|salary|loan|scholarship money|paise|paisay|paisa|kharcha|kharch|tankhwah|tankha|garib|ghareeb|mehngi|mushkil|need[- ]based)\b|فیس|پیسے|پیسہ|خرچ|تنخواہ|مالی|غریب|مشکل|اوکھا|اوکھی/i;
 
 const PERSONA = `You are Qadam (قدم, "step"), a warm, wise counsellor for Pakistani students — like a caring older sibling who has been through scholarship and internship applications. Many students you talk to are first-generation, from small cities, worried about money or family expectations, or unsure their English is good enough. Make them feel heard and capable. Be genuine and specific, never preachy, never over-the-top, never promise outcomes.`;
 
@@ -200,8 +203,18 @@ export async function onboardTurn(input: {
     // The fast model occasionally slips letters from another script into Punjabi/Urdu; ask the stronger one.
     ({ data, model } = await call("quality").catch(() => ({ data, model })));
   }
-  const profile = mergeProfile(input.profile, sanitizePatch(data.profile));
   const transcript = (data.transcript ?? "").trim() || (input.text ?? "");
+  const patch = sanitizePatch(data.profile);
+  // Fee need is sensitive: accept it only when the student talked about money or answered that question.
+  const lastAsk = [...input.history].reverse().find((t) => t.role === "qadam")?.text ?? "";
+  if (patch.financialNeed !== undefined && !MONEY_TALK.test(transcript) && !MONEY_TALK.test(lastAsk)) delete patch.financialNeed;
+  // Backstop for the clearest fact: "CGPA is 3.2" / "CGPA 3.55" / "85%" said outright.
+  if (patch.cgpa === undefined) {
+    const said = /\b(?:c?gpa)\b\D{0,12}(\d(?:[.,]\d{1,2})?)|(\d{2})\s?(?:%|percent|fesad|فیصد)/i.exec(transcript);
+    const cgpa = said ? sanitizePatch({ cgpa: said[1] ?? said[2] }).cgpa : undefined;
+    if (cgpa !== undefined) patch.cgpa = cgpa;
+  }
+  const profile = mergeProfile(input.profile, patch);
   const language = (["en", "ur", "roman", "pa"] as const).find((l) => l === data.language) ?? detectLang(transcript, preferred);
   const missing = missingFields(profile);
   return { transcript, reply: (data.reply ?? "").trim(), language, profile, missing, done: missing.length === 0, model };
@@ -230,7 +243,9 @@ export async function profileFromCv(input: {
     timeoutMs: 25_000,
     fetchImpl: input.fetchImpl,
   });
-  const profile = mergeProfile(input.profile, sanitizePatch(data.profile));
+  // A CV can't say whether a family can afford fees; that must come from the student, never a guess.
+  const { financialNeed: _guess, ...fromCv } = sanitizePatch(data.profile);
+  const profile = mergeProfile(input.profile, fromCv);
   const missing = missingFields(profile);
   return { transcript: "", reply: (data.reply ?? "").trim(), language: input.language, profile, missing, done: missing.length === 0, model };
 }
