@@ -1,16 +1,22 @@
 /**
- * One Gemini client for every agent (Scribe, Advisor chat, Rehearser).
+ * One Gemini client for every agent (Scribe, Advisor chat, Rehearser, onboarding,
+ * post reader, preparation planner).
  *
- *  - Key sent in the x-goog-api-key header, never in the URL (keeps it out of logs).
- *  - Tries the configured model, then current stable Flash models. Moves on when a
- *    model is missing (404), rate limited (429), overloaded (5xx) or times out.
- *  - Stops immediately on key problems (400 API_KEY_INVALID / 401 / 403) and remembers
- *    that for a minute, so a bad key costs one request, not one per draft.
- *  - Remembers the last model that worked and tries it first.
+ *  - Uses Gemini's OpenAI-compatible endpoint with the API key as a Bearer token
+ *    (verified live: text, JSON schema, images, PDFs, audio input, streaming).
+ *  - Tries the pinned model, the last model that worked, then current Flash models.
+ *    Moves on when a model is retired (404), rate limited (429), overloaded (5xx)
+ *    or times out; stops at once on key problems and remembers that for a minute.
+ *  - Speech output uses the native endpoint (the compatibility layer can't return
+ *    audio); callers fall back to the browser's voice if it fails.
  */
 
-const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.0-flash"];
-const BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
+const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest"];
+const TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+
+const base = () => (process.env.GEMINI_BASE_URL?.trim() || DEFAULT_BASE).replace(/\/$/, "");
 
 export function geminiKey(): string | null {
   const raw = process.env.GEMINI_API_KEY ?? process.env.GOOGLE_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -18,11 +24,14 @@ export function geminiKey(): string | null {
   return key ? key : null;
 }
 
-export function geminiModels(): string[] {
+type State = { lastGood?: Partial<Record<"quality" | "fast", string>>; authFailUntil?: number; authError?: GeminiError };
+const g = globalThis as typeof globalThis & { __qadamGemini?: State };
+const state = (): State => (g.__qadamGemini ??= {});
+
+export function geminiModels(tier: "quality" | "fast" = "quality"): string[] {
   const pinned = process.env.GEMINI_MODEL?.trim();
-  const state = g.__qadamGemini;
-  const order = [pinned, state?.lastGood, ...DEFAULT_MODELS].filter((m): m is string => Boolean(m));
-  return [...new Set(order)];
+  const list = tier === "fast" ? FAST_MODELS : QUALITY_MODELS;
+  return [...new Set([pinned, state().lastGood?.[tier], ...list].filter((m): m is string => Boolean(m)))];
 }
 
 export class GeminiError extends Error {
@@ -37,41 +46,65 @@ export class GeminiError extends Error {
   }
 }
 
-type State = { lastGood?: string; authFailUntil?: number; authError?: GeminiError };
-const g = globalThis as typeof globalThis & { __qadamGemini?: State };
-const state = (): State => (g.__qadamGemini ??= {});
+/** Multimodal input. Images and PDFs travel as data URLs; audio must be WAV or MP3. */
+export type Part =
+  | { text: string }
+  | { image: { mimeType: string; data: string } }
+  | { audio: { format: "wav" | "mp3"; data: string } };
+
+export interface Message {
+  role: "user" | "assistant";
+  content: string | Part[];
+}
 
 export interface GenerateInput {
   system?: string;
   prompt?: string;
-  contents?: { role: "user" | "model"; parts: { text: string }[] }[];
+  parts?: Part[];
+  messages?: Message[];
   temperature?: number;
   maxOutputTokens?: number;
+  /** JSON Schema for structured output. */
+  schema?: Record<string, unknown>;
   json?: boolean;
+  tier?: "quality" | "fast";
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
 
-function body(model: string, input: GenerateInput) {
-  const generationConfig: Record<string, unknown> = {
-    temperature: input.temperature ?? 0.4,
-    maxOutputTokens: input.maxOutputTokens ?? 1024,
-  };
-  // 2.5 models think by default and spend the output budget on it; drafting doesn't need that.
-  if (/^gemini-2\.5/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  if (input.json) generationConfig.responseMimeType = "application/json";
-  return JSON.stringify({
-    ...(input.system ? { systemInstruction: { parts: [{ text: input.system }] } } : {}),
-    contents: input.contents ?? [{ role: "user", parts: [{ text: input.prompt ?? "" }] }],
-    generationConfig,
-  });
+function toContent(content: string | Part[]): unknown {
+  if (typeof content === "string") return content;
+  return content.map((p) =>
+    "text" in p
+      ? { type: "text", text: p.text }
+      : "image" in p
+        ? { type: "image_url", image_url: { url: `data:${p.image.mimeType};base64,${p.image.data}` } }
+        : { type: "input_audio", input_audio: { data: p.audio.data, format: p.audio.format } },
+  );
+}
+
+function buildBody(model: string, input: GenerateInput, stream: boolean) {
+  const messages: unknown[] = [];
+  if (input.system) messages.push({ role: "system", content: input.system });
+  for (const m of input.messages ?? []) messages.push({ role: m.role, content: toContent(m.content) });
+  if (input.parts?.length) messages.push({ role: "user", content: toContent(input.parts) });
+  else if (input.prompt !== undefined) messages.push({ role: "user", content: input.prompt });
+  const body: Record<string, unknown> = { model, messages, temperature: input.temperature ?? 0.4 };
+  // Gemini 3 counts thinking against the output budget, so keep it generous.
+  body.max_tokens = Math.max(2048, (input.maxOutputTokens ?? 1024) * 3);
+  if (input.schema) body.response_format = { type: "json_schema", json_schema: { name: "output", schema: input.schema } };
+  else if (input.json) body.response_format = { type: "json_object" };
+  if (stream) body.stream = true;
+  return JSON.stringify(body);
 }
 
 function parseError(status: number, text: string, tried: string[]): GeminiError {
   try {
-    const j = JSON.parse(text) as { error?: { message?: string; status?: string; details?: { reason?: string }[] } };
-    const reason = j.error?.details?.find((d) => d.reason)?.reason;
-    return new GeminiError(status, j.error?.message ?? text.slice(0, 300), tried, reason ?? j.error?.status);
+    let j = JSON.parse(text) as unknown;
+    if (Array.isArray(j)) j = j[0];
+    const e = (j as { error?: { message?: string; status?: string; code?: number; details?: { reason?: string }[] } }).error;
+    const reason = e?.details?.find((d) => d.reason)?.reason;
+    return new GeminiError(status, e?.message ?? text.slice(0, 300), tried, reason ?? e?.status);
   } catch {
     return new GeminiError(status, text.slice(0, 300) || `HTTP ${status}`, tried);
   }
@@ -80,8 +113,7 @@ function parseError(status: number, text: string, tried: string[]): GeminiError 
 const isKeyProblem = (e: GeminiError) =>
   e.status === 401 || e.status === 403 || (e.status === 400 && /API_KEY|api key/i.test(`${e.code} ${e.message}`));
 
-/** POST to Gemini with model fallback. Returns the first successful Response and the model used. */
-async function request(method: "generateContent" | "streamGenerateContent", input: GenerateInput): Promise<{ res: Response; model: string }> {
+async function request(input: GenerateInput, stream: boolean): Promise<{ res: Response; model: string }> {
   const key = geminiKey();
   if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
   const st = state();
@@ -90,23 +122,20 @@ async function request(method: "generateContent" | "streamGenerateContent", inpu
   const fetchImpl = input.fetchImpl ?? fetch;
   const tried: string[] = [];
   let last: GeminiError | null = null;
-  for (const model of geminiModels()) {
+  for (const model of geminiModels(input.tier)) {
     tried.push(model);
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), input.timeoutMs ?? 25_000);
     try {
-      const url = `${BASE}/${model}:${method}${method === "streamGenerateContent" ? "?alt=sse" : ""}`;
-      const res = await fetchImpl(url, {
+      const res = await fetchImpl(`${base()}/openai/chat/completions`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": key },
-        body: body(model, input),
+        headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: buildBody(model, input, stream),
         signal: ctrl.signal,
       });
       if (res.ok) {
-        st.lastGood = model;
+        st.lastGood = { ...st.lastGood, [input.tier ?? "quality"]: model };
         st.authFailUntil = undefined;
-        // Keep the abort timer alive for streams only until headers arrived.
-        clearTimeout(timer);
         return { res, model };
       }
       last = parseError(res.status, await res.text(), [...tried]);
@@ -128,21 +157,32 @@ async function request(method: "generateContent" | "streamGenerateContent", inpu
   throw last ?? new GeminiError(0, "No Gemini model responded.", tried);
 }
 
-type Candidate = { content?: { parts?: { text?: string }[] }; finishReason?: string };
-const textOf = (j: { candidates?: Candidate[] }) =>
-  j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+type Choice = { message?: { content?: string | null }; delta?: { content?: string | null }; finish_reason?: string };
 
-/** One-shot generation. Returns null text when the model returned nothing usable (e.g. safety block). */
+/** One-shot generation. Returns null text when nothing usable came back (e.g. a safety block). */
 export async function geminiGenerate(input: GenerateInput): Promise<{ text: string | null; model: string }> {
-  const { res, model } = await request("generateContent", input);
-  const data = (await res.json()) as { candidates?: Candidate[] };
-  const text = textOf(data).trim();
+  const { res, model } = await request(input, false);
+  let data = (await res.json()) as unknown;
+  if (Array.isArray(data)) data = data[0];
+  const text = ((data as { choices?: Choice[] }).choices?.[0]?.message?.content ?? "").trim();
   return { text: text || null, model };
 }
 
-/** Streams plain text chunks. Fallback happens before the first byte, so the stream itself never switches model. */
+/** Structured output: parses the model's JSON (schema-constrained when a schema is given). */
+export async function geminiJson<T>(input: GenerateInput): Promise<{ data: T; model: string }> {
+  const { text, model } = await geminiGenerate({ ...input, json: true });
+  if (!text) throw new GeminiError(0, "Gemini returned no content.", [model], "EMPTY");
+  const m = text.match(/[\[{][\s\S]*[\]}]/);
+  try {
+    return { data: JSON.parse(m ? m[0] : text) as T, model };
+  } catch {
+    throw new GeminiError(0, "Gemini returned malformed JSON.", [model], "BAD_JSON");
+  }
+}
+
+/** Streams plain-text chunks. Model fallback happens before the first byte. */
 export async function geminiStream(input: GenerateInput): Promise<{ stream: ReadableStream<Uint8Array>; model: string }> {
-  const { res, model } = await request("streamGenerateContent", input);
+  const { res, model } = await request(input, true);
   const upstream = res.body!.getReader();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -158,12 +198,14 @@ export async function geminiStream(input: GenerateInput): Promise<{ stream: Read
         buf += decoder.decode(value, { stream: true });
         let emitted = false;
         let idx: number;
-        while ((idx = buf.search(/\r?\n\r?\n/)) >= 0) {
-          const block = buf.slice(0, idx).trim();
-          buf = buf.slice(idx).replace(/^\r?\n\r?\n/, "");
-          if (!block.startsWith("data:")) continue;
+        while ((idx = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
           try {
-            const text = textOf(JSON.parse(block.slice(5).trim()));
+            const text = (JSON.parse(payload) as { choices?: Choice[] }).choices?.[0]?.delta?.content;
             if (text) {
               controller.enqueue(encoder.encode(text));
               emitted = true;
@@ -186,11 +228,72 @@ export async function geminiStatement(prompt: string, fetchImpl?: typeof fetch):
   return (await geminiGenerate({ prompt, temperature: 0.4, maxOutputTokens: 1024, fetchImpl })).text;
 }
 
+/** Wrap raw 16-bit mono PCM in a WAV header so browsers can play it. */
+export function pcmToWav(pcm: Uint8Array, sampleRate = 24_000): Uint8Array {
+  const out = new Uint8Array(44 + pcm.length);
+  const v = new DataView(out.buffer);
+  const w = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); v.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, "data"); v.setUint32(40, pcm.length, true);
+  out.set(pcm, 44);
+  return out;
+}
+
+/** Qadam's spoken voice (native TTS). Returns WAV bytes, or throws so the browser voice can take over. */
+export async function geminiSpeak(text: string, opts: { voice?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<Uint8Array> {
+  const key = geminiKey();
+  if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const tried: string[] = [];
+  let last: GeminiError | null = null;
+  for (const model of [process.env.GEMINI_TTS_MODEL?.trim(), ...TTS_MODELS].filter((m): m is string => Boolean(m))) {
+    tried.push(model);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 20_000);
+    try {
+      const res = await fetchImpl(`${base()}/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: `Say warmly and naturally, like a caring older sibling: ${text}` }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice ?? "Kore" } } } },
+        }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        last = parseError(res.status, await res.text(), [...tried]);
+        if (isKeyProblem(last)) throw last;
+        continue;
+      }
+      const data = (await res.json()) as { candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[] };
+      const inline = data.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+      if (!inline?.data) {
+        last = new GeminiError(0, "No audio in response", [...tried], "EMPTY");
+        continue;
+      }
+      const bytes = Uint8Array.from(Buffer.from(inline.data, "base64"));
+      if (/wav/i.test(inline.mimeType ?? "")) return bytes;
+      const rate = Number(/rate=(\d+)/i.exec(inline.mimeType ?? "")?.[1] ?? 24_000);
+      return pcmToWav(bytes, rate);
+    } catch (e) {
+      if (e instanceof GeminiError) {
+        if (isKeyProblem(e)) throw e;
+        last = e;
+      } else last = new GeminiError(0, (e as Error).message, [...tried], "NETWORK");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw last ?? new GeminiError(0, "No speech model responded.", tried);
+}
+
 export async function geminiPing(): Promise<{ ok: boolean; keySet: boolean; model?: string; latencyMs?: number; error?: string; code?: string; tried?: string[] }> {
   if (!geminiKey()) return { ok: false, keySet: false, error: "GEMINI_API_KEY is not set in the environment." };
   const t0 = Date.now();
   try {
-    const { text, model } = await geminiGenerate({ prompt: "Reply with the single word: ok", maxOutputTokens: 16, timeoutMs: 12_000 });
+    const { text, model } = await geminiGenerate({ prompt: "Reply with the single word: ok", maxOutputTokens: 16, timeoutMs: 15_000, tier: "fast" });
     return { ok: Boolean(text), keySet: true, model, latencyMs: Date.now() - t0 };
   } catch (e) {
     const err = e as GeminiError;
@@ -204,6 +307,6 @@ export function explainGeminiError(e: unknown): string {
   if (err?.code === "NO_KEY") return "AI is offline (no GEMINI_API_KEY on the server).";
   if (isKeyProblem(err)) return "The Gemini API key was rejected. Check it in your Vercel environment variables.";
   if (err?.status === 429) return "Gemini's free-tier rate limit was hit. Try again in a minute.";
-  if (err?.status >= 500 || err?.code === "NETWORK") return "Gemini is temporarily unreachable.";
+  if (err?.status >= 500 || err?.code === "NETWORK") return "Gemini is busy right now. Try again in a moment.";
   return `Gemini error: ${err?.message ?? String(e)}`;
 }

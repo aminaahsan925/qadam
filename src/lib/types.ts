@@ -1,5 +1,5 @@
 export type Level = "bachelor" | "master" | "phd";
-export type OppType = "scholarship" | "fellowship" | "internship" | "job" | "grant" | "program";
+export type OppType = "scholarship" | "fellowship" | "internship" | "job" | "grant" | "program" | "hackathon";
 
 export interface Opportunity {
   id: string;
@@ -28,7 +28,7 @@ export interface Opportunity {
   documents: string[];
   applyUrl: string;
   /** "curated" = hand-checked seed data; "live" = extracted from a feed today. Always verify before submitting. */
-  verified: "curated" | "live";
+  verified: "curated" | "live" | "shared";
   /** Where the programme takes place (display only, never an eligibility rule). */
   hostCountry?: string;
   /** Feed the listing was discovered on. */
@@ -37,6 +37,12 @@ export interface Opportunity {
   publishedAt?: string;
   /** The listing text names Pakistan or Pakistani applicants. */
   pakistanMentioned?: boolean;
+  /** Pakistani provinces/regions whose domicile holders may apply. Empty = any. */
+  regions?: string[];
+  /** Questions the application asks the student to answer. */
+  questions?: string[];
+  /** Number of students who shared this post with Qadam. */
+  shares?: number;
 }
 
 export interface Profile {
@@ -54,6 +60,8 @@ export interface Profile {
   financialNeed: boolean;
   goals: string;
   cvText?: string;
+  /** Language the student prefers Qadam to speak: en | ur | roman | pa. */
+  language?: "en" | "ur" | "roman" | "pa";
 }
 
 export interface MatchResult {

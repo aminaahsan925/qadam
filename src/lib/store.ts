@@ -71,6 +71,7 @@ export function validateProfile(input: unknown): { ok: true; profile: Profile } 
       financialNeed: p.financialNeed === true || p.financialNeed === "true" || p.financialNeed === "on",
       goals: str("goals", 800),
       cvText: str("cvText", 20_000) || undefined,
+      language: (["en", "ur", "roman", "pa"] as const).find((l) => l === p.language),
     },
   };
 }

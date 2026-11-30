@@ -1,0 +1,241 @@
+"use client";
+
+import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LANGS, LANG_LABEL, isRtl, type Lang } from "@/lib/language";
+import { fileToPart, speak, stopSpeaking } from "../voice";
+
+interface Verdict {
+  isOpportunity: boolean;
+  reason?: string;
+  reply: string;
+  language: Lang;
+  shares?: number;
+  opportunity?: {
+    id: string; title: string; org: string; type: string; deadline: string | null; amount: string; hostCountry?: string;
+    documents: string[]; applyUrl: string; levels: string[]; regions?: string[]; countries: string[];
+  };
+  match?: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
+}
+
+const ease = [0.22, 1, 0.36, 1] as const;
+const YES: Record<Lang, string> = { en: "You can apply", roman: "Aap apply kar sakte hain", ur: "آپ اپلائی کر سکتے ہیں", pa: "تسیں اپلائی کر سکدے او" };
+const NO: Record<Lang, string> = { en: "Not for you yet", roman: "Abhi aap ke liye nahi", ur: "ابھی آپ کے لیے نہیں", pa: "اجے تہاڈے لئی نئیں" };
+const LEVEL: Record<string, string> = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
+
+export default function CheckPost({ initialLang }: { initialLang: Lang }) {
+  const [lang, setLang] = useState<Lang>(initialLang);
+  const [text, setText] = useState("");
+  const [image, setImage] = useState<{ mimeType: string; data: string; preview: string; name: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<Verdict | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const auto = useRef(false);
+
+  const takeFile = useCallback(async (file: File | undefined | null) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return setError("Use a screenshot or photo of the post (PNG or JPG).");
+    setError(null);
+    const part = await fileToPart(file);
+    setImage({ ...part, preview: `data:${part.mimeType};base64,${part.data}`, name: file.name || "screenshot" });
+  }, []);
+
+  const submit = useCallback(async (override?: { text?: string; image?: { mimeType: string; data: string } | null }) => {
+    const t = (override?.text ?? text).trim();
+    const img = override && "image" in override ? override.image : image;
+    if (!t && !img) return setError("Add a screenshot, a link, or the post's text.");
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    stopSpeaking();
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: t, image: img ? { mimeType: img.mimeType, data: img.data } : undefined }),
+      });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "Couldn't check that post.");
+      setResult(j);
+      void speak(j.reply, j.language ?? lang, setSpeaking);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [text, image, lang]);
+
+  // Posts arriving from the phone's share sheet (via sw.js) or a ?text= link.
+  useEffect(() => {
+    if (auto.current) return;
+    auto.current = true;
+    const params = new URLSearchParams(window.location.search);
+    (async () => {
+      if (params.get("shared") === "1" && "caches" in window) {
+        const cache = await caches.open("qadam-share");
+        const t = await (await cache.match("/shared/text"))?.text();
+        const f = await cache.match("/shared/file");
+        let img: { mimeType: string; data: string } | null = null;
+        if (f) {
+          const blob = await f.blob();
+          const part = await fileToPart(new File([blob], "shared", { type: blob.type || "image/jpeg" }));
+          img = part;
+          setImage({ ...part, preview: `data:${part.mimeType};base64,${part.data}`, name: "Shared screenshot" });
+        }
+        await cache.delete("/shared/text");
+        await cache.delete("/shared/file");
+        if (t) setText(t);
+        if (t || img) void submit({ text: t ?? "", image: img });
+      } else if (params.get("text")) {
+        const t = params.get("text")!;
+        setText(t);
+        void submit({ text: t, image: null });
+      }
+      window.history.replaceState({}, "", "/check");
+    })();
+  }, [submit]);
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
+      if (file) {
+        e.preventDefault();
+        void takeFile(file);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("paste", onPaste);
+      stopSpeaking();
+    };
+  }, [takeFile]);
+
+  const o = result?.opportunity;
+  const m = result?.match;
+  const rlang = result?.language ?? lang;
+
+  return (
+    <main className="wrap check">
+      <Link className="back" href="/feed">← Back to the feed</Link>
+      <div className="kicker" style={{ marginTop: 16 }}>Check a post</div>
+      <h1 className="display check-title">Saw it on Instagram? <em>Ask Qadam.</em></h1>
+      <p className="lead-copy check-lead">Drop a screenshot from Instagram, LinkedIn, WhatsApp or Facebook — or paste the link or text. Qadam reads it, checks it against your profile, and tells you in your language.</p>
+
+      <div className="check-langs">
+        {LANGS.map((l) => (
+          <button key={l} className={`chip${lang === l ? " active" : ""}`} onClick={() => setLang(l)}>
+            <span className={isRtl(LANG_LABEL[l]) ? "ur-text" : ""}>{LANG_LABEL[l]}</span>
+          </button>
+        ))}
+      </div>
+
+      <section className="check-input">
+        <div
+          className={`check-drop${drag ? " drag" : ""}${image ? " has" : ""}`}
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); void takeFile(e.dataTransfer.files[0]); }}
+          role="button"
+          tabIndex={0}
+          aria-label="Add a screenshot"
+        >
+          {image ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={image.preview} alt="Post screenshot" />
+              <button className="check-clear" onClick={(e) => { e.stopPropagation(); setImage(null); }} aria-label="Remove screenshot">✕</button>
+            </>
+          ) : (
+            <div className="check-drop-empty">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-8 8" /></svg>
+              <b>Drop a screenshot</b>
+              <span>or tap to choose · paste with Ctrl/⌘ V</span>
+            </div>
+          )}
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void takeFile(e.target.files?.[0]); e.target.value = ""; }} />
+        </div>
+        <div className="check-text">
+          <textarea dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder="…or paste the post's text or link here (any language)" rows={7} />
+          <button className="btn primary check-go" onClick={() => void submit()} disabled={busy || (!text.trim() && !image)}>
+            {busy ? "Reading the post…" : "Check it →"}
+          </button>
+        </div>
+      </section>
+
+      {error && <div className="banner danger" role="alert" style={{ marginTop: 16 }}>{error}</div>}
+
+      <AnimatePresence>
+        {busy && (
+          <motion.div className="check-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <span className="pulse" /> Reading the post, checking eligibility against your profile…
+          </motion.div>
+        )}
+        {result && (
+          <motion.section key={o?.id ?? "no"} className={`check-result${m?.eligible ? " yes" : " no"}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+            {!result.isOpportunity ? (
+              <>
+                <div className="check-verdict"><span className="check-mark no">—</span><div><div className="check-verdict-label">Not an opportunity</div></div></div>
+                <p dir="auto" className="check-reply">{result.reply}</p>
+              </>
+            ) : (
+              <>
+                <div className="check-verdict">
+                  <motion.span className={`check-mark ${m?.eligible ? "yes" : "no"}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
+                    {m?.eligible ? "✓" : "✕"}
+                  </motion.span>
+                  <div>
+                    <div dir="auto" className={`check-verdict-label${isRtl(m?.eligible ? YES[rlang] : NO[rlang]) ? " ur-text" : ""}`}>{m?.eligible ? YES[rlang] : NO[rlang]}</div>
+                    <div className="check-verdict-title">{o?.title} <span className="muted">· {o?.org}</span></div>
+                  </div>
+                  {m?.eligible && <div className="check-score num">{m.score}<sup>/100</sup></div>}
+                </div>
+
+                <div className="check-reply-row">
+                  <p dir="auto" className={`check-reply${isRtl(result.reply) ? " ur-text" : ""}`}>{result.reply}</p>
+                  <button className="btn sm" onClick={() => (speaking ? stopSpeaking() : speak(result.reply, rlang, setSpeaking))}>{speaking ? "■ Stop" : "▶ Listen"}</button>
+                </div>
+
+                <div className="check-facts">
+                  <Fact label="Deadline" value={o?.deadline ? `${o.deadline}${m?.daysLeft !== null && m?.daysLeft !== undefined ? ` · ${m.daysLeft} days left` : ""}` : "Not stated — check the post"} />
+                  <Fact label="Funding" value={o?.amount ?? "—"} />
+                  <Fact label="Where" value={o?.hostCountry ?? "—"} />
+                  <Fact label="Who can apply" value={[o?.levels.map((l) => LEVEL[l] ?? l).join(" / "), o?.regions?.length ? `${o.regions.join(", ")} domicile` : "", o?.countries.length && o.countries.length < 6 ? o.countries.join(", ") : ""].filter(Boolean).join(" · ") || "Open — any level"} />
+                </div>
+
+                {m && !m.eligible && m.blockers.length > 0 && (
+                  <ul className="check-blockers">{m.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+                )}
+                {m?.eligible && o && (
+                  <div className="check-docs"><b>You&apos;ll need</b>{o.documents.map((d) => <span key={d} className="tag">{d}</span>)}</div>
+                )}
+
+                <div className="check-actions">
+                  {m?.eligible && o && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
+                  {o?.applyUrl && <a className="btn" href={o.applyUrl} target="_blank" rel="noreferrer">Open official page</a>}
+                  <button className="btn ghost" onClick={() => { setResult(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
+                </div>
+                {!!result.shares && (
+                  <div className="check-foot">Added to the community feed — {result.shares === 1 ? "you're the first student to share this" : `${result.shares} students shared this`}. Others it fits will see it too.</div>
+                )}
+              </>
+            )}
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </main>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="check-fact">
+      <div className="label">{label}</div>
+      <div dir="auto" className="value">{value}</div>
+    </div>
+  );
+}

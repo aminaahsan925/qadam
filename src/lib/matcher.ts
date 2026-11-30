@@ -1,4 +1,5 @@
 import type { Opportunity, Profile, MatchResult } from "./types";
+import { regionOfCity } from "./regions.ts";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -38,6 +39,16 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   if (opp.needBased && !profile.financialNeed) {
     blockers.push("Requires demonstrated financial need");
   }
+  const domicileNote = (() => {
+    if (!opp.regions?.length) return null;
+    const region = regionOfCity(profile.city);
+    if (!region) return `Check your domicile: only for ${opp.regions.join(" or ")}`;
+    if (!opp.regions.includes(region)) {
+      blockers.push(`Only for ${opp.regions.join(" or ")} domicile (you're in ${region})`);
+      return null;
+    }
+    return `Your ${region} domicile qualifies`;
+  })();
 
   // Live listings are parsed from feeds: a field the text doesn't state is unknown, not "open to all",
   // so missing data earns less than a confirmed fit.
@@ -87,6 +98,7 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     reasons.push(`Open to students in ${profile.country}`);
   }
   if (profile.languages.map(norm).includes("english")) score += 5;
+  if (domicileNote) reasons.push(domicileNote);
   if (opp.pakistanMentioned && norm(profile.country) === "pakistan") {
     score += 5;
     reasons.unshift("Names Pakistani applicants explicitly");

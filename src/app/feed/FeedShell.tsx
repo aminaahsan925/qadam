@@ -12,7 +12,7 @@ import CrewTrace from "../CrewTrace";
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
-  deadline: string | null; country: string; isLive: boolean;
+  deadline: string | null; country: string; isLive: boolean; shares?: number;
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
@@ -227,7 +227,7 @@ export default function FeedShell({
     setTimeout(() => setToast(null), 4500);
   }
 
-  const types = ["all", "scholarship", "fellowship", "internship", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
+  const types = ["all", "scholarship", "fellowship", "internship", "hackathon", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
 
   return (
     <>
@@ -337,6 +337,7 @@ export default function FeedShell({
                         <h3><Link href={`/opportunity/${m.id}`}>{m.title}</Link></h3>
                         <span className="type-pill">{m.type}</span>
                         {m.isLive && <span className="live-pill">● Live today</span>}
+                        {!!m.shares && <span className="live-pill shared-pill">Shared by {m.shares} student{m.shares === 1 ? "" : "s"}</span>}
                       </div>
                       <div className="org-line"><span>{m.org}</span> · {m.country} · {m.amount}</div>
                       <p className="summary">{m.summary}</p>
@@ -407,6 +408,7 @@ export default function FeedShell({
               <h3>Actions</h3>
               <div className="actions">
                 <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
+                <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
                 <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
                 <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
                   {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}

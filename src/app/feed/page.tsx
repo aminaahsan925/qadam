@@ -54,6 +54,7 @@ export default async function FeedPage() {
     deadline: m.opportunity.deadline,
     country: m.opportunity.hostCountry ?? m.opportunity.countries[0] ?? "Global",
     isLive: liveIds.has(m.opportunity.id),
+    shares: m.opportunity.verified === "shared" ? m.opportunity.shares ?? 1 : undefined,
   }));
   const ineligible = feed.filter((m) => !m.eligible).map((m) => ({ id: m.opportunity.id, title: m.opportunity.title, blockers: m.blockers }));
 
