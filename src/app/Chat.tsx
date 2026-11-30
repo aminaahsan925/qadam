@@ -2,6 +2,8 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { detectLang, isRtl } from "@/lib/language";
+import { Recorder, speak, stopSpeaking } from "./voice";
 
 interface Msg { role: "user" | "assistant"; content: string }
 
@@ -10,6 +12,7 @@ const SUGGESTIONS = [
   "Draft an intro paragraph for Chevening",
   "Write me a 7-day plan to finish 3 applications",
   "What am I missing to qualify for Fulbright?",
+  "Mujhe kis scholarship pe pehle apply karna chahiye?",
 ];
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
@@ -26,6 +29,46 @@ export default function Chat() {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const recorder = useRef<Recorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [transcribing, setTranscribing] = useState(false);
+  const [speakingIdx, setSpeakingIdx] = useState<number | null>(null);
+
+  async function toggleMic() {
+    if (recording) {
+      const rec = recorder.current;
+      recorder.current = null;
+      setRecording(false);
+      if (!rec) return;
+      setTranscribing(true);
+      try {
+        const { data } = await rec.stop();
+        const res = await fetch("/api/voice/transcribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ audio: { data } }) });
+        const j = await res.json();
+        if (res.ok && j.text) await send(j.text);
+      } catch {}
+      setTranscribing(false);
+      return;
+    }
+    stopSpeaking();
+    try {
+      recorder.current = new Recorder();
+      await recorder.current.start();
+      setRecording(true);
+    } catch {
+      recorder.current = null;
+    }
+  }
+
+  function listen(i: number, text: string) {
+    if (speakingIdx === i) {
+      stopSpeaking();
+      setSpeakingIdx(null);
+      return;
+    }
+    setSpeakingIdx(i);
+    void speak(text, detectLang(text), (on) => !on && setSpeakingIdx((cur) => (cur === i ? null : cur)));
+  }
 
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
@@ -115,12 +158,16 @@ export default function Chat() {
                 {msgs.map((m, i) => (
                   <motion.div
                     key={i}
-                    className={`bubble ${m.role}`}
+                    dir="auto"
+                    className={`bubble ${m.role}${isRtl(m.content) ? " ur-text" : ""}`}
                     initial={{ opacity: 0, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2 }}
                   >
                     {m.content || <Typing />}
+                    {m.role === "assistant" && m.content && !(sending && i === msgs.length - 1) && (
+                      <button className="chat-listen" onClick={() => listen(i, m.content)} aria-label="Listen">{speakingIdx === i ? "■" : "▶"} {speakingIdx === i ? "Stop" : "Listen"}</button>
+                    )}
                   </motion.div>
                 ))}
               </div>
@@ -135,12 +182,16 @@ export default function Chat() {
                 className="chat-input"
                 onSubmit={(e) => { e.preventDefault(); send(draft); }}
               >
+                <button type="button" className={`chat-mic${recording ? " rec" : ""}`} onClick={toggleMic} disabled={sending || transcribing} aria-label={recording ? "Stop and send" : "Speak"} title="Speak in Urdu, Punjabi, Roman Urdu or English">
+                  {recording ? "■" : transcribing ? "…" : <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" /></svg>}
+                </button>
                 <input
                   autoFocus
+                  dir="auto"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Ask about a match, your statement, your deadlines…"
-                  disabled={sending}
+                  placeholder={recording ? "Listening… tap ■ to send" : transcribing ? "Transcribing…" : "Ask in any language — Urdu, Punjabi, Roman, English"}
+                  disabled={sending || recording}
                 />
                 <button className="btn primary" disabled={sending || !draft.trim()}>{sending ? "…" : "Send"}</button>
               </form>

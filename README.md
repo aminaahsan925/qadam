@@ -9,12 +9,12 @@ Built for the **Google DevFest Builtathon**.
 
 ## What it does
 
-1. **Onboards by conversation**: an 11-question chat (English or Urdu voice) builds the profile, no form.
-2. **Discovers live**: sweeps 7 opportunity feeds every day, in parallel, and turns raw posts into structured listings.
-3. **Matches with rules, not guesses**: every "you qualify" has a rule behind it; every score has written reasons.
-4. **Drafts the application**: a personal statement grounded only on the student's own facts, exported as PDF and DOCX.
-5. **Coaches the interview**: six likely panel questions, voice answers, live scoring on specificity, structure and length.
-6. **Stops at ready-to-submit**: scholarship portals reject bots, so Qadam prepares everything and links the official page.
+1. **Onboards by voice, CV or chat — in your language.** Talk to Qadam in Urdu, Punjabi, Roman Urdu or English (or mix them), upload a CV (PDF or photo), or type. Gemini transcribes, fills a live profile card, and replies like a caring older sibling in the same language and script. Qadam speaks back.
+2. **Checks any post you saw.** Screenshot, link or text from Instagram, LinkedIn, WhatsApp or Facebook → Gemini reads it → the rules engine decides eligibility (including Pakistani domicile rules like "Punjab only") → a verdict in your language. Installed as an app, Qadam sits in the phone's **Share** menu.
+3. **Students are the scouts.** Every checked post joins a community feed for every student it fits.
+4. **Discovers live** from 8 feeds (scholarships, fellowships, internships, hackathons), in parallel, every day.
+5. **Prepares you fully.** For any scholarship, internship or hackathon: a dated step-by-step plan to the deadline (HEC attestation, references, documents…), drafted answers to the application's questions, and — for hackathons — project ideas built on your skills, team roles and a pitch outline. Plus statement drafting, PDF/DOCX packs and interview practice.
+6. **Stops at ready-to-submit.** Portals reject bots, so Qadam prepares everything and links the official page.
 
 ## Architecture
 
@@ -63,7 +63,7 @@ All optional; each one only upgrades a fallback.
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # 31 tests: real feed fixtures, matcher, Gemini fallback, crew, queue, PDF/DOCX
+npm test           # 40 tests: real feed fixtures, matcher, domicile rules, languages, Gemini fallback, crew, plans
 npm run typecheck
 ```
 

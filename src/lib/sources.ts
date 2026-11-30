@@ -27,4 +27,5 @@ export const SOURCES: Source[] = [
   { id: "gn-fully-funded", name: "Google News · fully funded", url: gnews('"fully funded" scholarship international students'), tag: "scholarship", news: true },
   { id: "gn-fellowships", name: "Google News · fellowships", url: gnews('fellowship 2027 "fully funded" apply'), tag: "fellowship", news: true },
   { id: "gn-internships", name: "Google News · internships", url: gnews("internship 2027 Pakistani students apply"), tag: "internship", news: true },
+  { id: "gn-hackathons", name: "Google News · hackathons", url: gnews('hackathon ("call for applications" OR "registration open" OR "apply now" OR "applications open")'), tag: "hackathon", news: true },
 ];

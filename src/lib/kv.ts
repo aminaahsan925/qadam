@@ -40,6 +40,8 @@ function fileFor(key: string, dir: string) {
   return path.join(dir, `${key.replace(/[^a-z0-9._-]+/gi, "_")}.json`);
 }
 const SEED_DIR = path.join(process.cwd(), "data");
+/** Only committed snapshots seed the store; runtime files in ./data never leak into other instances or tests. */
+const SEED_KEYS = new Set(["discovered"]);
 const writeDir = () => process.env.QADAM_DATA_DIR ?? (process.env.VERCEL ? "/tmp/qadam" : SEED_DIR);
 
 async function upstash(cmd: (string | number)[]): Promise<unknown> {
@@ -78,7 +80,7 @@ async function readRaw(key: string): Promise<string | null> {
     value = null;
   }
   if (value === null && backend === "upstash" && cached) return cached.value;
-  if (value === null) {
+  if (value === null && SEED_KEYS.has(key) && writeDir() !== SEED_DIR) {
     try {
       value = await fs.readFile(fileFor(key, SEED_DIR), "utf8");
     } catch {

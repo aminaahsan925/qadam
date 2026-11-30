@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import PrepPlan from "./PrepPlan";
 
 interface Pack {
   opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
@@ -129,8 +130,10 @@ export default function DraftView({ id }: { id: string }) {
               <b>Ready to submit.</b>&nbsp; Review the statement, attach the documents, then submit on the official site yourself.
             </div>
 
+            <div style={{ marginTop: 20 }}><PrepPlan id={id} /></div>
+
             <div className="split" style={{ marginTop: 20 }}>
-              <section className="panel">
+              <section className="panel" id="statement">
                 <div className="sec" style={{ marginTop: 0, marginBottom: 14 }}>
                   <h2>Your statement</h2>
                   <div className="ruled" />

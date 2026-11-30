@@ -83,6 +83,7 @@ export function hostCountry(title: string): string | undefined {
 const OTHER_NATIONALITY = /\bfor (?:young |aspiring |emerging )?(indian|nigerian|kenyan|ghanaian|african|bangladeshi|nepali|nepalese|sri lankan|egyptian|filipino|indonesian|vietnamese|american|u\.?s\.?|eu|european|british|canadian|australian|south african|ugandan|zambian|zimbabwean|ethiopian|rwandan|tanzanian|malaysian|chinese)s?\b|\byoung (nigerians|africans|kenyans|ghanaians|indians)\b/i;
 
 const TYPE_RULES: [RegExp, OppType][] = [
+  [/\bhackathons?\b|\bbuild-?a-?thon\b|\bdatathon\b|\bideathon\b|\bcodefest\b|\bgame jam\b/i, "hackathon"],
   [/\binternships?\b|\btraineeship\b/i, "internship"],
   [/\bfellowships?\b/i, "fellowship"],
   [/\bscholarships?\b|\bbursar(?:y|ies)\b|\bstudentships?\b|\btuition (?:waiver|free)\b/i, "scholarship"],
@@ -153,7 +154,9 @@ function splitPublisher(title: string): { title: string; publisher?: string } {
 }
 
 const LISTICLE = /^best\b|^(?:the\s+)?(?:top\s+)?\d+\+?\s+(?:best|top|global|latest|new|fully|international|scholarships|fellowships|opportunities)|^new scholarships at\b|\blist of\b|\bweekly roundup\b|\bscholarship opportunities currently open\b/i;
-const OPPORTUNITY_WORD = /\b(scholarships?|fellowships?|internships?|grants?|bursar(?:y|ies)|studentships?|summer school|winter school|exchange|award|program(?:me)?|forum|conference|summit|competition|challenge|academy|leadership|traineeship)\b/i;
+const OPPORTUNITY_WORD = /\b(hackathons?|scholarships?|fellowships?|internships?|grants?|bursar(?:y|ies)|studentships?|summer school|winter school|exchange|award|program(?:me)?|forum|conference|summit|competition|challenge|academy|leadership|traineeship)\b/i;
+
+const CALL_TO_ACTION = /\b(apply|applications?|call for|registrations?|register|open for|now open|opens|invites?|calling|submit|deadline)\b/i;
 
 export type Rejection = "listicle" | "not-an-opportunity" | "other-nationality" | "video" | "stale";
 
@@ -165,6 +168,8 @@ export function rejectReason(item: RssItem, opts: { news?: boolean; now?: Date }
   if (LISTICLE.test(t) || item.categories.some((c) => /roundup|round-up|list/i.test(c))) return "listicle";
   if (OTHER_NATIONALITY.test(t) && !/pakistan/i.test(t)) return "other-nationality";
   if (opts.news && !OPPORTUNITY_WORD.test(t)) return "not-an-opportunity";
+  // Event news ("winner declared", "students unveil…") is not something you can still enter.
+  if (opts.news && /\b(hackathon|competition|challenge|summit|conference)\b/i.test(t) && !CALL_TO_ACTION.test(t)) return "not-an-opportunity";
   if (opts.news && item.pubDate) {
     const at = Date.parse(item.pubDate);
     const now = (opts.now ?? new Date()).getTime();

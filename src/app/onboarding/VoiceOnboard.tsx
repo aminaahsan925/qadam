@@ -289,11 +289,10 @@ export default function VoiceOnboard({ name }: { name: string }) {
                   <div key={r.key} className={`vo-row${v ? " filled" : ""}`}>
                     <span className="vo-row-mark">{v ? "✓" : ""}</span>
                     <span className="vo-row-label">{r.label}</span>
-                    <AnimatePresence mode="wait">
-                      <motion.span key={v ?? "empty"} dir="auto" className="vo-row-value" initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-                        {v ?? "—"}
-                      </motion.span>
-                    </AnimatePresence>
+                    {/* Remount on change for a fade-in; no exit animation, so rapid updates never leave a stale value. */}
+                    <motion.span key={v ?? "empty"} dir="auto" className="vo-row-value" initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.3 }}>
+                      {v ?? "—"}
+                    </motion.span>
                   </div>
                 );
               })}
