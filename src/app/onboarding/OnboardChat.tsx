@@ -45,18 +45,43 @@ export default function OnboardChat({ name }: { name: string }) {
       nextMessages.push({ role: "agent", text: STEPS[nextStepIdx].ask });
       setMessages(nextMessages);
       setSaving(true);
-      await fetch("/api/profile", {
+      const res = await fetch("/api/profile", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...nextProfile, languages: ["English"], experienceYears: 0 }),
-      });
-      setTimeout(() => router.push("/feed"), 900);
+        body: JSON.stringify({ ...nextProfile, languages: ["English", "Urdu"], experienceYears: 0 }),
+      }).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (!res?.ok) {
+        // Send the student back to the question that failed validation instead of looping.
+        const errors: string[] = body.errors ?? [body.error ?? "I couldn't save that — please check your connection."];
+        const back = STEPS.findIndex((s) =>
+          errors.some((e) => new RegExp(s.id === "gradYear" ? "graduation" : s.id === "cgpa" ? "cgpa" : `^${s.id}`, "i").test(e)),
+        );
+        const retry = back >= 0 ? back : 0;
+        setSaving(false);
+        setMessages([...nextMessages.slice(0, -1), { role: "agent", text: `${errors.join(". ")}. ${fillAsk(STEPS[retry].ask, nextProfile)}` }]);
+        setStepIdx(retry);
+        return;
+      }
+      setTimeout(() => router.push("/feed"), 700);
       return;
     }
     const nextStep = STEPS[nextStepIdx];
     nextMessages.push({ role: "agent", text: fillAsk(nextStep.ask, nextProfile) });
     setMessages(nextMessages);
     setStepIdx(nextStepIdx);
+  }
+
+  async function useSample() {
+    if (saving) return;
+    setSaving(true);
+    const res = await fetch("/api/profile", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "sample" }),
+    }).catch(() => null);
+    if (res?.ok) router.push("/feed");
+    else setSaving(false);
   }
 
   const step = STEPS[Math.min(stepIdx, STEPS.length - 1)];
@@ -102,6 +127,11 @@ export default function OnboardChat({ name }: { name: string }) {
         />
         <button className="btn primary" disabled={saving || !draft.trim()}>{saving ? "Saving…" : "Reply →"}</button>
       </form>
+      {stepIdx < STEPS.length - 1 && (
+        <button type="button" className="btn ghost onboard-skip" onClick={useSample} disabled={saving}>
+          Skip for now — explore with a sample profile
+        </button>
+      )}
     </main>
   );
 }

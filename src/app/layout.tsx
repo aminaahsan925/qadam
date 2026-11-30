@@ -7,7 +7,7 @@ const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--fo
 
 export const metadata: Metadata = {
   title: "Qadam · The agent that applies for you",
-  description: "Qadam scans 30+ opportunity sources every morning, matches them to your profile, and auto-prepares a ready-to-submit application for each.",
+  description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and prepares a ready-to-submit application for each fit.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 

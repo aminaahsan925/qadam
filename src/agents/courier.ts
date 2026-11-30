@@ -9,7 +9,7 @@ import JSZip from "jszip";
  * generates the per-opportunity Gmail Compose URL for one-click sharing.
  */
 export const courier: Agent = {
-  meta: { id: "courier", name: "Courier", role: "Packs PDF/DOCX + zip + Gmail links", model: "deterministic" },
+  meta: { id: "courier", name: "Courier", role: "Packs each draft into a PDF and one zip", model: "deterministic" },
   async run(ctx) {
     const zip = new JSZip();
     const index: string[] = ["# Qadam auto-prepared applications", `Prepared ${ctx.drafts.length} on ${ctx.now.toISOString().slice(0, 10)}`, ""];
@@ -17,12 +17,12 @@ export const courier: Agent = {
     for (const draft of ctx.drafts) {
       const m = ctx.priority.find((p) => p.opportunity.id === draft.id);
       if (!m) continue;
-      const pack = buildPack(ctx.profile, m.opportunity, ctx.now, draft.statement);
+      const pack = buildPack(ctx.profile, m.opportunity, ctx.now, draft.statement, draft.model);
       const pdf = await packToPdf(pack);
       bytesTotal += pdf.byteLength;
       zip.file(`${draft.id.replace(/[^a-z0-9-_]+/gi, "_")}.pdf`, pdf);
       index.push(`- **${m.opportunity.title}** — ${m.opportunity.org}`);
-      index.push(`  Deadline ${m.opportunity.deadline ?? "rolling"} · Fit ${m.score}/100`);
+      index.push(`  Deadline ${m.opportunity.deadline ?? "see listing"} · Fit ${m.score}/100 · drafted by ${draft.model}`);
       index.push(`  Submit: ${m.opportunity.applyUrl}`);
       index.push("");
     }

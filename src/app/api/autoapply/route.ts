@@ -1,28 +1,30 @@
 import { NextResponse } from "next/server";
-import { runAutoApply, readQueue, buildQueueZip, markSubmitted } from "@/lib/autoapply";
+import { runAutoApply, readQueue, buildQueueZip, markSubmitted, type AutoApplyRecord } from "@/lib/autoapply";
+import { currentSession } from "@/lib/auth";
+import { currentProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export async function GET(req: Request) {
-  const format = new URL(req.url).searchParams.get("format");
-  if (format === "zip") {
-    const bytes = await buildQueueZip();
+  const session = await currentSession();
+  if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (new URL(req.url).searchParams.get("format") === "zip") {
+    const bytes = await buildQueueZip({ owner: session.email, profile: await currentProfile() });
     return new NextResponse(Buffer.from(bytes), {
-      headers: {
-        "content-type": "application/zip",
-        "content-disposition": `attachment; filename="qadam-applications.zip"`,
-      },
+      headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="qadam-applications.zip"` },
     });
   }
-  return NextResponse.json(await readQueue());
+  return NextResponse.json(await readQueue(session.email));
 }
 
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
-  if (body.action === "mark") {
-    return NextResponse.json(await markSubmitted(body.id, body.status));
+  const session = await currentSession();
+  if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const body = (await req.json().catch(() => ({}))) as { action?: string; id?: string; status?: AutoApplyRecord["status"] };
+  if (body.action === "mark" && body.id && body.status) {
+    return NextResponse.json(await markSubmitted(session.email, body.id, body.status));
   }
-  const r = await runAutoApply();
+  const r = await runAutoApply({ owner: session.email, profile: await currentProfile() });
   return NextResponse.json({ ok: true, prepared: r.prepared, total: r.queue.records.length });
 }

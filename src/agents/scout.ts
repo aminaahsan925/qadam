@@ -1,42 +1,45 @@
 import type { Agent } from "./types.ts";
 import { SOURCES } from "../lib/sources.ts";
-import { fetchFeed } from "../lib/fetcher.ts";
-import { itemToOpportunity } from "../lib/extractor.ts";
+import { runDiscovery } from "../lib/discovery.ts";
 
 /**
- * SCOUT — Sweeps public opportunity feeds, normalises each listing into a
- * structured Opportunity, and hands them downstream. A quiet network (no
- * sources reachable) is a warning, not a failure: the curated store still
- * carries the crew's work.
+ * SCOUT — Sweeps every opportunity feed in parallel, keeps concrete listings
+ * (listicles, news and other-nationality-only items are filtered out),
+ * merges them into the shared store, and hands the fresh ones downstream.
+ * A quiet source is a warning, never a failure.
  */
 export const scout: Agent = {
-  meta: { id: "scout", name: "Scout", role: "Pulls daily RSS from opportunity aggregators", model: "deterministic + Gemini Flash (parse)" },
+  meta: { id: "scout", name: "Scout", role: "Sweeps opportunity feeds in parallel", model: "deterministic parser" },
   async run(ctx) {
-    ctx.emit({ agent: "scout", level: "progress", message: `Sweeping ${SOURCES.length} source${SOURCES.length === 1 ? "" : "s"}…`, data: { sources: SOURCES.length } });
-    let picked = 0;
-    let unreachable = 0;
-    for (const src of SOURCES) {
-      try {
-        const items = await fetchFeed(src, 8000);
-        for (const it of items) {
-          const opp = itemToOpportunity(it);
-          if (!ctx.opportunities.some((o) => o.id === opp.id)) {
-            ctx.opportunities.push(opp);
-            ctx.discoveredIds.add(opp.id);
-            picked += 1;
-          }
-        }
-        ctx.emit({ agent: "scout", level: "progress", message: `${src.name}: ${items.length} item${items.length === 1 ? "" : "s"}`, data: { source: src.name, items: items.length } });
-      } catch (e) {
-        unreachable += 1;
-        ctx.emit({ agent: "scout", level: "warn", message: `${src.name} unreachable (${(e as Error).message})` });
+    if (ctx.offline) {
+      ctx.emit({ agent: "scout", level: "done", message: `Offline run: using ${ctx.opportunities.length} stored listings.` });
+      return;
+    }
+    ctx.emit({ agent: "scout", level: "progress", message: `Sweeping ${SOURCES.length} sources in parallel…`, data: { sources: SOURCES.length } });
+    const { run, state } = await runDiscovery(ctx.now, { trigger: "crew" });
+    for (const s of run.sources ?? []) {
+      ctx.emit(
+        s.ok
+          ? { agent: "scout", level: "progress", message: `${s.name}: ${s.kept} kept of ${s.items} · ${s.ms} ms`, data: { source: s.name, kept: s.kept, items: s.items } }
+          : { agent: "scout", level: "warn", message: `${s.name} unreachable (${s.error})` },
+      );
+    }
+    const known = new Set(ctx.opportunities.map((o) => o.id));
+    let added = 0;
+    for (const r of state.items) {
+      ctx.discoveredIds.add(r.opportunity.id);
+      if (!known.has(r.opportunity.id)) {
+        ctx.opportunities.push(r.opportunity);
+        added += 1;
       }
     }
+    const rejected = Object.entries(run.rejected ?? {}).map(([k, v]) => `${v} ${k}`).join(", ");
+    const quiet = (run.sources ?? []).filter((s) => !s.ok).length;
     ctx.emit({
       agent: "scout",
       level: "done",
-      message: `Added ${picked} live opportunit${picked === 1 ? "y" : "ies"}; ${unreachable} source(s) quiet. Total store: ${ctx.opportunities.length}.`,
-      data: { picked, unreachable, total: ctx.opportunities.length },
+      message: `${run.found} new today, ${added} added to this run${rejected ? ` · filtered ${rejected}` : ""}${quiet ? ` · ${quiet} source(s) quiet` : ""}.`,
+      data: { found: run.found, scanned: run.scanned, kept: run.kept, quiet },
     });
   },
 };

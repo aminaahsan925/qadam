@@ -42,14 +42,14 @@ export const STEPS: OnboardStep[] = [
     key: "cgpa",
     ask: "What's your CGPA out of 4?",
     placeholder: "3.4",
-    parse: (t, p) => ({ ...p, cgpa: Math.max(0, Math.min(4, Number(String(t).replace(/[^\d.]/g, "")) || 0)) }),
+    parse: (t, p) => ({ ...p, cgpa: parseCgpa(t) }),
   },
   {
     id: "gradYear",
     key: "gradYear",
     ask: "Which year do you graduate?",
     placeholder: "2027",
-    parse: (t, p) => ({ ...p, gradYear: Number(String(t).replace(/\D/g, "")) || new Date().getFullYear() + 1 }),
+    parse: (t, p) => ({ ...p, gradYear: parseYear(t) }),
   },
   {
     id: "city",
@@ -100,6 +100,27 @@ export const STEPS: OnboardStep[] = [
     parse: (_, p) => p,
   },
 ];
+
+/** "3.4", "3.4/4", "3.4 out of 4", "3,4" → 3.4; a percentage like "85%" is converted (85 / 25 = 3.4). */
+export function parseCgpa(text: string): number {
+  const m = /(\d+(?:[.,]\d+)?)/.exec(text);
+  if (!m) return 0;
+  const n = Number(m[1].replace(",", "."));
+  if (!Number.isFinite(n)) return 0;
+  if (n <= 4) return Math.round(n * 100) / 100;
+  if (n <= 5 && /\/\s*5|out of 5/i.test(text)) return Math.round((n / 5) * 4 * 100) / 100;
+  if (n <= 100) return Math.round(Math.min(4, n / 25) * 100) / 100;
+  return 0;
+}
+
+/** "2027", "June 2027", "class of 27" → 2027. Falls back to next year. */
+export function parseYear(text: string): number {
+  const full = /\b(20\d{2})\b/.exec(text);
+  if (full) return Number(full[1]);
+  const short = /\b(\d{2})\b/.exec(text);
+  if (short) return 2000 + Number(short[1]);
+  return new Date().getFullYear() + 1;
+}
 
 export function fillAsk(ask: string, p: Partial<Profile>): string {
   return ask.replace(/\{(\w+)\}/g, (_, k) => String((p as any)[k] ?? ""));

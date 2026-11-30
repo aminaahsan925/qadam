@@ -1,72 +1,243 @@
 import type { Opportunity, Level, OppType } from "./types.ts";
 import type { RssItem } from "./fetcher.ts";
 
-const LEVEL_WORDS: [RegExp, Level][] = [
-  [/\b(phd|doctoral|doctorate)\b/i, "master"],
-  [/\b(master's?|msc|ma|mphil|graduate)\b/i, "bachelor"],
-  [/\b(undergraduate|bachelor's?|bsc|ba|high school)\b/i, "bachelor"],
-];
-const TYPE_WORDS: [RegExp, OppType][] = [
-  [/internship/i, "internship"],
-  [/fellowship/i, "fellowship"],
-  [/\bgrant\b|funding/i, "grant"],
-  [/\bjob\b|vacancy|position/i, "job"],
-  [/scholarship/i, "scholarship"],
-];
-const COUNTRY_WORDS = [
-  "Pakistan", "India", "Bangladesh", "Nepal", "Sri Lanka",
-  "Nigeria", "Kenya", "Ghana", "Uganda", "South Africa", "Ethiopia",
-  "Indonesia", "Philippines", "Vietnam", "Malaysia", "Thailand",
-  "USA", "UK", "Germany", "France", "Canada", "Australia", "Japan", "China", "Korea",
-];
-const SKILL_WORDS = ["research", "leadership", "community", "python", "javascript", "data", "writing", "engineering"];
+/**
+ * Turns a raw feed item into a structured Opportunity using deterministic
+ * rules only, so every field can be traced back to the source text. Where
+ * the listing is silent, the field stays open (empty = no restriction) and
+ * the UI tells the student to verify on the official page.
+ */
 
-function pick<T>(text: string, rules: [RegExp, T][]): T | undefined {
-  for (const [re, val] of rules) if (re.test(text)) return val;
+const MONTHS: Record<string, number> = {
+  jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5,
+  jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+};
+const MONTH_RE = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?";
+const DATE_PATTERNS: { re: RegExp; parts: (m: RegExpExecArray) => [number, number, number] }[] = [
+  { re: new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(20\\d{2})\\b`, "i"), parts: (m) => [Number(m[3]), MONTHS[m[1].toLowerCase()], Number(m[2])] },
+  { re: new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTH_RE},?\\s+(20\\d{2})\\b`, "i"), parts: (m) => [Number(m[3]), MONTHS[m[2].toLowerCase()], Number(m[1])] },
+  { re: /\b(20\d{2})-(\d{2})-(\d{2})\b/, parts: (m) => [Number(m[1]), Number(m[2]) - 1, Number(m[3])] },
+];
+const DEADLINE_CUE = /\b(deadline|apply by|apply before|applications? (?:close|closes|closing|due)|closing date|last date(?: to apply)?|due date|submit (?:by|before))\b/gi;
+const NO_DEADLINE = /^[\s:–-]*(unspecified|ongoing|rolling|open|varies|not specified|tba|tbc)/i;
+
+function toIsoDate(y: number, mon: number, d: number): string | null {
+  if (!(mon >= 0 && mon <= 11) || d < 1 || d > 31 || y < 2020 || y > 2035) return null;
+  const dt = new Date(Date.UTC(y, mon, d));
+  return dt.getUTCDate() === d ? dt.toISOString().slice(0, 10) : null;
+}
+
+function firstDate(text: string): string | null {
+  let best: { at: number; iso: string } | null = null;
+  for (const p of DATE_PATTERNS) {
+    const m = p.re.exec(text);
+    if (!m) continue;
+    const iso = toIsoDate(...p.parts(m));
+    if (iso && (!best || m.index < best.at)) best = { at: m.index, iso };
+  }
+  return best?.iso ?? null;
+}
+
+/** Finds the date that follows a deadline cue. Returns null for rolling or unstated deadlines. */
+export function parseDeadline(text: string): string | null {
+  DEADLINE_CUE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = DEADLINE_CUE.exec(text)) !== null) {
+    const window = text.slice(m.index + m[0].length, m.index + m[0].length + 90);
+    if (NO_DEADLINE.test(window)) return null;
+    const d = firstDate(window);
+    if (d) return d;
+  }
+  return null;
+}
+
+const COUNTRIES = [
+  "Pakistan", "United Kingdom", "UK", "United States", "USA", "Canada", "Australia", "New Zealand", "Germany", "France",
+  "Netherlands", "Belgium", "Sweden", "Norway", "Denmark", "Finland", "Ireland", "Switzerland", "Austria", "Italy",
+  "Spain", "Portugal", "Hungary", "Poland", "Czech Republic", "Turkey", "Türkiye", "China", "Japan", "South Korea",
+  "Korea", "Taiwan", "Singapore", "Malaysia", "Thailand", "Indonesia", "Saudi Arabia", "UAE", "Qatar", "Brunei",
+  "Russia", "Estonia", "Romania", "Greece", "Israel", "Egypt", "Morocco", "South Africa", "Kenya", "Rwanda", "Cuba",
+  "Bangladesh", "India", "Sri Lanka", "Nepal", "Iran", "Kazakhstan", "Uzbekistan", "Azerbaijan", "Kyrgyzstan", "Oman", "Kuwait",
+  "Bahrain", "Jordan", "Mexico", "Brazil", "Chile", "Scotland",
+];
+const COUNTRY_ALIASES: Record<string, string> = { UK: "United Kingdom", USA: "United States", Korea: "South Korea", Türkiye: "Turkey" };
+const ADJECTIVES: Record<string, string> = {
+  Chinese: "China", Japanese: "Japan", Korean: "South Korea", German: "Germany", French: "France", British: "United Kingdom",
+  Turkish: "Turkey", Russian: "Russia", Saudi: "Saudi Arabia", Hungarian: "Hungary", Italian: "Italy", Australian: "Australia",
+  Canadian: "Canada", American: "United States", Cuban: "Cuba", Swedish: "Sweden", Dutch: "Netherlands", Irish: "Ireland",
+  Swiss: "Switzerland", Austrian: "Austria", Belgian: "Belgium", Malaysian: "Malaysia", Emirati: "UAE", Qatari: "Qatar",
+};
+
+/** Where the programme takes place, from the title. Not an eligibility rule. */
+export function hostCountry(title: string): string | undefined {
+  for (const c of COUNTRIES) {
+    if (c === "Pakistan") continue;
+    if (new RegExp(`\\b${c}\\b`).test(title)) return COUNTRY_ALIASES[c] ?? c;
+  }
+  for (const [adj, c] of Object.entries(ADJECTIVES)) if (new RegExp(`\\b${adj}\\b`).test(title)) return c;
+  if (/\bonline\b|\bvirtual\b|\bremote\b/i.test(title)) return "Online";
   return undefined;
 }
 
-function pickAll<T>(text: string, list: T[]): T[] {
-  return list.filter((w) => new RegExp(`\\b${String(w)}\\b`, "i").test(text));
+/** Nationalities a listing is reserved for, when that is explicit in the title. */
+const OTHER_NATIONALITY = /\bfor (?:young |aspiring |emerging )?(indian|nigerian|kenyan|ghanaian|african|bangladeshi|nepali|nepalese|sri lankan|egyptian|filipino|indonesian|vietnamese|american|u\.?s\.?|eu|european|british|canadian|australian|south african|ugandan|zambian|zimbabwean|ethiopian|rwandan|tanzanian|malaysian|chinese)s?\b|\byoung (nigerians|africans|kenyans|ghanaians|indians)\b/i;
+
+const TYPE_RULES: [RegExp, OppType][] = [
+  [/\binternships?\b|\btraineeship\b/i, "internship"],
+  [/\bfellowships?\b/i, "fellowship"],
+  [/\bscholarships?\b|\bbursar(?:y|ies)\b|\bstudentships?\b|\btuition (?:waiver|free)\b/i, "scholarship"],
+  [/\bgrants?\b|\bfunding (?:call|opportunity)\b|\bresearch award\b/i, "grant"],
+  [/\bsummer school\b|\bwinter school\b|\bexchange program(?:me)?\b|\bconference\b|\bforum\b|\bsummit\b|\bcompetition\b|\bchallenge\b|\bhackathon\b|\bbootcamp\b|\bacademy\b|\blab\b|\bconvention\b|\bcongress\b|\bworkshop\b|\bprogram(?:me)?s?\b/i, "program"],
+  [/\bjob\b|\bvacanc(?:y|ies)\b|\bhiring\b/i, "job"],
+];
+
+const LEVEL_RULES: [RegExp, Level[]][] = [
+  [/\bpost-?doc(?:toral)?\b/i, ["phd"]],
+  [/\bph\.?d\.?\b|\bdoctoral\b|\bdoctorate\b/i, ["master", "phd"]],
+  [/\bmaster'?s?\b|\bm\.?sc\b|\bmba\b|\bllm\b|\bpostgraduate\b|\bgraduate program/i, ["bachelor", "master"]],
+  [/\bundergraduate\b|\bbachelor'?s?\b|\bb\.?sc\b/i, ["bachelor"]],
+];
+
+const FIELD_RULES: [RegExp, string][] = [
+  [/\b(ai|artificial intelligence|machine learning|computer science|computing|data science|software|cyber ?security|informatics|digital|tech)\b/i, "Computer Science"],
+  [/\b(law|legal|human rights|llm)\b/i, "Law"],
+  [/\bengineering\b/i, "Engineering"],
+  [/\b(medicine|medical|mbbs|bds|health|nursing|pharmacy|public health)\b/i, "Medicine"],
+  [/\b(business|mba|management|finance|economics|entrepreneurship)\b/i, "Business"],
+  [/\b(public policy|governance|international relations|development studies|diplomacy)\b/i, "Public Policy"],
+  [/\b(journalism|media|communications)\b/i, "Journalism"],
+  [/\b(humanities|history|literature|philosophy|linguistics|classics|theology)\b/i, "Humanities"],
+  [/\b(arts?|music|film|design|architecture|creative writing)\b/i, "Arts"],
+  [/\b(social sciences?|sociology|psychology|anthropology|political science)\b/i, "Social Sciences"],
+  [/\b(agricultur\w*|food security|veterinary)\b/i, "Agriculture"],
+  [/\b(climate|environment(?:al)?|sustainability|energy)\b/i, "Environmental Science"],
+  [/\b(education|teaching|teacher)\b/i, "Education"],
+  [/\b(physics|chemistry|biology|mathematics|maths|neuroscience|life sciences)\b/i, "Science"],
+];
+
+const SKILLS = ["research", "leadership", "community", "python", "javascript", "data", "writing", "engineering", "entrepreneurship", "policy", "machine learning", "public speaking"];
+
+const DOC_RULES: [RegExp, string][] = [
+  [/\b(cv|curriculum vitae|resume|résumé)\b/i, "CV"],
+  [/\btranscripts?\b|\bacademic records?\b/i, "Transcripts"],
+  [/\b(motivation letter|letter of motivation|statement of purpose|personal statement|cover letter|essay)\b/i, "Statement of purpose"],
+  [/\b(recommendation|reference) letters?\b|\breferees?\b|\bletters? of (recommendation|reference)\b/i, "Recommendation letters"],
+  [/\b(ielts|toefl|english (language )?proficiency|duolingo)\b/i, "English proficiency proof"],
+  [/\bpassport\b/i, "Passport copy"],
+];
+
+const MONEY = /(?:(US\$|\$|€|£)\s?(\d[\d,]*(?:\.\d+)?)|\b(USD|EUR|GBP|PKR|Rs\.?)\s?(\d[\d,]*(?:\.\d+)?))(\s?(?:k|million)\b)?/gi;
+
+/** Largest stated sum of at least 100 (smaller figures are fees, not funding). */
+export function largestAmount(text: string): string | undefined {
+  let best: { v: number; s: string } | undefined;
+  for (const m of text.matchAll(MONEY)) {
+    const num = Number((m[2] ?? m[4]).replace(/,/g, "")) * (/million/i.test(m[5] ?? "") ? 1e6 : /k/i.test(m[5] ?? "") ? 1e3 : 1);
+    if (!Number.isFinite(num) || num < 100) continue;
+    if (!best || num > best.v) best = { v: num, s: m[0].replace(/[,.]$/, "").trim() };
+  }
+  return best?.s;
 }
 
-const DEADLINE_RE = /\b(deadline|apply by|closes?(?: on)?|last date)[^.\n:]{0,20}?[:\-]?\s*([A-Z][a-z]+ \d{1,2},? \d{4}|\d{1,2} [A-Z][a-z]+ \d{4}|\d{4}-\d{2}-\d{2})/i;
-
-function parseDeadline(text: string): string | null {
-  const m = DEADLINE_RE.exec(text);
-  if (!m) return null;
-  const d = new Date(m[2]);
-  if (!Number.isFinite(d.getTime())) return null;
-  return d.toISOString().slice(0, 10);
+function fundingOf(text: string): string {
+  const money = largestAmount(text);
+  if (/\bfully[- ]funded\b|\bfull(?:y)? scholarship\b|\bfull tuition\b|\b100% scholarships?\b/i.test(text)) return money ? `Fully funded · ${money}` : "Fully funded";
+  if (/\bpartial(?:ly)?[- ]funded\b|\bpartial scholarship\b/i.test(text)) return money ? `Partially funded · ${money}` : "Partially funded";
+  return money ? `Up to ${money}` : "See listing";
 }
 
-/**
- * Turn an RSS item into a provisional Opportunity. Fields the item does not
- * state are left wide open, so the matcher does not block a student for
- * missing data; the UI marks the row as "discovered today — verify details".
- */
-export function itemToOpportunity(item: RssItem): Opportunity {
-  const text = `${item.title}\n${item.description}`;
-  const type = pick(text, TYPE_WORDS) ?? "scholarship";
-  const countries = pickAll(text, COUNTRY_WORDS);
-  const skills = pickAll(text, SKILL_WORDS);
-  const deadline = parseDeadline(text);
+/** Strip " - Publisher" from news titles and return both parts. */
+function splitPublisher(title: string): { title: string; publisher?: string } {
+  const m = /^(.*\S)\s+[-–|]\s+((?:(?!\s[-–|]\s).){2,60})$/.exec(title);
+  return m ? { title: m[1], publisher: m[2].trim() } : { title };
+}
+
+const LISTICLE = /^best\b|^(?:the\s+)?(?:top\s+)?\d+\+?\s+(?:best|top|global|latest|new|fully|international|scholarships|fellowships|opportunities)|^new scholarships at\b|\blist of\b|\bweekly roundup\b|\bscholarship opportunities currently open\b/i;
+const OPPORTUNITY_WORD = /\b(scholarships?|fellowships?|internships?|grants?|bursar(?:y|ies)|studentships?|summer school|winter school|exchange|award|program(?:me)?|forum|conference|summit|competition|challenge|academy|leadership|traineeship)\b/i;
+
+export type Rejection = "listicle" | "not-an-opportunity" | "other-nationality" | "video" | "stale";
+
+/** Decide whether a raw item is a concrete, applicable opportunity for a Pakistani student. */
+export function rejectReason(item: RssItem, opts: { news?: boolean; now?: Date } = {}): Rejection | null {
+  const { title, publisher } = splitPublisher(item.title);
+  const t = opts.news ? title : item.title;
+  if (/youtube/i.test(publisher ?? "") || /youtube\.com|youtu\.be/.test(item.link)) return "video";
+  if (LISTICLE.test(t) || item.categories.some((c) => /roundup|round-up|list/i.test(c))) return "listicle";
+  if (OTHER_NATIONALITY.test(t) && !/pakistan/i.test(t)) return "other-nationality";
+  if (opts.news && !OPPORTUNITY_WORD.test(t)) return "not-an-opportunity";
+  if (opts.news && item.pubDate) {
+    const at = Date.parse(item.pubDate);
+    const now = (opts.now ?? new Date()).getTime();
+    if (Number.isFinite(at) && now - at > 45 * 86_400_000) return "stale";
+  }
+  return null;
+}
+
+const STOP = new Set(["the", "for", "and", "of", "to", "in", "a", "an", "with", "on", "at", "by", "from", "now", "new", "its", "students", "student",
+  "scholarship", "scholarships", "announces", "announced", "announce", "offers", "offer", "offered", "opens", "open", "applications", "application",
+  "apply", "govt", "government", "program", "programme", "academic", "year", "fully", "funded"]);
+
+/** Significant words of a title; nationality adjectives fold into their country. */
+export function titleTokens(title: string): Set<string> {
+  const words = splitPublisher(title).title.replace(/['’]s\b/g, "").replace(/\b20\d{2}(?:[-/]\d{2,4})?\b/g, " ").split(/[^A-Za-zÀ-ÿ0-9']+/);
+  const out = new Set<string>();
+  for (const w of words) {
+    if (!w) continue;
+    const folded = (ADJECTIVES[w] ?? w).toLowerCase();
+    if (folded.length < 2 || STOP.has(folded)) continue;
+    out.add(folded);
+  }
+  return out;
+}
+
+/** True when two titles very likely describe the same opportunity. */
+export function sameStory(a: Set<string>, b: Set<string>): boolean {
+  if (!a.size || !b.size) return false;
+  let inter = 0;
+  for (const t of a) if (b.has(t)) inter += 1;
+  const jaccard = inter / (a.size + b.size - inter);
+  return jaccard >= 0.6 || (inter >= 3 && jaccard >= 0.4);
+}
+
+/** Normalised title used to merge the same story reported by different sources. */
+export function dedupeKey(title: string): string {
+  return splitPublisher(title).title.toLowerCase().replace(/\b20\d{2}(?:[-/]\d{2,4})?\b/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 9).join(" ");
+}
+
+export function itemToOpportunity(item: RssItem, opts: { news?: boolean; defaultType?: OppType } = {}): Opportunity {
+  const { title, publisher } = opts.news ? splitPublisher(item.title) : { title: item.title, publisher: undefined };
+  const body = `${item.description}\n${item.content}`;
+  const all = `${title}\n${body}`;
+  const type = TYPE_RULES.find(([re]) => re.test(title))?.[1] ?? TYPE_RULES.find(([re]) => re.test(body))?.[1] ?? opts.defaultType ?? "scholarship";
+  const levels = [...new Set(LEVEL_RULES.filter(([re]) => re.test(title)).flatMap(([, l]) => l))];
+  const field = FIELD_RULES.map(([re, f]) => ({ f, at: title.search(re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.f;
+  const documents = DOC_RULES.filter(([re]) => re.test(body)).map(([, d]) => d);
+  const mentionsPakistan = /\bpakistan(i|is)?\b/i.test(all);
+  const summary = (item.description || item.content)
+    .replace(/The post .* first appeared on .*\.?$/i, "")
+    .replace(new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
+    .trim();
+
   return {
     id: `live-${item.sourceId}-${simpleHash(item.link || item.title)}`,
-    title: item.title.slice(0, 160),
-    org: item.sourceName,
+    title: title.slice(0, 160),
+    org: publisher ?? item.sourceName,
     type,
-    countries,
-    levels: [],
-    fields: [],
-    skills,
-    deadline,
-    amount: type === "scholarship" ? "See listing" : "See listing",
-    summary: item.description || item.title,
-    essayPrompt: "Draft a statement of purpose that matches this listing's focus.",
-    documents: ["CV", "Transcripts", "Statement"],
+    countries: [],
+    levels: levels.length === 3 ? [] : levels,
+    fields: field ? [field] : [],
+    skills: SKILLS.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(all)),
+    deadline: parseDeadline(body) ?? parseDeadline(title),
+    amount: fundingOf(all),
+    summary: (summary || (publisher ? `Reported by ${publisher}.` : title)).slice(0, 400),
+    essayPrompt: `Why do you want to join ${title.replace(/\s*[|(].*$/, "").slice(0, 90)}, and how will it move your goals forward?`,
+    documents: documents.length ? documents : ["CV", "Transcripts", "Statement of purpose"],
     applyUrl: item.link,
-    verified: "curated",
+    verified: "live",
+    hostCountry: hostCountry(title),
+    source: item.sourceName,
+    publishedAt: Number.isFinite(Date.parse(item.pubDate)) ? new Date(item.pubDate).toISOString() : undefined,
+    pakistanMentioned: mentionsPakistan || undefined,
   };
 }
 

@@ -1,71 +1,74 @@
-# Qadam · Opportunity agent
+# Qadam · قدم · the opportunity agent
 
-> **Qadam** (قدم) means _step_ in Urdu — every opportunity begins with one.
-> An AI agent that reads your profile, finds the scholarships, fellowships
-> and internships you actually qualify for, and drafts a ready-to-submit
-> application for every one of them.
+> **Qadam** means _step_ in Urdu. Qadam is the career counsellor every Pakistani
+> student deserves but can't afford: it finds the scholarships, fellowships and
+> internships you actually qualify for, drafts the application, and coaches you
+> for the interview.
 
 Built for the **Google DevFest Builtathon**.
 
-## Why this wins
+## What it does
 
-Students lose opportunities for two reasons: they don't know they exist,
-and they can't finish the applications. Qadam fixes both halves in one flow.
+1. **Onboards by conversation**: an 11-question chat (English or Urdu voice) builds the profile, no form.
+2. **Discovers live**: sweeps 7 opportunity feeds every day, in parallel, and turns raw posts into structured listings.
+3. **Matches with rules, not guesses**: every "you qualify" has a rule behind it; every score has written reasons.
+4. **Drafts the application**: a personal statement grounded only on the student's own facts, exported as PDF and DOCX.
+5. **Coaches the interview**: six likely panel questions, voice answers, live scoring on specificity, structure and length.
+6. **Stops at ready-to-submit**: scholarship portals reject bots, so Qadam prepares everything and links the official page.
 
-1. **Discover** — a curated store of 30 real opportunities (Chevening, Fulbright, DAAD, Erasmus Mundus, GSoC, Commonwealth, Gates Cambridge, Rhodes, HEC, Mastercard, Schwarzman, Knight-Hennessy, Clarendon, Vanier, MEXT, CSC, Türkiye Scholarships, KAIST, Aga Khan Foundation, Islamic Development Bank, Swedish Institute, Reach Oxford, Yenching, Meta PhD, Google PhD, Mitacs Globalink, DAAD WISE, UNDP Internships, World Bank, Schmidt Science).
-2. **Match** — a deterministic rules engine scores every opportunity 0–100, explains the fit in plain English, and surfaces blockers.
-3. **Draft** — a personal statement that quotes _your own_ achievement and goals, never invents facts. Downloads as PDF and DOCX.
-4. **Voice onboarding** — the profile page accepts voice input in English or **اردو**. The agent types what you say into the achievement and goals boxes.
-5. **Ready to submit** — the app always stops at ready-to-submit and links you to the real portal. Never submits on its own.
+## Architecture
 
-## The agent loop
+```
+            ┌──────────── Vercel Cron 06:00 UTC ─┐   feed older than 6 h → after() refresh
+            ▼                                    ▼
+ ┌────────────────────────────────────────────────────────────────────────────┐
+ │ SCOUT     7 feeds in parallel · retry · bot-wall detection · per-source     │
+ │           status · filters listicles / news / other-nationality / video     │
+ │ CURATOR   cross-source duplicate merge (token similarity) · drops closed    │
+ │ MATCHER   deterministic eligibility + 0–100 fit · written reasons           │
+ │ STRATEGIST  fit × deadline urgency → top 5 today                            │
+ │ SCRIBE    Claude → Gemini → factual template · 3 in parallel · cached      │
+ │ COURIER   PDF per pack · zip · per-student application queue                │
+ └────────────────────────────────────────────────────────────────────────────┘
+        │ SSE live trace (every handoff, per-agent timings)
+        ▼
+ Feed · Pack · Rehearser · Advisor chat · /health status board
+```
 
-Follows the architecture guide exactly:
-
-- **Opportunity store** (`src/lib/opportunities.ts`) — 30 curated programmes with eligibility, deadlines and prompts.
-- **Student profile** (`src/lib/store.ts`, `/profile`) — form + Urdu/English voice input.
-- **Matching engine** (`src/lib/matcher.ts`) — rules-first; eligibility blockers, 0–100 fit score, human-readable reasons. Deterministic, testable, free to run.
-- **Auto-apply engine** (`src/lib/drafter.ts` + `src/lib/documents.ts`) — builds a statement + PDF/DOCX. Optional Claude Sonnet 5.5 path via `src/lib/claude.ts`.
-- **Alerts / deadline nudges** — shown in the feed as `closes in N days` chips and a "closing in 30 days" counter.
-
-## Model routing (per the guide)
-
-| Where | Model | Why |
+| Layer | Where | Design |
 |---|---|---|
-| Building the app | Claude Code with Sonnet 5.5 and Opus 4.7 | Pro covers this, no API spend |
-| Matching and reasons | **no model** | rules engine; deterministic; free |
-| Personal statement drafting | Sonnet 5.5 via API (optional) | best quality/cost — falls back to offline template |
-| Future eligibility parsing on raw listings | Haiku 5.5 | cheap and fast at volume |
+| Discovery | `src/lib/{sources,fetcher,extractor,discovery}.ts` | Parallel sweep with per-source time budget; one retry on 429/5xx/timeouts; deadlines parsed from the full post body (6 date formats); host country kept separate from eligibility; fuzzy de-duplication across outlets; concurrent sweeps share one run |
+| Matching | `src/lib/matcher.ts` | Pure function, no model. Missing data on live listings earns less than a confirmed fit |
+| AI | `src/lib/gemini.ts`, `writer.ts`, `advisor.ts` | One Gemini client: key in header, model fallback on 404/429/5xx/timeout, fail-fast + 60 s circuit breaker on bad keys, streaming. With no key, chat uses an offline advisor built from the student's own matches |
+| Storage | `src/lib/kv.ts` | Vercel KV / Upstash when configured, else `/tmp` on Vercel or `./data` locally, with an in-memory cache and a committed seed feed |
+| Identity | `src/lib/{seal,auth,profile}.ts` | HMAC-signed cookies (sessions can't be forged); profile in a signed cookie + KV, newest wins; Google OAuth with CSRF state |
+| API safety | `src/lib/ratelimit.ts`, every route | Session required on every user endpoint; per-user rate limits on chat, crew, sweeps and rehearsal |
+| Observability | `/health`, `/api/health` | Storage round-trip, every source, Gemini (pinged at most every 5 min), OAuth, signing secret, cron |
 
-Set `ANTHROPIC_API_KEY` to turn on Sonnet drafting. Without it, the app runs **fully offline** and still produces personalised PDF/DOCX. The UI shows a "Written by Claude Sonnet" chip when the key is live.
+## Environment
 
-## Quick start
+All optional; each one only upgrades a fallback.
+
+| Variable | Turns on |
+|---|---|
+| `GEMINI_API_KEY` | Gemini drafting, chat and interview questions (`GEMINI_MODEL` pins a model) |
+| `ANTHROPIC_API_KEY` | Claude as the first-choice statement writer |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Real Google sign-in (redirect URI `<domain>/api/auth/google/callback`) |
+| `AUTH_SECRET` | Private cookie-signing key (set this in production) |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Durable shared storage (Vercel KV / Upstash) |
+| `CRON_SECRET` | Locks `/api/cron` to Vercel's scheduler |
+
+## Run
 
 ```bash
 npm install
-npm run dev
-# http://localhost:3000
+npm run dev        # http://localhost:3000
+npm test           # 31 tests: real feed fixtures, matcher, Gemini fallback, crew, queue, PDF/DOCX
+npm run typecheck
 ```
-
-Tests (10 passing, covers matcher, drafter, PDF and DOCX export):
-
-```bash
-npm test
-```
-
-Deploy to Vercel: see `docs/deploy.md`.
-
-## Tech
-
-- Next.js 16 (App Router, React 19, Turbopack)
-- TypeScript strict mode
-- `pdf-lib` for PDF, `docx` for Word
-- Node's built-in test runner — no extra test deps
-- Inter + Fraunces via `next/font`
-- CSS tokens with first-class dark mode
-- Web Speech API for Urdu/English voice input
 
 ## Honesty note
 
-Deadlines on well-known programmes change every cycle. The seed list carries last-known dates; the UI tells the student to verify on the official page before submitting. The agent never submits on your behalf — it stops at ready-to-submit, by design.
-
+Live listings are parsed from public feeds; Qadam marks them as live, shows where each fact came from,
+and asks the student to verify on the official page. Curated deadlines carry the last known date.
+The agent never submits on anyone's behalf.

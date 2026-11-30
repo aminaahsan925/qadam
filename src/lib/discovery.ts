@@ -1,70 +1,160 @@
-import { promises as fs } from "fs";
-import path from "path";
 import type { Opportunity } from "./types.ts";
-import { SOURCES } from "./sources.ts";
-import { fetchFeed } from "./fetcher.ts";
-import { itemToOpportunity } from "./extractor.ts";
+import { SOURCES, type Source } from "./sources.ts";
+import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, type Rejection } from "./extractor.ts";
+import { kvGet, kvSet } from "./kv.ts";
 
-const FILE = path.join(process.cwd(), "data", "discovered.json");
+const KEY = "discovered";
+const MAX_ITEMS = 400;
+const KEEP_DAYS = 60;
+/** The feed refreshes itself in the background when the last sweep is older than this. */
+export const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
 export interface DiscoveredRecord {
   opportunity: Opportunity;
   discoveredAt: string;
+  lastSeenAt?: string;
+}
+export interface SourceStatus {
+  id: string;
+  name: string;
+  ok: boolean;
+  items: number;
+  kept: number;
+  ms: number;
+  error?: string;
+  kind?: FeedErrorKind;
+}
+export interface DiscoveryRun {
+  at: string;
+  found: number;
+  kept?: number;
+  scanned?: number;
+  rejected?: Partial<Record<Rejection | "duplicate", number>>;
+  errors: string[];
+  sources?: SourceStatus[];
+  ms?: number;
+  trigger?: "cron" | "manual" | "auto" | "crew";
 }
 export interface DiscoveryState {
-  runs: { at: string; found: number; errors: string[] }[];
+  runs: DiscoveryRun[];
   items: DiscoveredRecord[];
 }
 
 const EMPTY: DiscoveryState = { runs: [], items: [] };
 
 export async function readDiscovery(): Promise<DiscoveryState> {
-  try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as DiscoveryState;
-  } catch {
-    return EMPTY;
-  }
+  const s = await kvGet<DiscoveryState>(KEY);
+  return s && Array.isArray(s.items) && Array.isArray(s.runs) ? s : EMPTY;
 }
 
-export async function writeDiscovery(s: DiscoveryState): Promise<void> {
-  await fs.mkdir(path.dirname(FILE), { recursive: true });
-  try { await fs.writeFile(FILE, JSON.stringify(s, null, 2)); } catch {}
+export async function writeDiscovery(s: DiscoveryState): Promise<boolean> {
+  return kvSet(KEY, s);
 }
 
-/** Run every configured source. Merge new items by id; drop items older than 90 days. */
-export async function runDiscovery(now: Date = new Date()): Promise<{ newItems: number; errors: string[]; state: DiscoveryState }> {
+export function isStale(state: DiscoveryState, now = new Date(), maxAgeMs = STALE_AFTER_MS): boolean {
+  const last = state.runs[0]?.at;
+  return !last || now.getTime() - Date.parse(last) > maxAgeMs;
+}
+
+type RunOpts = { trigger?: DiscoveryRun["trigger"]; sources?: Source[]; fetchImpl?: typeof fetch; timeoutMs?: number };
+type RunResult = { newItems: number; errors: string[]; state: DiscoveryState; run: DiscoveryRun };
+
+const g = globalThis as typeof globalThis & { __qadamDiscovery?: Promise<RunResult> | null };
+
+/**
+ * Sweep every source in parallel, keep only concrete opportunities, merge
+ * with what was found before, and persist. Concurrent callers share one run.
+ */
+export function runDiscovery(now: Date = new Date(), opts: RunOpts = {}): Promise<RunResult> {
+  if (g.__qadamDiscovery) return g.__qadamDiscovery;
+  const p = sweep(now, opts).finally(() => {
+    g.__qadamDiscovery = null;
+  });
+  g.__qadamDiscovery = p;
+  return p;
+}
+
+async function sweep(now: Date, opts: RunOpts): Promise<RunResult> {
+  const started = Date.now();
+  const sources = opts.sources ?? SOURCES;
   const state = await readDiscovery();
-  const errors: string[] = [];
-  const existing = new Map(state.items.map((r) => [r.opportunity.id, r]));
+  const byId = new Map(state.items.map((r) => [r.opportunity.id, r]));
+  const seen = state.items.map((r) => ({ id: r.opportunity.id, tokens: titleTokens(r.opportunity.title) }));
+  const findSame = (tokens: Set<string>) => seen.find((x) => sameStory(x.tokens, tokens))?.id;
+  const rejected: Partial<Record<Rejection | "duplicate", number>> = {};
   let added = 0;
-  await Promise.all(
-    SOURCES.map(async (s) => {
+  let scanned = 0;
+  let kept = 0;
+
+  const statuses = await Promise.all(
+    sources.map(async (src): Promise<SourceStatus> => {
+      const t0 = Date.now();
       try {
-        const items = await fetchFeed(s);
+        const items = await fetchFeed(src, { timeoutMs: opts.timeoutMs ?? 9000, fetchImpl: opts.fetchImpl });
+        let keptHere = 0;
         for (const it of items) {
-          const opp = itemToOpportunity(it);
-          if (!existing.has(opp.id)) {
-            existing.set(opp.id, { opportunity: opp, discoveredAt: now.toISOString() });
-            added += 1;
+          scanned += 1;
+          const why = rejectReason(it, { news: src.news, now });
+          if (why) {
+            rejected[why] = (rejected[why] ?? 0) + 1;
+            continue;
           }
+          const opp = itemToOpportunity(it, { news: src.news, defaultType: src.tag });
+          const tokens = titleTokens(opp.title);
+          const existingId = byId.has(opp.id) ? opp.id : findSame(tokens);
+          if (existingId) {
+            const rec = byId.get(existingId);
+            if (rec) rec.lastSeenAt = now.toISOString();
+            if (existingId !== opp.id) rejected.duplicate = (rejected.duplicate ?? 0) + 1;
+            keptHere += 1;
+            continue;
+          }
+          byId.set(opp.id, { opportunity: opp, discoveredAt: now.toISOString(), lastSeenAt: now.toISOString() });
+          seen.push({ id: opp.id, tokens });
+          added += 1;
+          keptHere += 1;
         }
+        kept += keptHere;
+        return { id: src.id, name: src.name, ok: true, items: items.length, kept: keptHere, ms: Date.now() - t0 };
       } catch (e) {
-        errors.push(`${s.name}: ${(e as Error).message}`);
+        const err = e as FeedError;
+        return { id: src.id, name: src.name, ok: false, items: 0, kept: 0, ms: Date.now() - t0, error: err.message, kind: err.kind };
       }
     }),
   );
-  const cutoff = now.getTime() - 90 * 24 * 60 * 60 * 1000;
-  const items = [...existing.values()].filter((r) => Date.parse(r.discoveredAt) >= cutoff);
-  const next: DiscoveryState = {
-    runs: [{ at: now.toISOString(), found: added, errors }, ...state.runs].slice(0, 20),
-    items,
+
+  const cutoff = now.getTime() - KEEP_DAYS * 86_400_000;
+  const today = now.toISOString().slice(0, 10);
+  const items = [...byId.values()]
+    .filter((r) => Date.parse(r.lastSeenAt ?? r.discoveredAt) >= cutoff)
+    .filter((r) => !r.opportunity.deadline || r.opportunity.deadline >= today)
+    .sort((a, b) => Date.parse(b.discoveredAt) - Date.parse(a.discoveredAt))
+    .slice(0, MAX_ITEMS);
+
+  const run: DiscoveryRun = {
+    at: now.toISOString(),
+    found: added,
+    kept,
+    scanned,
+    rejected,
+    errors: statuses.filter((s) => !s.ok).map((s) => `${s.name}: ${s.error}`),
+    sources: statuses,
+    ms: Date.now() - started,
+    trigger: opts.trigger ?? "manual",
   };
+  const next: DiscoveryState = { runs: [run, ...state.runs].slice(0, 20), items };
   await writeDiscovery(next);
-  return { newItems: added, errors, state: next };
+  return { newItems: added, errors: run.errors, state: next, run };
 }
 
-export async function allOpportunities(curated: Opportunity[]): Promise<{ opportunities: Opportunity[]; discovered: DiscoveredRecord[]; lastRun?: DiscoveryState["runs"][0] }> {
+/** Curated listings plus everything discovered; a live copy of a curated programme is dropped. */
+export async function allOpportunities(curated: Opportunity[]): Promise<{ opportunities: Opportunity[]; discovered: DiscoveredRecord[]; lastRun?: DiscoveryRun }> {
   const state = await readDiscovery();
-  const discoveredOpps = state.items.map((r) => r.opportunity);
-  return { opportunities: [...curated, ...discoveredOpps], discovered: state.items, lastRun: state.runs[0] };
+  const curatedTokens = curated.map((o) => titleTokens(o.title));
+  const discovered = state.items.filter((r) => {
+    const t = titleTokens(r.opportunity.title);
+    return !curatedTokens.some((c) => sameStory(c, t));
+  });
+  return { opportunities: [...curated, ...discovered.map((r) => r.opportunity)], discovered, lastRun: state.runs[0] };
 }

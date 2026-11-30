@@ -66,7 +66,7 @@ export async function GET(req: Request) {
     if (!info.email) return fail("google_userinfo");
 
     const session = makeSession(info.email, info.name || info.given_name || info.email.split("@")[0], "google");
-    const res = NextResponse.redirect(`${origin}/feed`);
+    const res = NextResponse.redirect(`${origin}/onboarding`);
     res.cookies.set(SESSION_COOKIE, encodeSession(session), SESSION_COOKIE_OPTIONS);
     res.cookies.set("qadam_oauth_state", "", { path: "/", maxAge: 0 });
     return res;

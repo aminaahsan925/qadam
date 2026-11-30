@@ -1,38 +1,67 @@
 import Link from "next/link";
-import { geminiPing } from "@/lib/gemini";
+import { healthReport, type Status } from "@/lib/health";
+import { currentSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export default async function HealthPage() {
-  const ping = await geminiPing();
+const HEADLINE: Record<Status, string> = {
+  ok: "All systems go.",
+  warn: "Running, with fallbacks.",
+  down: "Something needs attention.",
+};
+const MARK: Record<Status, string> = { ok: "●", warn: "◐", down: "✕" };
+
+export default async function HealthPage({ searchParams }: { searchParams: Promise<{ refresh?: string }> }) {
+  const { refresh } = await searchParams;
+  const [report, session] = await Promise.all([healthReport({ forceGemini: refresh === "1" }), currentSession()]);
+
   return (
-    <main className="wrap" style={{ maxWidth: 720 }}>
-      <Link className="back" href="/">← Home</Link>
-      <h1 className="display" style={{ fontSize: 44, marginBottom: 20 }}>Gemini · diagnostic</h1>
-      <div className={`banner ${ping.ok ? "ok" : "danger"}`}>
-        <strong>{ping.ok ? "Gemini is reachable." : "Gemini is not responding."}</strong>
-        {ping.model && <> &nbsp;Model: <code>{ping.model}</code></>}
-      </div>
-      <div className="panel" style={{ marginTop: 18 }}>
-        <h3 style={{ marginBottom: 10 }}>What this page checks</h3>
-        <ul className="reasons">
-          <li><b>GEMINI_API_KEY set on the server?</b> {ping.keySet ? "Yes" : "No — add it in Vercel → Settings → Environment Variables."}</li>
-          <li><b>Gemini responded successfully?</b> {ping.ok ? "Yes" : "No — see the raw error below."}</li>
-        </ul>
-        {ping.error && (
-          <pre style={{ marginTop: 16, padding: 14, background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 10, overflow: "auto", fontSize: 12.5, color: "var(--ink-2)", whiteSpace: "pre-wrap" }}>
-            {ping.error}
-          </pre>
-        )}
-      </div>
-      <div className="panel" style={{ marginTop: 16 }}>
-        <h3 style={{ marginBottom: 10 }}>Common fixes</h3>
-        <ol className="reasons" style={{ listStyle: "decimal", paddingLeft: 20 }}>
-          <li><b>HTTP 400 — API key not valid</b>: the key was typed wrong, or has trailing spaces. Remove the variable in Vercel, create a fresh key at <a href="https://ai.google.dev" target="_blank" rel="noreferrer">ai.google.dev</a>, and paste it back without spaces.</li>
-          <li><b>HTTP 403 — SERVICE_DISABLED</b>: Generative Language API is turned off for the Google Cloud project behind the key. Open the key in Google AI Studio, select a project that has the API enabled, or create an unrestricted key.</li>
-          <li><b>HTTP 404 — Model not found</b>: your key doesn't see <code>gemini-2.0-flash</code>. Qadam already falls back to <code>gemini-1.5-flash</code>. If both 404, the key is region-locked.</li>
-          <li><b>HTTP 429 — Quota</b>: the free tier is 15 requests/minute. Wait a moment and reload.</li>
-        </ol>
+    <main className="wrap health" style={{ maxWidth: 880 }}>
+      <Link className="back" href={session ? "/feed" : "/"}>← {session ? "Back to the feed" : "Home"}</Link>
+      <div className="kicker" style={{ marginTop: 18 }}>System status · checked {report.at.slice(11, 16)} UTC{report.version ? ` · build ${report.version}` : ""}</div>
+      <h1 className="display" style={{ fontSize: 46, margin: "10px 0 8px" }}>{HEADLINE[report.status]}</h1>
+      <p className="muted" style={{ maxWidth: 620 }}>
+        Every agent has a fallback: no AI key means the offline advisor and template drafts, a quiet feed means the last good sweep, no database means signed cookies. This page shows which path each part is on right now.
+      </p>
+
+      <section className="status-list">
+        {report.checks.map((c) => (
+          <div key={c.id} className={`status-row ${c.status}`}>
+            <span className={`status-dot ${c.status}`} aria-label={c.status}>{MARK[c.status]}</span>
+            <div className="status-main">
+              <div className="status-head"><b>{c.label}</b><span>{c.summary}</span></div>
+              {c.fix && <div className="status-fix">{c.fix}</div>}
+              {c.detail && (session || c.status === "ok") && <pre className="status-detail">{c.detail}</pre>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="panel" style={{ marginTop: 26 }}>
+        <h3 style={{ marginBottom: 6 }}>Feed sources</h3>
+        <p className="small muted" style={{ marginBottom: 12 }}>
+          {report.lastSweep
+            ? `Last sweep ${report.lastSweep.ageMinutes < 60 ? `${report.lastSweep.ageMinutes} min` : `${Math.round(report.lastSweep.ageMinutes / 60)} h`} ago (${report.lastSweep.trigger ?? "manual"}) · ${report.lastSweep.found} new · ${report.lastSweep.items} live listings stored`
+            : "No sweep yet."}
+        </p>
+        <table className="src-table">
+          <thead><tr><th>Source</th><th>Status</th><th>Kept</th><th>Time</th></tr></thead>
+          <tbody>
+            {report.sources.map((s) => (
+              <tr key={s.name}>
+                <td>{s.name}</td>
+                <td>{s.ok === null ? <span className="muted">not run</span> : s.ok ? "Up" : <span title={s.error}>Down{s.error ? ` · ${s.error.slice(0, 40)}` : ""}</span>}</td>
+                <td className="num">{s.ok ? s.kept : "—"}</td>
+                <td className="num">{s.ms !== null ? `${(s.ms / 1000).toFixed(1)}s` : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
+        <Link className="btn" href="/health?refresh=1">Re-check Gemini now</Link>
+        <a className="btn ghost" href="/api/health">Raw JSON</a>
       </div>
     </main>
   );

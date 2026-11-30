@@ -5,5 +5,7 @@ next-env.d.ts
 *.tsbuildinfo
 .env
 .env.local
-data/profiles.json
 AGENTS.md
+# Runtime state written by the app. Only the seed feed is committed.
+data/*
+!data/discovered.json

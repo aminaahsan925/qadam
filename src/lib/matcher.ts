@@ -39,11 +39,15 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     blockers.push("Requires demonstrated financial need");
   }
 
+  // Live listings are parsed from feeds: a field the text doesn't state is unknown, not "open to all",
+  // so missing data earns less than a confirmed fit.
+  const sparse = opp.verified === "live";
+
   // Field fit (30 points)
   let score = 0;
   if (opp.fields.length === 0) {
-    score += 20;
-    reasons.push("Open to any field");
+    score += sparse ? 12 : 20;
+    reasons.push(sparse ? "No field restriction stated in the listing" : "Open to any field");
   } else if (opp.fields.map(norm).includes(norm(profile.field))) {
     score += 30;
     reasons.push(`Fits your field: ${profile.field}`);
@@ -54,15 +58,15 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   const have = new Set(profile.skills.map(norm));
   const matchedSkills = opp.skills.filter((s) => have.has(norm(s)));
   if (opp.skills.length) {
-    score += Math.round(30 * (matchedSkills.length / opp.skills.length));
+    score += Math.round((sparse ? 15 : 30) * (matchedSkills.length / opp.skills.length));
     if (matchedSkills.length) reasons.push(`Your skills match: ${matchedSkills.join(", ")}`);
   } else {
-    score += 15;
+    score += sparse ? 8 : 15;
   }
 
   // CGPA headroom (15 points)
   if (!opp.minCgpa) {
-    score += 10;
+    score += sparse ? 6 : 10;
   } else {
     const headroom = Math.min(1, Math.max(0, (profile.cgpa - opp.minCgpa) / 1.0));
     score += Math.round(15 * headroom);
@@ -83,6 +87,13 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     reasons.push(`Open to students in ${profile.country}`);
   }
   if (profile.languages.map(norm).includes("english")) score += 5;
+  if (opp.pakistanMentioned && norm(profile.country) === "pakistan") {
+    score += 5;
+    reasons.unshift("Names Pakistani applicants explicitly");
+  }
+
+  // A live listing with a confirmed deadline is actionable today.
+  if (sparse && opp.deadline) score += 4;
 
   // Deadline urgency is shown, not scored. A fit that closes next week still counts.
   if (daysLeft !== null && daysLeft >= 0 && daysLeft <= 30) reasons.push(`Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`);
