@@ -1,80 +1,49 @@
 import { NextResponse } from "next/server";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 import { matchOpportunity } from "@/lib/matcher";
-import { buildPack, templateStatement } from "@/lib/drafter";
-import { getProfile } from "@/lib/store";
-import { claudeStatement } from "@/lib/claude";
-import { geminiStatement } from "@/lib/gemini";
+import { buildPack } from "@/lib/drafter";
+import { currentProfile } from "@/lib/profile";
 import { packToPdf, packToDocx } from "@/lib/documents";
-import { currentUser } from "@/lib/auth";
+import { currentSession } from "@/lib/auth";
 import { allOpportunities } from "@/lib/discovery";
+import { writeStatement } from "@/lib/writer";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function buildFor(id: string) {
-  const user = await currentUser();
-  const profile = user?.profile ?? (await getProfile());
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await currentSession();
+  if (!session) return NextResponse.json({ error: "Sign in to open application packs." }, { status: 401 });
+  const { id } = await params;
+  const url = new URL(req.url);
+  const format = url.searchParams.get("format");
+
+  const profile = await currentProfile();
   const { opportunities } = await allOpportunities(OPPORTUNITIES);
   const opp = opportunities.find((o) => o.id === id);
-  if (!opp) return null;
+  if (!opp) return NextResponse.json({ error: "This opportunity is no longer in the feed." }, { status: 404 });
+
   const today = new Date();
   const match = matchOpportunity(profile, opp, today);
-  let statement: string | undefined;
-  let aiError: string | null = null;
-  let generatedBy: "template" | "claude" | "gemini" = "template";
+  if (!match.eligible) return NextResponse.json({ error: "Not eligible", blockers: match.blockers }, { status: 422 });
 
-  if (match.eligible) {
-    const prompt = `Rewrite this application statement in the first person. Keep every fact exactly as given — do not add achievements, numbers, companies or claims. Keep it under 300 words. Open with the essay question. Write like a real student, not a marketing team. Prompt: ${opp.essayPrompt}\n\nDraft:\n${templateStatement(profile, opp)}`;
-    try {
-      const claude = await claudeStatement(prompt);
-      if (claude) {
-        statement = claude;
-        generatedBy = "claude";
-      }
-    } catch (e) {
-      aiError = `Claude: ${(e as Error).message}`;
-    }
-    if (!statement) {
-      try {
-        const gemini = await geminiStatement(prompt);
-        if (gemini) {
-          statement = gemini;
-          generatedBy = "gemini";
-        }
-      } catch (e) {
-        aiError = aiError ? `${aiError}; Gemini: ${(e as Error).message}` : `Gemini: ${(e as Error).message}`;
-      }
-    }
-  }
-  const pack = buildPack(profile, opp, today, statement);
-  pack.generatedBy = generatedBy === "claude" || generatedBy === "gemini" ? "claude" : "template";
-  return { opp, profile, match, pack, aiError, generatedBy };
-}
-
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
-  const format = new URL(req.url).searchParams.get("format");
-  const built = await buildFor(id);
-  if (!built) return NextResponse.json({ error: "Unknown opportunity" }, { status: 404 });
-  if (!built.match.eligible) {
-    return NextResponse.json({ error: "Not eligible", blockers: built.match.blockers }, { status: 422 });
-  }
+  // Same cache key for page, PDF and DOCX, so every format carries the identical statement.
+  const written = await writeStatement(profile, opp, { cacheScope: session.email, refresh: url.searchParams.get("refresh") === "1" && !format });
+  const pack = buildPack(profile, opp, today, written.statement, written.model);
+  const safe = id.replace(/[^a-z0-9-_]+/gi, "_");
 
   if (format === "pdf") {
-    const bytes = await packToPdf(built.pack);
-    return new NextResponse(Buffer.from(bytes), {
-      headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${id}-application.pdf"` },
+    return new NextResponse(Buffer.from(await packToPdf(pack)), {
+      headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${safe}-application.pdf"` },
     });
   }
   if (format === "docx") {
-    const buf = await packToDocx(built.pack);
-    return new NextResponse(new Uint8Array(buf), {
+    return new NextResponse(new Uint8Array(await packToDocx(pack)), {
       headers: {
         "content-type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "content-disposition": `attachment; filename="${id}-application.docx"`,
+        "content-disposition": `attachment; filename="${safe}-application.docx"`,
       },
     });
   }
-  return NextResponse.json({ match: built.match, pack: built.pack, aiError: built.aiError, generatedBy: built.generatedBy });
+  return NextResponse.json({ match, pack, aiError: written.error ?? null, generatedBy: written.model, model: written.modelId ?? null, cached: Boolean(written.cached) });
 }

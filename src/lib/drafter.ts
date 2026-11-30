@@ -6,7 +6,7 @@ export interface ApplicationPack {
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
   checklist: string[];
-  generatedBy: "template" | "claude";
+  generatedBy: "template" | "claude" | "gemini";
   generatedAt: string;
 }
 
@@ -56,7 +56,7 @@ export function templateStatement(profile: Profile, opp: Opportunity): string {
     .trim();
 }
 
-export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date, statement?: string): ApplicationPack {
+export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date, statement?: string, model?: ApplicationPack["generatedBy"]): ApplicationPack {
   const hasCv = Boolean(profile.cvText && profile.cvText.trim().length > 0);
   return {
     opportunity: {
@@ -85,7 +85,7 @@ export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date,
       "Attach every document listed above",
       `Submit on the official site before the deadline: ${opp.applyUrl}`,
     ],
-    generatedBy: statement ? "claude" : "template",
+    generatedBy: statement ? (model ?? "claude") : "template",
     generatedAt: generatedAt.toISOString(),
   };
 }

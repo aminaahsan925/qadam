@@ -832,6 +832,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.55; }
 .onboard-chat { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 24px 0; min-height: 300px; }
 .onboard-input { display: flex; gap: 10px; padding: 16px 0 0; border-top: 1px solid var(--line); }
 .onboard-input input { flex: 1; font-size: 15.5px; padding: 14px 16px; background: var(--surface); }
+.onboard-skip { align-self: center; margin-top: 10px; font-size: 13px; color: var(--muted); }
 
 /* ── Rehearser ───────────────────────────────── */
 .reh-progress { display: flex; gap: 6px; margin: 16px 0 20px; }
@@ -977,3 +978,23 @@ body::after {
 .signin-actions .btn.google:hover { background: var(--paper-2); border-color: var(--ink-3); }
 .signin-foot { margin-top: 18px; font-size: 12px; color: var(--muted-2); line-height: 1.55; }
 .signin-foot code { background: var(--paper-2); padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+
+/* ── System status ─────────────────────────────────────── */
+.health .back { font-size: 13px; color: var(--muted); }
+.status-list { margin-top: 28px; border-top: 1px solid var(--line); }
+.status-row { display: flex; gap: 16px; padding: 18px 2px; border-bottom: 1px solid var(--line); }
+.status-dot { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--ink); color: var(--ink); }
+.status-dot.ok { background: var(--ink); color: #fff; }
+.status-dot.warn { background: #fff; }
+.status-dot.down { background: #fff; border-color: #ef4444; color: #ef4444; }
+.status-main { flex: 1; min-width: 0; }
+.status-head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.status-head b { font-size: 15px; color: var(--ink); min-width: 150px; }
+.status-head span { color: var(--ink-3); font-size: 14px; }
+.status-fix { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.status-detail { margin-top: 8px; padding: 10px 12px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 8px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-2); }
+.src-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.src-table th { text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.src-table td { padding: 9px 6px; border-bottom: 1px solid var(--line-2); color: var(--ink-2); }
+.src-table td.num { font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .status-head b { min-width: 0; } .src-table th:nth-child(4), .src-table td:nth-child(4) { display: none; } }

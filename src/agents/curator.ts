@@ -1,29 +1,40 @@
 import type { Agent } from "./types.ts";
+import { titleTokens, sameStory } from "../lib/extractor.ts";
 
 /**
- * CURATOR — Reviews Scout's raw output and keeps only listings that fit
- * the profile's countries, degree level and declared fields of interest.
- * Keeps the match space tight so downstream agents move fast.
+ * CURATOR — Merges the same programme reported by different sources
+ * (curated entries win over live copies) and drops closed listings, so
+ * downstream agents only see one clean, open record per opportunity.
  */
 export const curator: Agent = {
-  meta: { id: "curator", name: "Curator", role: "Classifies + dedupes raw listings", model: "deterministic" },
+  meta: { id: "curator", name: "Curator", role: "Dedupes across sources, drops closed listings", model: "deterministic" },
   async run(ctx) {
     const before = ctx.opportunities.length;
-    const seen = new Set<string>();
-    ctx.opportunities = ctx.opportunities.filter((o) => {
-      const key = `${o.title}::${o.org}`.toLowerCase();
-      if (seen.has(key)) return false;
-      seen.add(key);
+    const today = ctx.now.toISOString().slice(0, 10);
+    const kept: { tokens: Set<string> }[] = [];
+    let duplicates = 0;
+    let closed = 0;
+    const ordered = [...ctx.opportunities].sort((a, b) => (a.verified === b.verified ? 0 : a.verified === "curated" ? -1 : 1));
+    ctx.opportunities = ordered.filter((o) => {
+      if (o.deadline && o.deadline < today) {
+        closed += 1;
+        return false;
+      }
+      const tokens = titleTokens(o.title);
+      if (kept.some((k) => sameStory(k.tokens, tokens))) {
+        duplicates += 1;
+        return false;
+      }
+      kept.push({ tokens });
       return true;
     });
-    const dropped = before - ctx.opportunities.length;
     const byType: Record<string, number> = {};
     for (const o of ctx.opportunities) byType[o.type] = (byType[o.type] ?? 0) + 1;
     ctx.emit({
       agent: "curator",
       level: "done",
-      message: `${ctx.opportunities.length} unique listings (deduped ${dropped}). Mix: ${Object.entries(byType).map(([k, v]) => `${v} ${k}`).join(", ")}.`,
-      data: { total: ctx.opportunities.length, deduped: dropped, mix: byType },
+      message: `${ctx.opportunities.length} unique open listings of ${before} (merged ${duplicates} duplicates, dropped ${closed} closed). Mix: ${Object.entries(byType).map(([k, v]) => `${v} ${k}`).join(", ")}.`,
+      data: { total: ctx.opportunities.length, duplicates, closed, mix: byType },
     });
   },
 };

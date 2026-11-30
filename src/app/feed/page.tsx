@@ -1,26 +1,44 @@
+import { after } from "next/server";
+import { redirect } from "next/navigation";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 import { rankFeed } from "@/lib/matcher";
-import { getProfile } from "@/lib/store";
-import { allOpportunities, readDiscovery } from "@/lib/discovery";
-import { readQueue } from "@/lib/autoapply";
-import { currentSession, currentUser } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { allOpportunities, readDiscovery, isStale, runDiscovery } from "@/lib/discovery";
+import { SOURCES } from "@/lib/sources";
+import { readQueue, runAutoApply } from "@/lib/autoapply";
+import { currentSession } from "@/lib/auth";
+import { profileFor } from "@/lib/profile";
 import FeedShell from "./FeedShell";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export default async function FeedPage() {
   const session = await currentSession();
   if (!session) redirect("/sign-in");
-  const user = await currentUser();
-  const profile = user?.profile ?? (await getProfile());
-  const { opportunities, discovered } = await allOpportunities(OPPORTUNITIES);
+  const record = await profileFor(session);
+  if (!record.own) redirect("/onboarding");
+  const profile = record.profile;
+  const now = new Date();
+
   const discoveryState = await readDiscovery();
-  const queue = await readQueue();
-  const feed = rankFeed(profile, opportunities, new Date());
+  // Stale-while-revalidate: show what we have now, sweep the feeds after the response.
+  if (isStale(discoveryState, now)) {
+    after(async () => {
+      await runDiscovery(new Date(), { trigger: "auto" }).catch(() => {});
+    });
+  }
+
+  const { opportunities, discovered } = await allOpportunities(OPPORTUNITIES);
+  // Prepare packs for anything new since the last run; deterministic and fast (no AI calls).
+  let queue = await readQueue(session.email);
+  const lastSweep = discoveryState.runs[0]?.at;
+  if (!queue.lastRunAt || (lastSweep && lastSweep > queue.lastRunAt) || (record.updatedAt && record.updatedAt > queue.lastRunAt)) {
+    queue = (await runAutoApply({ owner: session.email, profile, now, opportunities })).queue;
+  }
+
+  const feed = rankFeed(profile, opportunities, now);
   const eligible = feed.filter((m) => m.eligible);
-  const closingSoon = eligible.filter((m) => m.daysLeft !== null && m.daysLeft <= 30).length;
-  const best = eligible[0]?.score ?? 0;
+  const liveIds = new Set(discovered.map((d) => d.opportunity.id));
 
   const matches = eligible.map((m) => ({
     id: m.opportunity.id,
@@ -34,41 +52,33 @@ export default async function FeedPage() {
     reasons: m.reasons.slice(0, 3),
     matchedSkills: m.matchedSkills,
     deadline: m.opportunity.deadline,
-    country: m.opportunity.countries[0] ?? "Global",
-    isLive: new Set(discovered.map((d) => d.opportunity.id)).has(m.opportunity.id),
+    country: m.opportunity.hostCountry ?? m.opportunity.countries[0] ?? "Global",
+    isLive: liveIds.has(m.opportunity.id),
   }));
-  const ineligible = feed.filter((m) => !m.eligible).map((m) => ({
-    id: m.opportunity.id,
-    title: m.opportunity.title,
-    blockers: m.blockers,
-  }));
+  const ineligible = feed.filter((m) => !m.eligible).map((m) => ({ id: m.opportunity.id, title: m.opportunity.title, blockers: m.blockers }));
 
-  const firstName = session.name.split(" ")[0];
   const stats = {
     matches: eligible.length,
     prepared: queue.records.length,
-    best,
-    closingSoon,
+    best: eligible[0]?.score ?? 0,
+    closingSoon: eligible.filter((m) => m.daysLeft !== null && m.daysLeft <= 30).length,
     totalScanned: opportunities.length,
     discoveredCount: discovered.length,
+    sources: SOURCES.length,
   };
-  const runs = discoveryState.runs.slice(0, 6).map((r) => ({
-    at: r.at,
-    found: r.found,
-    errors: r.errors.length,
-  }));
+  const runs = discoveryState.runs.slice(0, 6).map((r) => ({ at: r.at, found: r.found, errors: r.errors.length }));
 
   return (
     <FeedShell
       session={session}
-      firstName={firstName}
+      firstName={(profile.name || session.name).split(" ")[0]}
       stats={stats}
       matches={matches}
       ineligible={ineligible}
       runs={runs}
       queueThreshold={queue.threshold}
       queueCount={queue.records.length}
-      onboarded={user?.onboarded ?? false}
+      onboarded={record.own}
     />
   );
 }

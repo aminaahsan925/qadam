@@ -56,7 +56,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Qadam scans 100+ scholarship sources daily, matches them to your profile, and auto-drafts applications. Because opportunity shouldn't require scrolling.
+          Qadam sweeps live scholarship and fellowship feeds every day, checks your eligibility with transparent rules, and drafts a ready-to-submit application for each fit. Because opportunity shouldn't require scrolling.
         </motion.p>
 
         <motion.div
@@ -86,8 +86,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             transition={{ duration: 0.5 }}
             viewport={{ once: true }}
           >
-            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>30+</div>
-            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Opportunity sources tracked</div>
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>100+</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Live listings checked every sweep</div>
           </motion.div>
 
           <motion.div
@@ -96,8 +96,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             transition={{ duration: 0.5, delay: 0.1 }}
             viewport={{ once: true }}
           >
-            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>100%</div>
-            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Rules-based matching, no BS</div>
+            <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>0</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>Invented eligibility claims — every “you qualify” has a rule behind it</div>
           </motion.div>
 
           <motion.div
@@ -138,12 +138,12 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "24px" }}>
           {[
-            { num: "01", name: "Scout", desc: "Finds 100+ scholarships daily" },
-            { num: "02", name: "Curator", desc: "Dedupes and tags results" },
-            { num: "03", name: "Matcher", desc: "Scores your fit 0-100" },
-            { num: "04", name: "Strategist", desc: "Ranks by probability" },
-            { num: "05", name: "Scribe", desc: "Writes your statement" },
-            { num: "06", name: "Courier", desc: "Sends to your email" },
+            { num: "01", name: "Scout", desc: "Sweeps 7 live feeds in parallel" },
+            { num: "02", name: "Curator", desc: "Merges duplicates, drops closed calls" },
+            { num: "03", name: "Matcher", desc: "Scores fit 0–100 with stated reasons" },
+            { num: "04", name: "Strategist", desc: "Prioritises fit × deadline urgency" },
+            { num: "05", name: "Scribe", desc: "Drafts statements with Gemini" },
+            { num: "06", name: "Courier", desc: "Packs PDFs, ready to submit" },
           ].map((agent, i) => (
             <motion.div
               key={agent.num}

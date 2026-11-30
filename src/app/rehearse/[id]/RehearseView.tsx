@@ -69,9 +69,14 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
       const r = await fetch("/api/rehearse", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "score", oppId: id, questionIdx: idx, answer: transcript }),
+        body: JSON.stringify({ action: "score", oppId: id, questionIdx: idx, question: questions[idx], answer: transcript }),
       });
       const j = await r.json();
+      if (!r.ok || !j.score) {
+        alert(j.error ?? "Couldn't score that answer. Please try again.");
+        setBusy(false);
+        return;
+      }
       const rec: AnswerRecord = { text: transcript, score: j.score };
       setHistory((h) => [...h, rec]);
       setTranscript("");

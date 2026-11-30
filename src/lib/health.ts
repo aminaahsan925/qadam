@@ -1,0 +1,129 @@
+import { kvProbe, storageBackend } from "./kv.ts";
+import { readDiscovery, isStale } from "./discovery.ts";
+import { SOURCES } from "./sources.ts";
+import { geminiPing, geminiKey } from "./gemini.ts";
+import { usingDevSecret } from "./seal.ts";
+
+export type Status = "ok" | "warn" | "down";
+export interface Check {
+  id: string;
+  label: string;
+  status: Status;
+  summary: string;
+  detail?: string;
+  fix?: string;
+}
+export interface HealthReport {
+  status: Status;
+  at: string;
+  version: string | null;
+  checks: Check[];
+  sources: { name: string; ok: boolean | null; kept: number; ms: number | null; error?: string }[];
+  lastSweep: { at: string; ageMinutes: number; found: number; kept: number; items: number; trigger?: string } | null;
+}
+
+const g = globalThis as typeof globalThis & { __qadamPing?: { at: number; value: Awaited<ReturnType<typeof geminiPing>> } };
+
+/** Gemini is pinged at most every 5 minutes so the health page can't burn the free quota. */
+async function cachedPing(force: boolean) {
+  if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < 5 * 60_000) return g.__qadamPing.value;
+  const value = await geminiPing();
+  g.__qadamPing = { at: Date.now(), value };
+  return value;
+}
+
+export async function healthReport(opts: { forceGemini?: boolean } = {}): Promise<HealthReport> {
+  const now = new Date();
+  const [probe, discovery, ping] = await Promise.all([kvProbe(), readDiscovery(), geminiKey() ? cachedPing(Boolean(opts.forceGemini)) : Promise.resolve(null)]);
+  const checks: Check[] = [];
+
+  const backend = storageBackend();
+  checks.push({
+    id: "storage",
+    label: "Storage",
+    status: !probe.ok ? "down" : backend === "upstash" ? "ok" : process.env.VERCEL ? "warn" : "ok",
+    summary: backend === "upstash" ? "Vercel KV / Upstash — shared and durable" : backend === "tmp" ? "Serverless /tmp — per instance" : "Local ./data folder",
+    detail: probe.ok ? "Write → read round trip succeeded." : `Round trip failed${probe.error ? `: ${probe.error}` : ""}.`,
+    fix: backend === "tmp" ? "Add Vercel KV (Storage → Upstash Redis) so feeds, queues and drafts persist across instances. Profiles already persist in signed cookies." : undefined,
+  });
+
+  const last = discovery.runs[0];
+  const sourceStatus = SOURCES.map((s) => {
+    const r = last?.sources?.find((x) => x.id === s.id);
+    return { name: s.name, ok: r ? r.ok : null, kept: r?.kept ?? 0, ms: r?.ms ?? null, error: r?.error };
+  });
+  const up = sourceStatus.filter((s) => s.ok).length;
+  const ageMinutes = last ? Math.round((now.getTime() - Date.parse(last.at)) / 60_000) : -1;
+  checks.push({
+    id: "discovery",
+    label: "Discovery (Scout)",
+    status: !last ? "warn" : up === 0 ? "down" : up < SOURCES.length || isStale(discovery, now, 26 * 3_600_000) ? "warn" : "ok",
+    summary: last ? `${discovery.items.length} live listings · ${up}/${SOURCES.length} sources up · last sweep ${ageMinutes < 60 ? `${ageMinutes} min` : `${Math.round(ageMinutes / 60)} h`} ago` : "No sweep has run yet",
+    detail: last ? `Last run (${last.trigger ?? "manual"}) scanned ${last.scanned ?? "?"} items and kept ${last.kept ?? last.found} in ${last.ms ?? "?"} ms.` : undefined,
+    fix: !last || up === 0 ? "Open the feed or press “Pull new”; the feed also refreshes itself when the last sweep is over 6 hours old." : undefined,
+  });
+
+  if (!ping) {
+    checks.push({ id: "gemini", label: "Gemini", status: "warn", summary: "No GEMINI_API_KEY — chat and drafts use the offline advisor and template", fix: "Create a key at aistudio.google.com and add GEMINI_API_KEY in Vercel → Settings → Environment Variables, then redeploy." });
+  } else {
+    checks.push({
+      id: "gemini",
+      label: "Gemini",
+      status: ping.ok ? "ok" : "down",
+      summary: ping.ok ? `Responding · ${ping.model} · ${ping.latencyMs} ms` : "Key set but Gemini is refusing requests",
+      detail: ping.ok ? undefined : `${ping.error}${ping.tried?.length ? ` · tried ${ping.tried.join(", ")}` : ""}`,
+      fix: ping.ok ? undefined : geminiFix(ping.error ?? "", ping.code),
+    });
+  }
+
+  checks.push({
+    id: "claude",
+    label: "Claude (optional)",
+    status: "ok",
+    summary: process.env.ANTHROPIC_API_KEY?.trim() ? "Configured — Scribe prefers Claude for statements" : "Not configured — Scribe uses Gemini, then the template",
+  });
+
+  const google = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
+  checks.push({
+    id: "google",
+    label: "Google sign-in",
+    status: google ? "ok" : "warn",
+    summary: google ? "OAuth client configured" : "Not configured — email sign-in still works",
+    fix: google ? undefined : "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and register <your domain>/api/auth/google/callback as a redirect URI.",
+  });
+
+  const devSecret = usingDevSecret();
+  checks.push({
+    id: "secret",
+    label: "Cookie signing",
+    status: devSecret && process.env.VERCEL ? "warn" : "ok",
+    summary: devSecret ? "Using the built-in development secret" : "Signed with a private secret",
+    fix: devSecret ? "Set AUTH_SECRET to a long random string (e.g. `openssl rand -base64 32`) in Vercel." : undefined,
+  });
+
+  checks.push({
+    id: "cron",
+    label: "Daily cron",
+    status: process.env.CRON_SECRET?.trim() || !process.env.VERCEL ? "ok" : "warn",
+    summary: process.env.CRON_SECRET?.trim() ? "06:00 UTC sweep, protected by CRON_SECRET" : "06:00 UTC sweep, unauthenticated",
+    fix: process.env.CRON_SECRET?.trim() ? undefined : "Set CRON_SECRET in Vercel so only the scheduler can trigger /api/cron.",
+  });
+
+  const status: Status = checks.some((c) => c.status === "down") ? "down" : checks.some((c) => c.status === "warn") ? "warn" : "ok";
+  return {
+    status,
+    at: now.toISOString(),
+    version: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+    checks,
+    sources: sourceStatus,
+    lastSweep: last ? { at: last.at, ageMinutes, found: last.found, kept: last.kept ?? last.found, items: discovery.items.length, trigger: last.trigger } : null,
+  };
+}
+
+function geminiFix(error: string, code?: string): string {
+  if (/API_KEY_INVALID|not valid/i.test(`${code} ${error}`)) return "The key is wrong or has stray spaces/quotes. Re-copy it from aistudio.google.com into Vercel and redeploy.";
+  if (/SERVICE_DISABLED|has not been used|disabled/i.test(`${code} ${error}`)) return "Enable the Generative Language API for the key's Google Cloud project, or create the key from AI Studio.";
+  if (/429|quota|RESOURCE_EXHAUSTED/i.test(`${code} ${error}`)) return "Free-tier rate limit reached. Wait a minute; Qadam falls back to the offline advisor meanwhile.";
+  if (/location|region|FAILED_PRECONDITION/i.test(`${code} ${error}`)) return "Gemini isn't available for this key's region/project. Create the key in a supported region or enable billing.";
+  return "Check the raw error below. Qadam keeps working on the offline advisor and template until Gemini responds.";
+}

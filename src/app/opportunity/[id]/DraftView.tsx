@@ -9,7 +9,7 @@ interface Pack {
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
   checklist: string[];
-  generatedBy: "template" | "claude";
+  generatedBy: "template" | "claude" | "gemini";
 }
 interface Response {
   match: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };

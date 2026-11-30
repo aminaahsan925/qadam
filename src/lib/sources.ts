@@ -1,50 +1,30 @@
+import type { OppType } from "./types.ts";
+
 /**
- * Public RSS feeds of opportunity aggregators the discovery agent scans
- * every day. Vercel's outbound network allows all of these; a local dev
- * container that blocks them gracefully falls back to the fixture.
+ * Feeds the Scout agent sweeps. Each one was checked against the live
+ * network: dead feeds (404, Cloudflare walls, redirects off-host) were
+ * removed. Google News queries are localised to Pakistan (gl=PK) and
+ * limited to the last 30 days so results are current and relevant.
  */
 export interface Source {
   id: string;
   name: string;
   url: string;
-  kind: "rss" | "atom";
-  tag: "scholarship" | "fellowship" | "internship";
+  /** Default type when the listing text does not say. */
+  tag: OppType;
+  /** News search results: publisher suffixes stripped, stricter filtering. */
+  news?: boolean;
 }
 
+const gnews = (q: string) =>
+  `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:30d`)}&hl=en-PK&gl=PK&ceid=PK:en`;
+
 export const SOURCES: Source[] = [
-  {
-    id: "scholars4dev",
-    name: "Scholars4Dev",
-    url: "https://www.scholars4dev.com/feed/",
-    kind: "rss",
-    tag: "scholarship",
-  },
-  {
-    id: "opportunitydesk",
-    name: "Opportunity Desk",
-    url: "https://www.opportunitydesk.org/feed/",
-    kind: "rss",
-    tag: "fellowship",
-  },
-  {
-    id: "youthop",
-    name: "Youth Opportunities",
-    url: "https://www.youthop.com/feed",
-    kind: "rss",
-    tag: "fellowship",
-  },
-  {
-    id: "google-news-scholarships",
-    name: "Google News · scholarships",
-    url: "https://news.google.com/rss/search?q=scholarship+apply+2027&hl=en",
-    kind: "rss",
-    tag: "scholarship",
-  },
-  {
-    id: "google-news-fellowships",
-    name: "Google News · fellowships",
-    url: "https://news.google.com/rss/search?q=fellowship+apply+2027&hl=en",
-    kind: "rss",
-    tag: "fellowship",
-  },
+  { id: "scholars4dev", name: "Scholars4Dev", url: "https://www.scholars4dev.com/feed/", tag: "scholarship" },
+  { id: "scholarshipscorner", name: "Scholarships Corner", url: "https://scholarshipscorner.website/feed/", tag: "scholarship" },
+  { id: "opportunitiescorners", name: "Opportunities Corners", url: "https://opportunitiescorners.com/feed/", tag: "fellowship" },
+  { id: "gn-pk-scholarships", name: "Google News · Pakistan scholarships", url: gnews("scholarship for Pakistani students"), tag: "scholarship", news: true },
+  { id: "gn-fully-funded", name: "Google News · fully funded", url: gnews('"fully funded" scholarship international students'), tag: "scholarship", news: true },
+  { id: "gn-fellowships", name: "Google News · fellowships", url: gnews('fellowship 2027 "fully funded" apply'), tag: "fellowship", news: true },
+  { id: "gn-internships", name: "Google News · internships", url: gnews("internship 2027 Pakistani students apply"), tag: "internship", news: true },
 ];

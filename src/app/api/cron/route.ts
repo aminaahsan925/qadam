@@ -1,31 +1,24 @@
 import { NextResponse } from "next/server";
 import { runDiscovery } from "@/lib/discovery";
-import { runAutoApply } from "@/lib/autoapply";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /**
- * Daily agent run. Vercel Cron hits this at 06:00 UTC.
- *
- *   1. Pulls new opportunities from every configured RSS source.
- *   2. Re-ranks the merged feed against the student profile.
- *   3. Prepares an application pack for every eligible match above the
- *      fit-score threshold (default 60), and adds it to the queue.
+ * Daily sweep (Vercel Cron, 06:00 UTC). Pulls every source into the shared
+ * store. Each student's packs are then prepared the next time they open the
+ * feed, against their own profile.
  */
 export async function GET(req: Request) {
-  const auth = req.headers.get("authorization");
-  const secret = process.env.CRON_SECRET;
-  if (secret && auth !== `Bearer ${secret}`) {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   }
   const now = new Date();
-  const d = await runDiscovery(now);
-  const a = await runAutoApply(now);
+  const d = await runDiscovery(now, { trigger: "cron" });
   return NextResponse.json({
     ok: true,
     at: now.toISOString(),
-    discovery: { newItems: d.newItems, errors: d.errors, total: d.state.items.length },
-    autoApply: { prepared: a.prepared, total: a.queue.records.length },
+    discovery: { newItems: d.newItems, total: d.state.items.length, errors: d.errors, ms: d.run.ms },
   });
 }

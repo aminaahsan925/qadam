@@ -1,5 +1,5 @@
 export type Level = "bachelor" | "master" | "phd";
-export type OppType = "scholarship" | "fellowship" | "internship" | "job" | "grant";
+export type OppType = "scholarship" | "fellowship" | "internship" | "job" | "grant" | "program";
 
 export interface Opportunity {
   id: string;
@@ -27,8 +27,16 @@ export interface Opportunity {
   /** Documents the applicant must attach. */
   documents: string[];
   applyUrl: string;
-  /** Seed data is curated; always verify before you submit. */
-  verified: "curated";
+  /** "curated" = hand-checked seed data; "live" = extracted from a feed today. Always verify before submitting. */
+  verified: "curated" | "live";
+  /** Where the programme takes place (display only, never an eligibility rule). */
+  hostCountry?: string;
+  /** Feed the listing was discovered on. */
+  source?: string;
+  /** When the source published the listing (ISO). */
+  publishedAt?: string;
+  /** The listing text names Pakistan or Pakistani applicants. */
+  pakistanMentioned?: boolean;
 }
 
 export interface Profile {

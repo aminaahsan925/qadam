@@ -1,70 +1,87 @@
 import { NextResponse } from "next/server";
 import { CREW, runCrew } from "@/agents";
 import { OPPORTUNITIES } from "@/lib/opportunities";
-import { currentUser } from "@/lib/auth";
-import { getProfile } from "@/lib/store";
-import { promises as fs } from "fs";
-import path from "path";
+import { allOpportunities } from "@/lib/discovery";
+import { runAutoApply } from "@/lib/autoapply";
+import { currentSession } from "@/lib/auth";
+import { currentProfile } from "@/lib/profile";
+import { kvGet, kvSet } from "@/lib/kv";
+import { rateLimit, tooMany } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-function sseLine(obj: unknown) {
-  return `data: ${JSON.stringify(obj)}\n\n`;
-}
+const zipKey = (email: string) => `crewzip:${email.toLowerCase()}`;
+const sseLine = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
 
-export async function POST(_req: Request) {
-  const user = await currentUser();
-  const profile = user?.profile ?? (await getProfile());
+export async function POST() {
+  const session = await currentSession();
+  if (!session) return NextResponse.json({ error: "Sign in to run the crew." }, { status: 401 });
+  const limit = rateLimit(`crew:${session.email}`, 3, 5 * 60_000);
+  if (!limit.ok) return tooMany(limit.retryAfterSec);
+
+  const profile = await currentProfile();
+  const { opportunities, discovered } = await allOpportunities(OPPORTUNITIES);
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
     async start(controller) {
-      controller.enqueue(encoder.encode(sseLine({ type: "crew", agents: CREW.map((a) => a.meta) })));
-      const { transcript, ctx } = await runCrew(
-        CREW,
-        { profile, now: new Date(), curated: OPPORTUNITIES },
-        (ev) => controller.enqueue(encoder.encode(sseLine({ type: "event", ev }))),
-      );
-
-      // Persist the zip so the Download button can pick it up.
-      if (ctx.zipBytes) {
+      let open = true;
+      const send = (obj: unknown) => {
+        if (!open) return;
         try {
-          await fs.mkdir(path.join(process.cwd(), "data"), { recursive: true });
-          await fs.writeFile(path.join(process.cwd(), "data", "last-crew.zip"), Buffer.from(ctx.zipBytes));
-        } catch { /* Vercel: read-only FS, zip served inline via POST summary */ }
+          controller.enqueue(encoder.encode(sseLine(obj)));
+        } catch {
+          open = false; // client went away; keep working so the results are still saved
+        }
+      };
+      send({ type: "crew", agents: CREW.map((a) => a.meta) });
+      try {
+        const now = new Date();
+        const { transcript, ctx, ms } = await runCrew(
+          CREW,
+          { profile, now, curated: OPPORTUNITIES, opportunities, discoveredIds: new Set(discovered.map((d) => d.opportunity.id)), owner: session.email },
+          (ev) => send({ type: "event", ev }),
+        );
+        if (ctx.zipBytes) await kvSet(zipKey(session.email), Buffer.from(ctx.zipBytes).toString("base64"), 86_400);
+        const queue = await runAutoApply({ owner: session.email, profile, now, opportunities: ctx.opportunities });
+        send({
+          type: "done",
+          summary: {
+            scanned: ctx.opportunities.length,
+            matches: ctx.matches.filter((m) => m.eligible).length,
+            queued: ctx.priority.length,
+            drafted: ctx.drafts.length,
+            prepared: queue.queue.records.length,
+            zipBytes: ctx.zipBytes?.byteLength ?? 0,
+            ms,
+          },
+          transcript,
+        });
+      } catch (e) {
+        send({ type: "error", error: (e as Error).message });
+      } finally {
+        if (open) {
+          try {
+            controller.close();
+          } catch {}
+        }
       }
-
-      controller.enqueue(
-        encoder.encode(
-          sseLine({
-            type: "done",
-            summary: {
-              scanned: ctx.opportunities.length,
-              matches: ctx.matches.filter((m) => m.eligible).length,
-              queued: ctx.priority.length,
-              drafted: ctx.drafts.length,
-              zipBytes: ctx.zipBytes?.byteLength ?? 0,
-            },
-            transcript,
-          }),
-        ),
-      );
-      controller.close();
     },
   });
 
-  return new NextResponse(stream, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform" } });
+  return new NextResponse(stream, {
+    headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no" },
+  });
 }
 
-// GET returns the last zip for download
+/** Download the zip from this student's latest crew run. */
 export async function GET() {
-  try {
-    const buf = await fs.readFile(path.join(process.cwd(), "data", "last-crew.zip"));
-    return new NextResponse(new Uint8Array(buf), {
-      headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="qadam-crew-run.zip"` },
-    });
-  } catch {
-    return NextResponse.json({ error: "No crew run yet — run the crew first." }, { status: 404 });
-  }
+  const session = await currentSession();
+  if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const b64 = await kvGet<string>(zipKey(session.email));
+  if (!b64) return NextResponse.json({ error: "No crew run yet — run the crew first." }, { status: 404 });
+  return new NextResponse(new Uint8Array(Buffer.from(b64, "base64")), {
+    headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="qadam-crew-run.zip"` },
+  });
 }

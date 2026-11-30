@@ -14,7 +14,7 @@ type Match = {
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
   deadline: string | null; country: string; isLive: boolean;
 };
-type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number };
+type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
 
 function timeAgo(iso?: string) {
@@ -85,7 +85,7 @@ function Topbar({ session }: { session: Session }) {
 function IntroOverlay({ stats, onDone }: { stats: Stats; onDone: () => void }) {
   const [step, setStep] = useState(0);
   const items = [
-    { label: "Discovering", sub: `Sweeping ${stats.totalScanned} sources`, val: stats.totalScanned },
+    { label: "Discovering", sub: `Sweeping ${stats.sources} feeds · ${stats.totalScanned} listings`, val: stats.totalScanned },
     { label: "Matching", sub: "Scoring against your profile", val: stats.matches },
     { label: "Drafting", sub: `Fit threshold 60+`, val: stats.prepared },
     { label: "Ready", sub: "Review and submit", val: stats.prepared },
@@ -202,7 +202,14 @@ export default function FeedShell({
     try {
       const r = await fetch("/api/discover", { method: "POST" });
       const b = await r.json();
-      setToast(b.newItems ? `Found ${b.newItems} new today` : b.errors?.length ? `Network blocked here — ${b.errors.length} source(s) unreachable. On Vercel this will work.` : "No new items this hour.");
+      if (!r.ok) {
+        setToast(b.error ?? "Couldn't reach the feeds right now.");
+      } else {
+        const sources = (b.sources ?? []) as { ok: boolean }[];
+        const up = sources.filter((x) => x.ok).length;
+        const lead = b.newItems ? `Found ${b.newItems} new opportunit${b.newItems === 1 ? "y" : "ies"}` : "No new listings since the last sweep";
+        setToast(`${lead} · ${up}/${sources.length} sources responded in ${((b.ms ?? 0) / 1000).toFixed(1)}s`);
+      }
       router.refresh();
     } catch (e) { setToast(String(e)); }
     setPending(null);
@@ -220,7 +227,7 @@ export default function FeedShell({
     setTimeout(() => setToast(null), 4500);
   }
 
-  const types = ["all", "scholarship", "fellowship", "internship", "grant"].filter((t) => typeCounts[t] || t === "all");
+  const types = ["all", "scholarship", "fellowship", "internship", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
 
   return (
     <>
@@ -249,7 +256,7 @@ export default function FeedShell({
                 Hi {firstName}, <em>{stats.matches}</em> opportunities match you today.
               </h1>
               <p>
-                The agent swept {stats.totalScanned} sources overnight, scored each against your profile,
+                The agent swept {stats.sources} feeds and {stats.totalScanned} listings, scored each against your profile,
                 and {stats.prepared > 0 ? `prepared ${stats.prepared} ready-to-submit pack${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Review, then submit on the official site.
               </p>
             </section>
@@ -341,7 +348,7 @@ export default function FeedShell({
                         {m.daysLeft !== null ? (
                           <span>Deadline <b className={m.daysLeft <= 14 ? "danger" : m.daysLeft <= 30 ? "warn" : ""}>{m.daysLeft} days</b></span>
                         ) : (
-                          <span>Deadline <b>Rolling</b></span>
+                          <span>Deadline <b>{m.isLive ? "See listing" : "Rolling"}</b></span>
                         )}
                         {m.matchedSkills.length > 0 && <span>Skills <b className="brand num">{m.matchedSkills.length} match{m.matchedSkills.length === 1 ? "" : "es"}</b></span>}
                       </div>

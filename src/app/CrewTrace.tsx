@@ -2,12 +2,14 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 interface TraceEvent {
   at: string;
   agent: string;
   level: "start" | "progress" | "done" | "warn" | "error";
   message: string;
+  ms?: number;
 }
 interface AgentMeta { id: string; name: string; role: string; model: string }
 
@@ -16,7 +18,8 @@ const easeOut = [0.22, 1, 0.36, 1] as const;
 export default function CrewTrace({ onClose }: { onClose: () => void }) {
   const [crew, setCrew] = useState<AgentMeta[]>([]);
   const [events, setEvents] = useState<TraceEvent[]>([]);
-  const [summary, setSummary] = useState<{ scanned: number; matches: number; queued: number; drafted: number; zipBytes: number } | null>(null);
+  const router = useRouter();
+  const [summary, setSummary] = useState<{ scanned: number; matches: number; queued: number; drafted: number; zipBytes: number; ms?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const scroll = useRef<HTMLDivElement>(null);
@@ -26,7 +29,10 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
     (async () => {
       try {
         const res = await fetch("/api/agents/run", { method: "POST" });
-        if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+        if (!res.ok || !res.body) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.error ?? `The crew couldn't start (HTTP ${res.status}).`);
+        }
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
@@ -44,19 +50,21 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
               if (cancelled) return;
               if (j.type === "crew") setCrew(j.agents);
               else if (j.type === "event") setEvents((cur) => [...cur, j.ev]);
+              else if (j.type === "error") setError(`The crew stopped: ${j.error}`);
               else if (j.type === "done") {
                 setSummary(j.summary);
                 setDone(true);
+                router.refresh();
               }
             } catch {}
           }
         }
       } catch (e) {
-        if (!cancelled) setError(String(e));
+        if (!cancelled) setError((e as Error).message);
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     scroll.current?.scrollTo({ top: scroll.current.scrollHeight, behavior: "smooth" });
@@ -70,6 +78,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
       ...a,
       state: !last ? "pending" : last.level === "done" ? "done" : last.level === "error" ? "error" : "running",
       message: last?.message ?? "Waiting…",
+      ms: es.find((e) => e.ms !== undefined)?.ms,
     };
   });
 
@@ -112,7 +121,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
                 <div className="crew-card-head">
                   <span className="crew-badge">{a.state === "running" ? <span className="pulse" /> : a.state === "done" ? "✓" : a.state === "error" ? "!" : "•"}</span>
                   <span className="crew-name">{a.name}</span>
-                  <span className="crew-model">{a.model}</span>
+                  <span className="crew-model">{a.ms !== undefined ? `${(a.ms / 1000).toFixed(1)}s · ` : ""}{a.model}</span>
                 </div>
                 <div className="crew-role">{a.role}</div>
                 <div className="crew-last">{a.message}</div>
@@ -154,6 +163,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
               <Stat label="Queued" value={summary.queued} />
               <Stat label="Drafted" value={summary.drafted} />
               {summary.zipBytes > 0 && <Stat label="Zip" value={`${(summary.zipBytes / 1024).toFixed(1)} KB`} />}
+              {summary.ms !== undefined && <Stat label="Time" value={`${(summary.ms / 1000).toFixed(1)}s`} />}
             </div>
           ) : <span className="muted">Streaming events from the crew in real time…</span>}
           <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>

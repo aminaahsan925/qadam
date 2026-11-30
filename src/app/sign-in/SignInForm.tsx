@@ -97,7 +97,7 @@ export default function SignInForm() {
           The agent that <em>applies</em> for you.
         </h1>
         <p className="lead-copy">
-          Sign in to let Qadam scan 30+ opportunity sources every morning, match them to your profile,
+          Sign in to let Qadam sweep live opportunity feeds every day, match them to your profile,
           and have a complete, ready-to-submit application pack waiting when you wake up.
         </p>
 

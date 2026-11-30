@@ -21,7 +21,11 @@ export const DEMO_PROFILE: Profile = {
   cvText: "Demo CV text",
 };
 
-/** Single-student store for the demo. Swap for Supabase later without touching callers. */
+/**
+ * Profile outside a signed-in request (tests, cron): a local data/profiles.json
+ * if one exists, otherwise the demo profile. Request code uses currentProfile()
+ * from profile.ts instead.
+ */
 export async function getProfile(): Promise<Profile> {
   try {
     const raw = await fs.readFile(FILE, "utf8");
@@ -31,20 +35,10 @@ export async function getProfile(): Promise<Profile> {
   }
 }
 
-export async function saveProfile(profile: Profile): Promise<void> {
-  try {
-    await fs.mkdir(path.dirname(FILE), { recursive: true });
-    await fs.writeFile(FILE, JSON.stringify(profile, null, 2));
-  } catch {
-    // Vercel serverless filesystem is read-only; silently skip.
-    // Production would persist to Supabase/Postgres via the same signature.
-  }
-}
-
 export function validateProfile(input: unknown): { ok: true; profile: Profile } | { ok: false; errors: string[] } {
   const errors: string[] = [];
   const p = (input ?? {}) as Record<string, unknown>;
-  const str = (k: string) => (typeof p[k] === "string" ? (p[k] as string).trim() : "");
+  const str = (k: string, max = 200) => (typeof p[k] === "string" ? (p[k] as string).trim().slice(0, max) : "");
   const list = (k: string) =>
     Array.isArray(p[k]) ? (p[k] as unknown[]).map((x) => String(x).trim()).filter(Boolean) : String(p[k] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 
@@ -70,13 +64,13 @@ export function validateProfile(input: unknown): { ok: true; profile: Profile } 
       gradYear,
       city: str("city"),
       country: str("country") || "Pakistan",
-      skills: list("skills").map((s) => s.toLowerCase()),
-      languages: list("languages"),
-      achievements: str("achievements"),
+      skills: list("skills").map((s) => s.toLowerCase().slice(0, 40)).slice(0, 25),
+      languages: list("languages").map((s) => s.slice(0, 30)).slice(0, 8),
+      achievements: str("achievements", 800),
       experienceYears,
       financialNeed: p.financialNeed === true || p.financialNeed === "true" || p.financialNeed === "on",
-      goals: str("goals"),
-      cvText: str("cvText") || undefined,
+      goals: str("goals", 800),
+      cvText: str("cvText", 20_000) || undefined,
     },
   };
 }

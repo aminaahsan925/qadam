@@ -1,53 +1,45 @@
 import type { Agent } from "./types.ts";
-import { templateStatement } from "../lib/drafter.ts";
-import { geminiStatement } from "../lib/gemini.ts";
-import { claudeStatement } from "../lib/claude.ts";
+import type { MatchResult } from "../lib/types.ts";
+import { writeStatement } from "../lib/writer.ts";
+
+const CONCURRENCY = 3;
 
 /**
- * SCRIBE — Writes the personal statement for each queued match. Prefers
- * Gemini 2.0 Flash when a key is live; Sonnet if Anthropic is configured;
- * the deterministic template otherwise, which never invents facts.
+ * SCRIBE — Writes a personal statement for each prioritised match, three at
+ * a time, through the shared writer (Claude → Gemini → factual template,
+ * cached per student). A slow or failed model call falls back to the
+ * template for that draft only.
  */
 export const scribe: Agent = {
-  meta: { id: "scribe", name: "Scribe", role: "Drafts personal statements grounded on profile", model: "Gemini 2.0 Flash → Sonnet → template" },
+  meta: { id: "scribe", name: "Scribe", role: "Drafts statements grounded on the profile", model: "Claude → Gemini → template" },
   async run(ctx) {
-    const hasGemini = Boolean(process.env.GEMINI_API_KEY);
-    const hasClaude = Boolean(process.env.ANTHROPIC_API_KEY);
+    const queue: MatchResult[] = [...ctx.priority];
+    const results = new Map<string, { model: string; statement: string; ms: number; error?: string; cached?: boolean }>();
+    const worker = async () => {
+      for (let m = queue.shift(); m; m = queue.shift()) {
+        const t0 = Date.now();
+        const w = await writeStatement(ctx.profile, m.opportunity, { cacheScope: ctx.owner, timeoutMs: 20_000 });
+        results.set(m.opportunity.id, { ...w, ms: Date.now() - t0 });
+        ctx.emit({
+          agent: "scribe",
+          level: w.error ? "warn" : "progress",
+          message: `${m.opportunity.title.slice(0, 60)} · ${w.model === "template" ? "template" : `written by ${w.modelId ?? w.model}`}${w.cached ? " (cached)" : ""} · ${w.statement.split(/\s+/).length} words · ${Date.now() - t0} ms${w.error ? ` · ${w.error}` : ""}`,
+          data: { id: m.opportunity.id, model: w.model },
+        });
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ctx.priority.length) }, worker));
     for (const m of ctx.priority) {
-      const base = templateStatement(ctx.profile, m.opportunity);
-      const prompt = `Rewrite this application statement in the first person. Keep every fact exactly as given — do not add achievements, numbers, companies or claims. Open with the essay question. Keep it under 300 words. Prompt: ${m.opportunity.essayPrompt}\n\nDraft:\n${base}`;
-      let text = base;
-      let model: "gemini" | "claude" | "template" = "template";
-      if (hasClaude) {
-        try {
-          const r = await claudeStatement(prompt);
-          if (r) { text = r; model = "claude"; }
-        } catch (e) {
-          ctx.emit({ agent: "scribe", level: "warn", message: `${m.opportunity.title}: Claude ${(e as Error).message}` });
-        }
-      }
-      if (model === "template" && hasGemini) {
-        try {
-          const r = await geminiStatement(prompt);
-          if (r) { text = r; model = "gemini"; }
-        } catch (e) {
-          ctx.emit({ agent: "scribe", level: "warn", message: `${m.opportunity.title}: Gemini ${(e as Error).message}` });
-        }
-      }
-      ctx.drafts.push({ id: m.opportunity.id, model, statement: text });
-      ctx.emit({ agent: "scribe", level: "progress", message: `${m.opportunity.title} · ${model === "template" ? "template fallback" : `drafted by ${model}`} · ${text.split(/\s+/).length} words`, data: { id: m.opportunity.id, model } });
+      const r = results.get(m.opportunity.id);
+      if (r) ctx.drafts.push({ id: m.opportunity.id, model: r.model as "claude" | "gemini" | "template", statement: r.statement });
     }
+    const tally: Record<string, number> = {};
+    for (const d of ctx.drafts) tally[d.model] = (tally[d.model] ?? 0) + 1;
     ctx.emit({
       agent: "scribe",
       level: "done",
-      message: `${ctx.drafts.length} statement${ctx.drafts.length === 1 ? "" : "s"} written. Models used: ${summarise(ctx.drafts)}.`,
-      data: { count: ctx.drafts.length },
+      message: `${ctx.drafts.length} statement${ctx.drafts.length === 1 ? "" : "s"} written · ${Object.entries(tally).map(([k, v]) => `${v} × ${k}`).join(", ") || "none"}.`,
+      data: { count: ctx.drafts.length, models: tally },
     });
   },
 };
-
-function summarise(drafts: { model: string }[]) {
-  const c: Record<string, number> = {};
-  for (const d of drafts) c[d.model] = (c[d.model] ?? 0) + 1;
-  return Object.entries(c).map(([k, v]) => `${v} × ${k}`).join(", ") || "—";
-}

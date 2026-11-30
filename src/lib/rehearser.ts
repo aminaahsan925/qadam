@@ -1,4 +1,5 @@
-import { geminiStatement } from "./gemini.ts";
+import { geminiKey, geminiGenerate } from "./gemini.ts";
+import { kvGet, kvSet } from "./kv.ts";
 import type { Profile, Opportunity } from "./types.ts";
 
 export interface InterviewQuestion { prompt: string; focus: string }
@@ -24,16 +25,21 @@ export async function generateQuestions(opp: Opportunity, _profile: Profile): Pr
     { prompt: `Where will you be in five years, and how does ${opp.title} change that?`, focus: "vision" },
     { prompt: `What question should I have asked you that I didn't?`, focus: "voice" },
   ];
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return fallback;
+  if (!geminiKey()) return fallback;
+  const cacheKey = `questions:${opp.id}`;
+  const cached = await kvGet<InterviewQuestion[]>(cacheKey);
+  if (cached?.length) return cached;
   try {
-    const prompt = `You are coaching a ${opp.type} interview for ${opp.title} at ${opp.org}. Write six short questions the panel is most likely to ask. Return only JSON: {"questions":[{"prompt":"…","focus":"one word"}]}`;
-    const text = await geminiStatement(prompt);
-    if (!text) return fallback;
-    const m = text.match(/\{[\s\S]*\}/);
+    const prompt = `You are coaching a ${opp.type} interview for "${opp.title}" at ${opp.org}. Write six short questions the selection panel is most likely to ask a Pakistani applicant. Return JSON: {"questions":[{"prompt":"...","focus":"one or two words"}]}`;
+    const { text } = await geminiGenerate({ prompt, json: true, temperature: 0.5, maxOutputTokens: 700 });
+    const m = text?.match(/\{[\s\S]*\}/);
     if (!m) return fallback;
     const data = JSON.parse(m[0]) as { questions?: InterviewQuestion[] };
-    if (Array.isArray(data.questions) && data.questions.length >= 4) return data.questions.slice(0, 6);
+    const qs = (data.questions ?? []).filter((q) => typeof q?.prompt === "string" && q.prompt.trim()).map((q) => ({ prompt: q.prompt.trim(), focus: String(q.focus ?? "general").slice(0, 30) }));
+    if (qs.length >= 4) {
+      await kvSet(cacheKey, qs.slice(0, 6), 7 * 86_400);
+      return qs.slice(0, 6);
+    }
   } catch {}
   return fallback;
 }
@@ -46,7 +52,8 @@ export async function generateQuestions(opp: Opportunity, _profile: Profile): Pr
 export async function scoreAnswer(question: InterviewQuestion, answer: string): Promise<InterviewScore> {
   const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
   const specifics = (answer.match(/\d+\s*(year|month|week|day|hour|%|students?|users?|people|rupees?|pkr|usd|points?)/gi) || []).length;
-  const names = (answer.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]+)*/g) || []).filter((w) => w !== "I").length;
+  // Capitalised words that do not start a sentence: names of people, places, projects.
+  const names = (answer.match(/(?<![.!?]\s|^)\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]+)*/g) || []).length;
 
   const specificity = Math.min(100, (specifics * 20) + (names * 10));
   const length = wordCount >= 70 && wordCount <= 130 ? 100 : wordCount < 40 ? 40 : wordCount > 200 ? 55 : 80;
@@ -55,11 +62,10 @@ export async function scoreAnswer(question: InterviewQuestion, answer: string): 
   const overall = Math.round((specificity * 0.4) + (structure * 0.3) + (length * 0.3));
   let feedback = structuralFeedback(wordCount, specifics, names);
 
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (key && answer.trim().length > 10) {
+  if (geminiKey() && answer.trim().length > 10) {
     try {
       const prompt = `You are a scholarship interview coach. The question was: "${question.prompt}" (focus: ${question.focus}). The candidate's answer:\n\n${answer}\n\nIn 2–3 sentences, give the single sharpest improvement. Be specific, kind, direct. No praise sandwich, no bullet lists.`;
-      const text = await geminiStatement(prompt);
+      const { text } = await geminiGenerate({ prompt, temperature: 0.4, maxOutputTokens: 300 });
       if (text) feedback = text;
     } catch {}
   }
