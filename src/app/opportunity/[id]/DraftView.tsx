@@ -10,13 +10,13 @@ interface Pack {
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
   checklist: string[];
-  generatedBy: "template" | "claude" | "gemini";
+  generatedBy: "template" | "gemini";
 }
 interface Response {
   match: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
   pack: Pack;
   aiError: string | null;
-  generatedBy: "template" | "claude" | "gemini";
+  generatedBy: "template" | "gemini";
 }
 
 type Step = "discover" | "match" | "draft" | "ready";
@@ -28,7 +28,6 @@ const STEPS: { key: Step; label: string; desc: string }[] = [
 ];
 
 const MODEL_LABEL: Record<Response["generatedBy"], string> = {
-  claude: "Written by Claude Sonnet",
   gemini: "Written by Google Gemini",
   template: "Offline template draft",
 };
@@ -123,7 +122,7 @@ export default function DraftView({ id }: { id: string }) {
 
             {data.aiError && (
               <div className="banner warn" style={{ marginTop: 14 }}>
-                Live drafting fell back to the template — {data.aiError}. Add a GEMINI_API_KEY or ANTHROPIC_API_KEY in production to enable live AI.
+                Live drafting fell back to the template — {data.aiError}. Add a GEMINI_API_KEY in production to enable live AI.
               </div>
             )}
             <div className="banner ok" style={{ marginTop: 14 }}>

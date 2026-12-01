@@ -44,7 +44,6 @@ test("full six-agent crew runs offline end to end: drafts, PDFs and a zip, with 
   const path = await import("node:path");
   process.env.QADAM_DATA_DIR = mkdtempSync(path.join(tmpdir(), "qadam-crew-"));
   delete process.env.GEMINI_API_KEY;
-  delete process.env.ANTHROPIC_API_KEY;
   const { CREW } = await import("../src/agents/index.ts");
   const JSZip = (await import("jszip")).default;
   const { ctx, transcript, ms } = await runCrew(CREW, {

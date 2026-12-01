@@ -27,7 +27,7 @@ Built for the **Google DevFest Builtathon**.
  │ CURATOR   cross-source duplicate merge (token similarity) · drops closed    │
  │ MATCHER   deterministic eligibility + 0–100 fit · written reasons           │
  │ STRATEGIST  fit × deadline urgency → top 5 today                            │
- │ SCRIBE    Claude → Gemini → factual template · 3 in parallel · cached      │
+ │ SCRIBE    Gemini → factual template · 3 in parallel · cached               │
  │ COURIER   PDF per pack · zip · per-student application queue                │
  └────────────────────────────────────────────────────────────────────────────┘
         │ SSE live trace (every handoff, per-agent timings)
@@ -52,7 +52,6 @@ All optional; each one only upgrades a fallback.
 | Variable | Turns on |
 |---|---|
 | `GEMINI_API_KEY` | Gemini drafting, chat and interview questions (`GEMINI_MODEL` pins a model) |
-| `ANTHROPIC_API_KEY` | Claude as the first-choice statement writer |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Real Google sign-in (redirect URI `<domain>/api/auth/google/callback`) |
 | `AUTH_SECRET` | Private cookie-signing key (set this in production) |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Durable shared storage (Vercel KV / Upstash) |
