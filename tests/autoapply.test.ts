@@ -9,7 +9,6 @@ import { DEMO_PROFILE } from "../src/lib/store.ts";
 
 process.env.QADAM_DATA_DIR = mkdtempSync(path.join(tmpdir(), "qadam-queue-"));
 delete process.env.GEMINI_API_KEY;
-delete process.env.ANTHROPIC_API_KEY;
 
 const now = new Date("2026-11-29T00:00:00Z");
 

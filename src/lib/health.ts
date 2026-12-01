@@ -76,12 +76,6 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
     });
   }
 
-  checks.push({
-    id: "claude",
-    label: "Claude (optional)",
-    status: "ok",
-    summary: process.env.ANTHROPIC_API_KEY?.trim() ? "Configured — Scribe prefers Claude for statements" : "Not configured — Scribe uses Gemini, then the template",
-  });
 
   const google = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   checks.push({

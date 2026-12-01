@@ -3,7 +3,7 @@ import type { WriterModel } from "../lib/writer.ts";
 
 /**
  * Qadam runs its work as a crew of specialist agents, each with a clearly
- * stated role and model (deterministic rules, Gemini, Claude). The runner
+ * stated role and model (deterministic rules or Gemini). The runner
  * calls them in dependency order and streams every handoff into the UI.
  */
 export interface AgentMeta {

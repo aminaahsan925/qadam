@@ -6,12 +6,12 @@ const CONCURRENCY = 3;
 
 /**
  * SCRIBE — Writes a personal statement for each prioritised match, three at
- * a time, through the shared writer (Claude → Gemini → factual template,
+ * a time, through the shared writer (Gemini → factual template,
  * cached per student). A slow or failed model call falls back to the
  * template for that draft only.
  */
 export const scribe: Agent = {
-  meta: { id: "scribe", name: "Scribe", role: "Drafts statements grounded on the profile", model: "Claude → Gemini → template" },
+  meta: { id: "scribe", name: "Scribe", role: "Drafts statements grounded on the profile", model: "Gemini → template" },
   async run(ctx) {
     const queue: MatchResult[] = [...ctx.priority];
     const results = new Map<string, { model: string; statement: string; ms: number; error?: string; cached?: boolean }>();
@@ -31,7 +31,7 @@ export const scribe: Agent = {
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, ctx.priority.length) }, worker));
     for (const m of ctx.priority) {
       const r = results.get(m.opportunity.id);
-      if (r) ctx.drafts.push({ id: m.opportunity.id, model: r.model as "claude" | "gemini" | "template", statement: r.statement });
+      if (r) ctx.drafts.push({ id: m.opportunity.id, model: r.model as "gemini" | "template", statement: r.statement });
     }
     const tally: Record<string, number> = {};
     for (const d of ctx.drafts) tally[d.model] = (tally[d.model] ?? 0) + 1;

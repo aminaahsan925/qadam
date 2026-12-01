@@ -6,7 +6,7 @@ export interface ApplicationPack {
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
   checklist: string[];
-  generatedBy: "template" | "claude" | "gemini";
+  generatedBy: "template" | "gemini";
   generatedAt: string;
 }
 
@@ -85,7 +85,7 @@ export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date,
       "Attach every document listed above",
       `Submit on the official site before the deadline: ${opp.applyUrl}`,
     ],
-    generatedBy: statement ? (model ?? "claude") : "template",
+    generatedBy: statement ? (model ?? "gemini") : "template",
     generatedAt: generatedAt.toISOString(),
   };
 }

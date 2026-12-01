@@ -1,10 +1,9 @@
 import type { Opportunity, Profile } from "./types.ts";
 import { templateStatement } from "./drafter.ts";
-import { claudeStatement } from "./claude.ts";
 import { geminiKey, geminiGenerate, explainGeminiError } from "./gemini.ts";
 import { kvGet, kvSet } from "./kv.ts";
 
-export type WriterModel = "claude" | "gemini" | "template";
+export type WriterModel = "gemini" | "template";
 export interface WrittenStatement {
   statement: string;
   model: WriterModel;
@@ -32,7 +31,7 @@ export function statementPrompt(profile: Profile, opp: Opportunity): string {
 }
 
 /**
- * Writes one personal statement: Claude if configured, then Gemini, then the
+ * Writes one personal statement with Gemini, falling back to the
  * factual template. Results are cached per student + opportunity + profile
  * version, so the page, the PDF and the DOCX always show the same text.
  */
@@ -52,15 +51,7 @@ export async function writeStatement(
   const errors: string[] = [];
   let out: WrittenStatement | null = null;
 
-  if (process.env.ANTHROPIC_API_KEY?.trim()) {
-    try {
-      const text = await claudeStatement(prompt, fetch, opts.timeoutMs);
-      if (text) out = { statement: text, model: "claude" };
-    } catch (e) {
-      errors.push(`Claude: ${(e as Error).message}`);
-    }
-  }
-  if (!out && geminiKey()) {
+  if (geminiKey()) {
     try {
       const { text, model } = await geminiGenerate({ prompt, temperature: 0.4, maxOutputTokens: 900, timeoutMs: opts.timeoutMs });
       if (text) out = { statement: text, model: "gemini", modelId: model };

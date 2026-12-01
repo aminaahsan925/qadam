@@ -17,7 +17,7 @@ browser --GET /opportunity/:id-> DraftView (client)
                               |
                               + matchOpportunity()
                               + templateStatement()  (always)
-                              + claudeStatement()    (if ANTHROPIC_API_KEY)
+                              + Gemini rewrite       (if GEMINI_API_KEY)
                                              |
                                              +-> ApplicationPack -> JSON / PDF / DOCX
 ```
@@ -26,10 +26,10 @@ browser --GET /opportunity/:id-> DraftView (client)
 
 - Eligibility (country, degree, CGPA, need) is deterministic. A hallucinated "you qualify" would be a demo-killer.
 - Scoring is testable; `tests/matcher.test.ts` covers the five decision paths.
-- Drafting is where creativity matters; that's where Claude earns its keep.
+- Drafting is where creativity matters; that's where Gemini earns its keep.
 
 ## What swaps cleanly to production
 
 - `src/lib/store.ts` to Supabase (keep the function signatures).
 - `src/lib/opportunities.ts` to a database table with a seeded upsert.
-- `src/lib/claude.ts` to a real Anthropic key; the UI already shows a "Written by Claude" chip when the key is set.
+- `GEMINI_API_KEY` in production; the UI already shows a "Written by Google Gemini" chip when the key is set.
