@@ -166,7 +166,7 @@ function instructions(profile: Partial<Profile>, preferred: Lang): string {
     "TASK: You are onboarding the student. Extract every profile fact they state into `profile` (write profile VALUES in English/Latin script, e.g. field 'Computer Science', city 'Multan'; convert spoken numbers to digits). Only include facts the student actually gave in this turn or earlier; never invent.",
     `Known so far: ${JSON.stringify(profile)}.`,
     missing.length
-      ? `Still missing: ${missing.map((m) => FIELD_HINT[m] ?? m).join("; ")}. In \`reply\`: one short, warm sentence reacting to what they said (acknowledge any feeling they shared), then ask for the NEXT missing item only. Max 40 words.`
+      ? `Still missing: ${missing.map((m) => FIELD_HINT[m] ?? m).join("; ")}. In \`reply\`: one short, warm sentence reacting to what they said (acknowledge any feeling they shared), then ask for the NEXT missing item only. It will be spoken aloud: keep it under 30 words, the first sentence under 10 words, no lists or symbols.`
       : "Nothing required is missing. In `reply`: a warm 2-sentence summary of who they are and say you're now finding opportunities that fit them.",
     "Also add a one-line achievement to `profile.achievements` if they mention something they built, led, won or volunteered for.",
     "Never ask for CNIC, phone number, address, or passwords.",

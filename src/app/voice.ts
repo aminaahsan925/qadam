@@ -102,8 +102,10 @@ export class Recorder {
 }
 
 let current: HTMLAudioElement | null = null;
+let speakToken = 0;
 
 export function stopSpeaking() {
+  speakToken += 1;
   if (current) {
     current.pause();
     current = null;
@@ -125,34 +127,97 @@ function browserSpeak(text: string, lang: Lang): Promise<void> {
       u.lang = voice.lang;
     }
     u.rate = 0.98;
-    u.onend = u.onerror = () => resolve();
+    // Some browsers never fire onend; don't let that freeze the conversation.
+    const guard = setTimeout(resolve, 1500 + text.length * 90);
+    u.onend = u.onerror = () => {
+      clearTimeout(guard);
+      resolve();
+    };
     synth.speak(u);
   });
 }
 
-/** Speak with Qadam's Gemini voice; fall back to the browser's voice. */
+const clean = (text: string) => text.replace(/[*_#>`•]/g, " ").replace(/\s+/g, " ").trim();
+
+/** Split into sentence-sized pieces so the first one can play while the rest are generated. */
+export function speechChunks(text: string): string[] {
+  const sentences = clean(text).match(/[^.!?۔؟]+[.!?۔؟]*\s*/g) ?? [clean(text)];
+  const out: string[] = [];
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    // Keep tiny fragments ("Shabash!") with the next sentence; split runaway sentences at commas.
+    if (out.length && out[out.length - 1].length < 25) out[out.length - 1] += ` ${s}`;
+    else if (s.length > 220) out.push(...(s.match(/[^,،]+[,،]?\s*/g) ?? [s]).map((x) => x.trim()).filter(Boolean));
+    else out.push(s);
+  }
+  return out;
+}
+
+// Clips already requested (greetings are prefetched), keyed by exact text.
+const clips = new Map<string, Promise<Blob | null>>();
+
+function fetchClip(text: string, lang: Lang): Promise<Blob | null> {
+  const hit = clips.get(text);
+  if (hit) return hit;
+  const p = fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text, lang }) })
+    .then(async (res) => (res.ok ? await res.blob() : null))
+    .catch(() => null);
+  clips.set(text, p);
+  p.then((b) => {
+    if (!b) clips.delete(text);
+  });
+  if (clips.size > 60) clips.delete(clips.keys().next().value!);
+  return p;
+}
+
+/** Start generating a line's voice now so it plays instantly later. */
+export function prefetchSpeech(text: string, lang: Lang) {
+  for (const c of speechChunks(text)) void fetchClip(c, lang);
+}
+
+function play(blob: Blob, token: number): Promise<void> {
+  if (token !== speakToken) return Promise.resolve();
+  const url = URL.createObjectURL(blob);
+  const audio = new Audio(url);
+  current = audio;
+  return new Promise<void>((resolve) => {
+    const done = () => {
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    audio.onended = done;
+    audio.onerror = done;
+    audio.onpause = done;
+    audio.play().catch(done);
+  });
+}
+
+/**
+ * Speak with Qadam's Gemini voice, sentence by sentence: every sentence is
+ * generated in parallel and played in order, so speech starts as soon as the
+ * first one is ready. Falls back to the browser's voice for whatever is left.
+ */
 export async function speak(text: string, lang: Lang, onState?: (speaking: boolean) => void): Promise<void> {
   stopSpeaking();
-  const clean = text.replace(/[*_#>`•]/g, " ").replace(/\s+/g, " ").trim();
-  if (!clean) return;
+  const token = speakToken;
+  const parts = speechChunks(text);
+  if (!parts.length) return;
   onState?.(true);
   try {
-    const res = await fetch("/api/tts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: clean, lang }) });
-    if (!res.ok) throw new Error("tts unavailable");
-    const url = URL.createObjectURL(await res.blob());
-    const audio = new Audio(url);
-    current = audio;
-    await new Promise<void>((resolve) => {
-      audio.onended = () => resolve();
-      audio.onerror = () => resolve();
-      audio.onpause = () => resolve();
-      audio.play().catch(() => resolve());
-    });
-    URL.revokeObjectURL(url);
-  } catch {
-    await browserSpeak(clean, lang);
+    const pending = parts.map((p) => fetchClip(p, lang));
+    for (let i = 0; i < parts.length; i++) {
+      const blob = await pending[i];
+      if (token !== speakToken) return;
+      if (!blob) {
+        await browserSpeak(parts.slice(i).join(" "), lang);
+        return;
+      }
+      await play(blob, token);
+      if (token !== speakToken) return;
+    }
   } finally {
-    onState?.(false);
+    if (token === speakToken) onState?.(false);
   }
 }
 

@@ -5,13 +5,17 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Profile } from "@/lib/types";
 import { GREETING, LANGS, LANG_LABEL, isRtl, type Lang } from "@/lib/language";
-import { Recorder, speak, stopSpeaking, fileToPart } from "../voice";
+import { Recorder, speak, stopSpeaking, fileToPart, prefetchSpeech } from "../voice";
 
 type Mode = "talk" | "cv" | "type";
 interface Bubble { role: "student" | "qadam"; text: string; pending?: boolean }
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const MAX_SECONDS = 40;
+/** Loudness above this counts as speech; this long a pause after speech ends the turn. */
+const SPEECH_LEVEL = 0.16;
+const END_OF_TURN_MS = 1100;
+const NO_SPEECH_GIVE_UP_S = 9;
 
 const START_COPY: Record<Lang, { title: string; sub: string; talk: [string, string]; cv: [string, string]; type: [string, string] }> = {
   en: { title: "Salam! I'm Qadam.", sub: "Your counsellor for scholarships, internships and hackathons. How would you like to start?", talk: ["Talk to me", "Speak in any language"], cv: ["Upload my CV", "PDF or a photo"], type: ["I'll type", "Write it out"] },
@@ -50,6 +54,10 @@ export default function VoiceOnboard({ name }: { name: string }) {
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
+  // Hands-free conversation: after Qadam speaks, listen again automatically.
+  const [handsFree, setHandsFree] = useState(false);
+  const live = useRef({ handsFree: false, done: false, voiceOn: true });
+  live.current = { handsFree, done, voiceOn };
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -62,12 +70,20 @@ export default function VoiceOnboard({ name }: { name: string }) {
     if (!recording) return;
     let raf = 0;
     const t0 = Date.now();
+    let heard = false;
+    let lastLoud = t0;
     const tick = () => {
-      const s = (Date.now() - t0) / 1000;
+      const now = Date.now();
+      const s = (now - t0) / 1000;
       setSeconds(s);
       const lv = recorder.current?.level() ?? 0;
       setLevels((cur) => [...cur.slice(1), Math.max(0.08, lv)]);
-      if (s >= MAX_SECONDS) void stopAndSend();
+      if (lv > SPEECH_LEVEL) {
+        heard = true;
+        lastLoud = now;
+      }
+      if (s >= MAX_SECONDS || (heard && s > 0.8 && now - lastLoud > END_OF_TURN_MS)) void stopAndSend();
+      else if (!heard && s > NO_SPEECH_GIVE_UP_S) giveUpListening();
       else raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -77,15 +93,47 @@ export default function VoiceOnboard({ name }: { name: string }) {
 
   useEffect(() => () => { recorder.current?.cancel(); stopSpeaking(); }, []);
 
-  function say(text: string, l: Lang) {
-    if (voiceOn) void speak(text, l, setSpeaking);
+  // Prepare the greeting's voice while the student is still choosing.
+  useEffect(() => {
+    if (!mode) prefetchSpeech(GREETING[lang], lang);
+  }, [lang, mode]);
+
+  /** Speak a reply, then (in hands-free mode) start listening for the answer. */
+  async function say(text: string, l: Lang) {
+    if (live.current.voiceOn) await speak(text, l, setSpeaking);
+    const { handsFree: hf, done: finished } = live.current;
+    if (hf && !finished && !recorder.current) void startListening();
+  }
+
+  async function startListening() {
+    stopSpeaking();
+    setError(null);
+    try {
+      recorder.current = new Recorder();
+      await recorder.current.start();
+      setRecording(true);
+    } catch {
+      recorder.current = null;
+      setHandsFree(false);
+      setError("I can't reach your microphone. Allow mic access, or type instead.");
+    }
+  }
+
+  function giveUpListening() {
+    recorder.current?.cancel();
+    recorder.current = null;
+    setRecording(false);
+    setHandsFree(false);
+    setError("I didn't hear anything — tap the mic when you're ready to talk.");
   }
 
   function begin(m: Mode) {
     setMode(m);
+    setHandsFree(m === "talk");
+    live.current.handsFree = m === "talk";
     const hello = GREETING[lang];
     setBubbles([{ role: "qadam", text: hello }]);
-    say(hello, lang);
+    void say(hello, lang);
     if (m === "cv") setTimeout(() => fileRef.current?.click(), 150);
   }
 
@@ -113,7 +161,8 @@ export default function VoiceOnboard({ name }: { name: string }) {
         out.push({ role: "qadam", text: j.reply });
         return out;
       });
-      say(j.reply, nextLang);
+      live.current.done = Boolean(j.done);
+      void say(j.reply, nextLang);
     } catch (e) {
       setBubbles((cur) => cur.slice(0, -2).concat(payload.audio ? [] : [{ role: "student", text: studentText }]));
       setError((e as Error).message);
@@ -122,17 +171,13 @@ export default function VoiceOnboard({ name }: { name: string }) {
     }
   }
 
+  /** Tap: stop & send while listening; otherwise interrupt Qadam and start talking (hands-free from then on). */
   async function toggleMic() {
     if (busy) return;
     if (recording) return stopAndSend();
-    stopSpeaking();
-    try {
-      recorder.current = new Recorder();
-      await recorder.current.start();
-      setRecording(true);
-    } catch {
-      setError("I can't reach your microphone. Allow mic access, or type instead.");
-    }
+    setHandsFree(true);
+    live.current.handsFree = true;
+    await startListening();
   }
 
   async function stopAndSend() {
@@ -142,7 +187,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
     setRecording(false);
     try {
       const { data, seconds: secs } = await rec.stop();
-      if (secs < 0.6) return setError("That was very short — hold on a moment longer and try again.");
+      if (secs < 0.6) return void startListening();
       await send({ audio: { format: "wav", data } }, "…");
     } catch {
       setError("I couldn't process that recording. Please try again or type.");
@@ -257,6 +302,13 @@ export default function VoiceOnboard({ name }: { name: string }) {
 
               {error && <div className="banner danger vo-error" role="alert">{error}</div>}
 
+              {!done && (handsFree || recording || busy || speaking) && (
+                <div className={`vo-status ${recording ? "listening" : busy ? "thinking" : speaking ? "speaking" : "idle"}`} aria-live="polite">
+                  <span className="vo-status-dot" />
+                  {recording ? "Listening… just talk, I'll answer when you pause" : busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking — tap the mic to interrupt" : "Tap the mic to talk"}
+                </div>
+              )}
+
               <div className="vo-input">
                 <motion.button className={`vo-mic${recording ? " rec" : ""}`} onClick={toggleMic} disabled={busy} aria-label={recording ? "Stop and send" : "Start talking"} whileTap={{ scale: 0.94 }}>
                   {recording ? <StopIcon /> : <MicIcon />}
@@ -265,7 +317,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
                 {recording ? (
                   <div className="vo-wave" aria-live="polite">
                     {levels.map((l, i) => <span key={i} style={{ transform: `scaleY(${l})` }} />)}
-                    <span className="vo-time">{Math.floor(seconds)}s · tap to send</span>
+                    <span className="vo-time">{Math.floor(seconds)}s · pause to send</span>
                   </div>
                 ) : (
                   <form className="vo-form" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (t && !busy) { setDraft(""); void send({ text: t }, t); } }}>

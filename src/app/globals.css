@@ -1184,3 +1184,8 @@ body::after {
   .topbar-user { padding: 4px; }
   .topbar-user > span:not(.avatar) { display: none; }
 }
+.vo-status { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; margin: 6px 0 2px; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; background: #fff; border: 1px solid var(--line); color: var(--ink-3); }
+.vo-status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted-2); }
+.vo-status.listening .vo-status-dot { background: #ef4444; animation: pulse 1s ease-in-out infinite; }
+.vo-status.thinking .vo-status-dot { background: var(--ink); animation: pulse 0.7s ease-in-out infinite; }
+.vo-status.speaking .vo-status-dot { background: var(--ink); }
