@@ -116,3 +116,17 @@ test("rules plan: dated steps inside the window, submit last; hackathons get ide
   assert.equal(hack.hackathon?.ideas.length, 3);
   assert.ok(hack.steps.some((s) => s.kind === "team"));
 });
+
+test("a blocked Gemini key never strands a student: pasted posts fall back to the rules engine", async () => {
+  process.env.GEMINI_API_KEY = "restricted-key";
+  const blocked = (async () =>
+    new Response(JSON.stringify([{ error: { code: 403, message: "Requests to this API generativelanguage.googleapis.com method google.ai.generativelanguage.resolve_api_key are blocked.", status: "PERMISSION_DENIED" } }]), { status: 403 })) as unknown as typeof fetch;
+  try {
+    const v = await analyzePost({ text: "Fully funded AI Fellowship 2027 for students\nDeadline: 20 January 2027. Send your CV." }, { ...DEMO_PROFILE, language: "en" }, { now, fetchImpl: blocked });
+    assert.equal(v.via, "rules");
+    assert.equal(v.opportunity?.deadline, "2027-01-20");
+  } finally {
+    delete process.env.GEMINI_API_KEY;
+    (globalThis as { __qadamGemini?: unknown }).__qadamGemini = undefined;
+  }
+});
