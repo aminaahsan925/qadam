@@ -184,9 +184,19 @@ export async function digestFor(contact: Contact, opts: { now?: Date; origin?: s
   });
 }
 
+/** RFC 2606 / 6761 domains can never belong to a real person: test accounts are never messaged. */
+export function isTestAccount(email: string): boolean {
+  return /@([^@]+\.)?(example\.(com|org|net)|test|invalid|localhost|example)$/i.test(email.trim());
+}
+
 /** Send one student's digest on every channel they turned on. */
 export async function deliver(contact: Contact, digest: Digest, fetchImpl?: typeof fetch): Promise<SendResult[]> {
   const results: SendResult[] = [];
+  if (isTestAccount(contact.email)) {
+    if (contact.emailOn) results.push({ channel: "email", status: "not_configured", detail: "Test account — not messaged." });
+    if (contact.whatsappOn) results.push({ channel: "whatsapp", status: "not_configured", detail: "Test account — not messaged." });
+    return results;
+  }
   if (contact.emailOn) {
     results.push(await sendEmail({ to: contact.email, name: contact.name, subject: digest.subject, html: digest.html, text: digest.text, unsubscribeUrl: digest.unsubscribeUrl }, fetchImpl));
   }
@@ -205,7 +215,7 @@ export async function runReminders(opts: { now?: Date; origin?: string; limit?: 
   let sent = 0, skipped = 0, errors = 0;
   for (const email of subs) {
     const contact = await readContact(email);
-    if (!contact || (!contact.emailOn && !contact.whatsappOn) || contact.lastSentAt?.startsWith(day)) {
+    if (!contact || isTestAccount(contact.email) || (!contact.emailOn && !contact.whatsappOn) || contact.lastSentAt?.startsWith(day)) {
       skipped += 1;
       continue;
     }

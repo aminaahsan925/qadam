@@ -56,6 +56,9 @@ All optional; each one only upgrades a fallback.
 | `AUTH_SECRET` | Private cookie-signing key (set this in production) |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Durable shared storage (Vercel KV / Upstash) |
 | `CRON_SECRET` | Locks `/api/cron` to Vercel's scheduler |
+| `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email reminders (Brevo free tier; the sender is a verified address, no domain needed) |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` | WhatsApp reminders via the Meta WhatsApp Cloud API (template body uses `{{1}}` name, `{{2}}` reminder) |
+| `APP_URL` | Public site URL used in reminder links (defaults to the Vercel production URL) |
 
 ## Run
 
