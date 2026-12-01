@@ -95,3 +95,21 @@ test("offline advisor answers from real matches only", () => {
   const about = offlineAdvice(`tell me about ${named.opportunity.title}`, DEMO_PROFILE, feed);
   assert.ok(about.startsWith(named.opportunity.title) && about.includes(named.opportunity.applyUrl));
 });
+
+test("a hanging model can't stall a conversation: the next model is started in parallel", async () => {
+  const fake = (async (_u: string, init: RequestInit) => {
+    const model = JSON.parse(String(init.body)).model as string;
+    if (model === "slow-model") {
+      // Never answers on its own; only ends when aborted.
+      return new Promise<Response>((_res, rej) => init.signal?.addEventListener("abort", () => rej(Object.assign(new Error("aborted"), { name: "AbortError" }))));
+    }
+    return ok(`answer from ${model}`);
+  }) as unknown as typeof fetch;
+  process.env.GEMINI_MODEL = "slow-model";
+  const t0 = Date.now();
+  const r = await geminiGenerate({ prompt: "x", fetchImpl: fake, hedgeMs: 200, timeoutMs: 5000, tier: "fast" });
+  assert.ok(Date.now() - t0 < 1500, `answered in ${Date.now() - t0}ms`);
+  assert.notEqual(r.model, "slow-model");
+  assert.match(r.text ?? "", /^answer from /);
+  delete process.env.GEMINI_MODEL;
+});

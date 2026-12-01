@@ -50,10 +50,10 @@ export const VOICE_TAGS: Record<Lang, string[]> = {
 };
 
 export const GREETING: Record<Lang, string> = {
-  en: "Salam! I'm Qadam. Think of me as your older sibling for scholarships, internships and hackathons. Tell me a little about yourself: what's your name, and what are you studying?",
-  roman: "Assalam o alaikum! Main Qadam hoon. Scholarships, internships aur hackathons mein mujhe apna bara bhai ya behan samjhein. Apne baare mein batayein: aap ka naam kya hai aur aap kya parh rahe hain?",
-  ur: "السلام علیکم! میں قدم ہوں۔ اسکالرشپس، انٹرنشپس اور ہیکاتھونز میں مجھے اپنا بڑا بھائی یا بہن سمجھیں۔ اپنے بارے میں بتائیں: آپ کا نام کیا ہے اور آپ کیا پڑھ رہے ہیں؟",
-  pa: "السلام علیکم! میں قدم آں۔ سکالرشپاں، انٹرنشپاں تے ہیکاتھوناں وچ مینوں اپنا وڈا بھرا یا بھین سمجھو۔ اپنے بارے دسو: تہاڈا ناں کی اے تے تسیں کی پڑھ رہے او؟",
+  en: "Salam! I'm Qadam, your scholarship big sibling. What's your name, and what are you studying?",
+  roman: "Assalam o alaikum! Main Qadam hoon, scholarships mein aap ka bara bhai. Aap ka naam kya hai, aur kya parh rahe hain?",
+  ur: "السلام علیکم! میں قدم ہوں، اسکالرشپس میں آپ کا بڑا بھائی۔ آپ کا نام کیا ہے، اور آپ کیا پڑھ رہے ہیں؟",
+  pa: "السلام علیکم! میں قدم آں، سکالرشپاں وچ تہاڈا وڈا بھرا۔ تہاڈا ناں کی اے، تے تسیں کی پڑھ رہے او؟",
 };
 
 /** System-prompt rule shared by every conversational agent. */
