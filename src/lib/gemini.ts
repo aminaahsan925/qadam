@@ -11,6 +11,8 @@
  *    audio); callers fall back to the browser's voice if it fails.
  */
 
+import { kvGet, kvSet, storageBackend } from "./kv.ts";
+
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
 const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest"];
@@ -24,14 +26,57 @@ export function geminiKey(): string | null {
   return key ? key : null;
 }
 
-type State = { lastGood?: Partial<Record<"quality" | "fast", string>>; authFailUntil?: number; authError?: GeminiError };
+type Tier = "quality" | "fast";
+type Shared = { lastGood?: Partial<Record<Tier, string>>; badUntil?: Record<string, number> };
+type State = Shared & { authFailUntil?: number; authError?: GeminiError; syncedAt?: number };
 const g = globalThis as typeof globalThis & { __qadamGemini?: State };
 const state = (): State => (g.__qadamGemini ??= {});
 
-export function geminiModels(tier: "quality" | "fast" = "quality"): string[] {
+const SHARED_KEY = "gemini:models";
+const BAD_FOR_MS = 10 * 60_000;
+
+/**
+ * Which models work is shared across serverless instances (when durable storage
+ * is configured), so a fresh instance doesn't re-discover a slow or failing model.
+ */
+async function syncShared(): Promise<void> {
+  const st = state();
+  if (storageBackend() !== "upstash" || (st.syncedAt && Date.now() - st.syncedAt < 60_000)) return;
+  st.syncedAt = Date.now();
+  const shared = await kvGet<Shared>(SHARED_KEY).catch(() => null);
+  if (shared) {
+    st.lastGood = { ...shared.lastGood, ...st.lastGood };
+    st.badUntil = { ...shared.badUntil, ...st.badUntil };
+  }
+}
+function persist() {
+  if (storageBackend() !== "upstash") return;
+  const { lastGood, badUntil } = state();
+  void kvSet(SHARED_KEY, { lastGood, badUntil }, 86_400).catch(() => {});
+}
+function markGood(model: string, tier: Tier) {
+  const st = state();
+  const changed = st.lastGood?.[tier] !== model || st.badUntil?.[model];
+  st.lastGood = { ...st.lastGood, [tier]: model };
+  if (st.badUntil?.[model]) delete st.badUntil[model];
+  if (changed) persist();
+}
+function markBad(model: string) {
+  const st = state();
+  st.badUntil = { ...st.badUntil, [model]: Date.now() + BAD_FOR_MS };
+  for (const t of ["fast", "quality"] as Tier[]) if (st.lastGood?.[t] === model) delete st.lastGood[t];
+  persist();
+}
+
+export function geminiModels(tier: Tier = "quality"): string[] {
   const pinned = process.env.GEMINI_MODEL?.trim();
+  const st = state();
   const list = tier === "fast" ? FAST_MODELS : QUALITY_MODELS;
-  return [...new Set([pinned, state().lastGood?.[tier], ...list].filter((m): m is string => Boolean(m)))];
+  const all = [...new Set([pinned, st.lastGood?.[tier], ...list].filter((m): m is string => Boolean(m)))];
+  const now = Date.now();
+  const healthy = all.filter((m) => !(st.badUntil?.[m] && st.badUntil[m] > now));
+  // Recently failing models go last rather than disappearing, in case everything is struggling.
+  return [...healthy, ...all.filter((m) => !healthy.includes(m))];
 }
 
 export class GeminiError extends Error {
@@ -69,6 +114,8 @@ export interface GenerateInput {
   json?: boolean;
   tier?: "quality" | "fast";
   timeoutMs?: number;
+  /** Start the next model in parallel if the current one hasn't answered by then. */
+  hedgeMs?: number;
   fetchImpl?: typeof fetch;
 }
 
@@ -118,43 +165,93 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
   if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
   const st = state();
   if (st.authFailUntil && st.authFailUntil > Date.now() && st.authError) throw st.authError;
+  await syncShared();
 
+  const tier: Tier = input.tier ?? "quality";
   const fetchImpl = input.fetchImpl ?? fetch;
+  const models = geminiModels(tier);
+  const timeoutMs = input.timeoutMs ?? 25_000;
+  const hedgeMs = input.hedgeMs ?? (tier === "fast" ? 3_500 : 8_000);
   const tried: string[] = [];
-  let last: GeminiError | null = null;
-  for (const model of geminiModels(input.tier)) {
-    tried.push(model);
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), input.timeoutMs ?? 25_000);
-    try {
-      const res = await fetchImpl(`${base()}/openai/chat/completions`, {
+
+  // Staggered race: one model at a time, but if it is slow the next one starts in
+  // parallel; the first good answer wins and the others are cancelled.
+  return new Promise((resolve, reject) => {
+    let next = 0;
+    let running = 0;
+    let settled = false;
+    let last: GeminiError | null = null;
+    const controllers: AbortController[] = [];
+
+    const finishWithError = (e: GeminiError) => {
+      if (settled) return;
+      settled = true;
+      controllers.forEach((c) => c.abort());
+      reject(e);
+    };
+
+    const launch = () => {
+      if (settled) return;
+      if (next >= models.length) {
+        if (running === 0) finishWithError(last ?? new GeminiError(0, "No Gemini model responded.", tried));
+        return;
+      }
+      const model = models[next++];
+      tried.push(model);
+      running += 1;
+      const ctrl = new AbortController();
+      controllers.push(ctrl);
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      const hedge = setTimeout(launch, hedgeMs);
+      const failed = (e: GeminiError) => {
+        clearTimeout(timer);
+        clearTimeout(hedge);
+        running -= 1;
+        if (settled) return;
+        last = e;
+        markBad(model);
+        launch();
+      };
+
+      fetchImpl(`${base()}/openai/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
         body: buildBody(model, input, stream),
         signal: ctrl.signal,
-      });
-      if (res.ok) {
-        st.lastGood = { ...st.lastGood, [input.tier ?? "quality"]: model };
-        st.authFailUntil = undefined;
-        return { res, model };
-      }
-      last = parseError(res.status, await res.text(), [...tried]);
-      if (isKeyProblem(last)) {
-        st.authFailUntil = Date.now() + 60_000;
-        st.authError = last;
-        throw last;
-      }
-      if (last.status === 400) throw last;
-    } catch (e) {
-      if (e instanceof GeminiError && (isKeyProblem(e) || e.status === 400)) throw e;
-      if (!(e instanceof GeminiError)) {
-        last = new GeminiError(0, (e as Error).name === "AbortError" ? "Gemini timed out" : (e as Error).message, [...tried], "NETWORK");
-      }
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  throw last ?? new GeminiError(0, "No Gemini model responded.", tried);
+      }).then(
+        async (res) => {
+          clearTimeout(timer);
+          if (settled) {
+            res.body?.cancel().catch(() => {});
+            return;
+          }
+          if (res.ok) {
+            clearTimeout(hedge);
+            settled = true;
+            controllers.forEach((c) => c !== ctrl && c.abort());
+            st.authFailUntil = undefined;
+            markGood(model, tier);
+            resolve({ res, model });
+            return;
+          }
+          const err = parseError(res.status, await res.text(), [...tried]);
+          if (isKeyProblem(err)) {
+            clearTimeout(hedge);
+            st.authFailUntil = Date.now() + 60_000;
+            st.authError = err;
+            return finishWithError(err);
+          }
+          if (err.status === 400) {
+            clearTimeout(hedge);
+            return finishWithError(err);
+          }
+          failed(err);
+        },
+        (e) => failed(new GeminiError(0, (e as Error).name === "AbortError" ? "Gemini timed out" : (e as Error).message, [...tried], "NETWORK")),
+      );
+    };
+    launch();
+  });
 }
 
 type Choice = { message?: { content?: string | null }; delta?: { content?: string | null }; finish_reason?: string };
