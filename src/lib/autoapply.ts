@@ -17,6 +17,7 @@ export interface AutoApplyRecord {
   applyUrl: string;
   preparedAt: string;
   status: "prepared" | "submitted" | "snoozed";
+  submittedAt?: string;
 }
 export interface AutoApplyQueue {
   threshold: number;
@@ -70,10 +71,19 @@ export async function runAutoApply(input: { owner: string; profile: Profile; now
   return { prepared, queue };
 }
 
-export async function markSubmitted(owner: string, id: string, status: AutoApplyRecord["status"]): Promise<AutoApplyQueue> {
+/** Set an application's status; adds it to the student's tracker if the agent hadn't queued it. */
+export async function markSubmitted(owner: string, id: string, status: AutoApplyRecord["status"], opp?: Opportunity, now = new Date()): Promise<AutoApplyQueue> {
+  if (!["prepared", "submitted", "snoozed"].includes(status)) return readQueue(owner);
   const q = await readQueue(owner);
-  const rec = q.records.find((r) => r.id === id);
-  if (rec && ["prepared", "submitted", "snoozed"].includes(status)) rec.status = status;
+  let rec = q.records.find((r) => r.id === id);
+  if (!rec && opp) {
+    rec = { id: opp.id, title: opp.title, org: opp.org, score: 0, deadline: opp.deadline, applyUrl: opp.applyUrl, preparedAt: now.toISOString(), status: "prepared" };
+    q.records.unshift(rec);
+  }
+  if (rec) {
+    rec.status = status;
+    rec.submittedAt = status === "submitted" ? now.toISOString() : undefined;
+  }
   await writeQueue(owner, q);
   return q;
 }

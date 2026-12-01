@@ -12,7 +12,7 @@ import CrewTrace from "../CrewTrace";
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
-  deadline: string | null; country: string; isLive: boolean; shares?: number;
+  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean;
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
@@ -337,6 +337,7 @@ export default function FeedShell({
                         <h3><Link href={`/opportunity/${m.id}`}>{m.title}</Link></h3>
                         <span className="type-pill">{m.type}</span>
                         {m.isLive && <span className="live-pill">● Live today</span>}
+                        {m.submitted && <span className="live-pill submitted-pill">✓ Submitted</span>}
                         {!!m.shares && <span className="live-pill shared-pill">Shared by {m.shares} student{m.shares === 1 ? "" : "s"}</span>}
                       </div>
                       <div className="org-line"><span>{m.org}</span> · {m.country} · {m.amount}</div>
@@ -409,6 +410,7 @@ export default function FeedShell({
               <div className="actions">
                 <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
                 <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
+                <Link className="btn" href="/reminders">🔔 Email &amp; WhatsApp reminders</Link>
                 <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
                 <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
                   {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}

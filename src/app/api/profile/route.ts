@@ -9,7 +9,7 @@ export async function GET() {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const rec = await profileFor(session);
-  return NextResponse.json({ profile: rec.profile, own: rec.own, source: rec.source, updatedAt: rec.updatedAt ?? null });
+  return NextResponse.json({ profile: rec.profile, email: session.email, own: rec.own, source: rec.source, updatedAt: rec.updatedAt ?? null });
 }
 
 export async function POST(req: Request) {

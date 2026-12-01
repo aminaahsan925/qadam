@@ -4,6 +4,8 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import PrepPlan from "./PrepPlan";
+import DocReview from "./DocReview";
+import ApplyChecklist from "./ApplyChecklist";
 
 interface Pack {
   opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
@@ -184,6 +186,17 @@ export default function DraftView({ id }: { id: string }) {
                   </ul>
                 </section>
               </aside>
+            </div>
+
+            <div style={{ marginTop: 20 }}><DocReview oppId={id} /></div>
+            <div style={{ marginTop: 20 }}>
+              <ApplyChecklist
+                oppId={id}
+                title={data.pack.opportunity.title}
+                applyUrl={data.pack.opportunity.applyUrl}
+                statement={data.pack.statement}
+                documents={data.pack.documents.map((d) => d.name)}
+              />
             </div>
           </motion.div>
         )}

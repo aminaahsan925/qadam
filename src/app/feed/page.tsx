@@ -39,6 +39,7 @@ export default async function FeedPage() {
   const feed = rankFeed(profile, opportunities, now);
   const eligible = feed.filter((m) => m.eligible);
   const liveIds = new Set(discovered.map((d) => d.opportunity.id));
+  const submittedIds = new Set(queue.records.filter((r) => r.status === "submitted").map((r) => r.id));
 
   const matches = eligible.map((m) => ({
     id: m.opportunity.id,
@@ -55,6 +56,7 @@ export default async function FeedPage() {
     country: m.opportunity.hostCountry ?? m.opportunity.countries[0] ?? "Global",
     isLive: liveIds.has(m.opportunity.id),
     shares: m.opportunity.verified === "shared" ? m.opportunity.shares ?? 1 : undefined,
+    submitted: submittedIds.has(m.opportunity.id),
   }));
   const ineligible = feed.filter((m) => !m.eligible).map((m) => ({ id: m.opportunity.id, title: m.opportunity.title, blockers: m.blockers }));
 
