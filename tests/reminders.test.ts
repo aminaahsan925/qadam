@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { normalizePhone, buildDigest, saveContact, readContact, unsubscribeToken, unsubscribe, deliver, type Contact } from "../src/lib/reminders.ts";
+import { normalizePhone, buildDigest, saveContact, readContact, unsubscribeToken, unsubscribe, deliver, isTestAccount, type Contact } from "../src/lib/reminders.ts";
 import { waParam } from "../src/lib/notify.ts";
 import { markSubmitted, readQueue } from "../src/lib/autoapply.ts";
 import { rankFeed } from "../src/lib/matcher.ts";
@@ -11,7 +11,7 @@ import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
 
 process.env.QADAM_DATA_DIR = mkdtempSync(path.join(tmpdir(), "qadam-rem-"));
-const contact: Contact = { email: "sana@example.com", name: "Sana Tariq", phone: "923001234567", emailOn: true, whatsappOn: true, language: "roman", consentAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" };
+const contact: Contact = { email: "sana@qadam-students.pk", name: "Sana Tariq", phone: "923001234567", emailOn: true, whatsappOn: true, language: "roman", consentAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" };
 
 test("Pakistani and international numbers normalise; junk is rejected", () => {
   assert.equal(normalizePhone("0300-1234567"), "923001234567");
@@ -81,7 +81,7 @@ test("delivery: Brevo email and a WhatsApp template with clean parameters", asyn
   assert.equal(email.url, "https://api.brevo.com/v3/smtp/email");
   assert.equal(email.headers["api-key"], "brevo-key");
   assert.equal(email.body.sender.email, "qadam.app@gmail.com");
-  assert.equal(email.body.to[0].email, "sana@example.com");
+  assert.equal(email.body.to[0].email, "sana@qadam-students.pk");
   assert.match(email.body.headers["List-Unsubscribe"], /unsubscribe/);
   assert.match(wa.url, /graph\.facebook\.com\/v\d+\.\d+\/123456\/messages$/);
   assert.equal(wa.headers.authorization, "Bearer wa-token");
@@ -98,10 +98,10 @@ test("delivery: Brevo email and a WhatsApp template with clean parameters", asyn
 
 test("contacts persist, unsubscribe links are signed and work without sign-in", async () => {
   await saveContact(contact);
-  assert.equal((await readContact("sana@example.com"))?.phone, "923001234567");
+  assert.equal((await readContact("sana@qadam-students.pk"))?.phone, "923001234567");
   assert.equal(await unsubscribe("forged.token"), null);
-  assert.equal(await unsubscribe(unsubscribeToken("sana@example.com")), "sana@example.com");
-  const after = await readContact("sana@example.com");
+  assert.equal(await unsubscribe(unsubscribeToken("sana@qadam-students.pk")), "sana@qadam-students.pk");
+  const after = await readContact("sana@qadam-students.pk");
   assert.equal(after?.emailOn, false);
   assert.equal(after?.whatsappOn, false);
 });
@@ -112,4 +112,17 @@ test("marking a non-queued opportunity as submitted adds it to the tracker", asy
   const rec = q.records.find((r) => r.id === chev.id);
   assert.equal(rec?.status, "submitted");
   assert.equal(rec?.submittedAt, "2026-12-20T00:00:00.000Z");
+});
+
+test("test accounts (example.com etc.) are never messaged, even with keys set", async () => {
+  assert.equal(isTestAccount("apply.123@example.com"), true);
+  assert.equal(isTestAccount("x@sub.example.org"), true);
+  assert.equal(isTestAccount("ayesha@gmail.com"), false);
+  process.env.BREVO_API_KEY = "k"; process.env.REMINDER_FROM_EMAIL = "a@b.com"; process.env.WHATSAPP_TOKEN = "t"; process.env.WHATSAPP_PHONE_ID = "1";
+  let calls = 0;
+  const fake = (async () => { calls += 1; return new Response("{}", { status: 201 }); }) as unknown as typeof fetch;
+  const res = await deliver({ ...contact, email: "apply.123@example.com" }, digestOn("2026-12-28")!, fake);
+  assert.equal(calls, 0);
+  assert.ok(res.every((r) => r.status === "not_configured"));
+  for (const k of ["BREVO_API_KEY", "REMINDER_FROM_EMAIL", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID"]) delete process.env[k];
 });
