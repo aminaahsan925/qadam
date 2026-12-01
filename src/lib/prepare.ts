@@ -282,7 +282,8 @@ export async function makePlan(profile: Profile, opp: Opportunity, opts: { owner
   if (geminiKey()) {
     try {
       plan = await geminiPlan(profile, opp, now, lang, base);
-    } catch {
+    } catch (e) {
+      console.warn(`[prepare] Gemini plan failed, using rules plan: ${(e as Error).message}`);
       plan = base;
     }
   }

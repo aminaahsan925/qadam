@@ -25,6 +25,12 @@ export interface HealthReport {
 const g = globalThis as typeof globalThis & { __qadamPing?: { at: number; value: Awaited<ReturnType<typeof geminiPing>> } };
 
 /** Gemini is pinged at most every 5 minutes so the health page can't burn the free quota. */
+/** True when Gemini is configured AND answering (checked at most every 5 minutes). */
+export async function geminiUsable(): Promise<boolean> {
+  if (!geminiKey()) return false;
+  return (await cachedPing(false)).ok;
+}
+
 async function cachedPing(force: boolean) {
   if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < 5 * 60_000) return g.__qadamPing.value;
   const value = await geminiPing();
@@ -115,6 +121,7 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
 }
 
 function geminiFix(error: string, code?: string): string {
+  if (/are blocked|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_IP_ADDRESS_BLOCKED/i.test(`${code} ${error}`)) return "This key has restrictions that block Gemini. Easiest fix: create a new key at aistudio.google.com/apikey and paste it into Vercel. Or in Google Cloud Console → Credentials → this key → set API restrictions to allow “Generative Language API” and Application restrictions to None.";
   if (/API_KEY_INVALID|not valid/i.test(`${code} ${error}`)) return "The key is wrong or has stray spaces/quotes. Re-copy it from aistudio.google.com into Vercel and redeploy.";
   if (/SERVICE_DISABLED|has not been used|disabled/i.test(`${code} ${error}`)) return "Enable the Generative Language API for the key's Google Cloud project, or create the key from AI Studio.";
   if (/429|quota|RESOURCE_EXHAUSTED/i.test(`${code} ${error}`)) return "Free-tier rate limit reached. Wait a minute; Qadam falls back to the offline advisor meanwhile.";

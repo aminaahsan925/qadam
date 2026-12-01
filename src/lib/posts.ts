@@ -234,20 +234,28 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
     text = `${text}\n\n${await fetchPageText(url, opts.fetchImpl)}`.trim();
   }
 
-  if (!geminiKey()) {
+  const rulesVerdict = (): PostVerdict => {
     if (!text) throw new Error("Reading screenshots needs Gemini. Paste the post's text or link instead.");
     const [first, ...rest] = text.split("\n").filter(Boolean);
     const opp = { ...itemToOpportunity({ title: first.slice(0, 160), link: url ?? "", description: rest.join(" ").slice(0, 600), content: text, pubDate: "", categories: [], sourceId: "shared", sourceName: "Shared by a student" }), verified: "shared" as const, source: "Shared by a student" };
     opp.id = `shared-${hash(`${opp.title}|`.toLowerCase())}`;
     const m = matchOpportunity(profile, opp, now);
     return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: FALLBACK[lang](opp, m), language: lang, via: "rules" };
-  }
+  };
+  if (!geminiKey()) return rulesVerdict();
 
   const parts: Part[] = [{ text: `Today is ${now.toISOString().slice(0, 10)}. A Pakistani student shared this post from social media. Read it carefully (it may be in English, Urdu or mixed) and extract the opportunity. If the year of the deadline is missing, assume the next occurrence after today.` }];
   if (input.image) parts.push({ image: input.image });
   if (text) parts.push({ text: `Post text:\n${text.slice(0, 9000)}` });
   if (url) parts.push({ text: `Link: ${url}` });
-  const { data } = await geminiJson<Record<string, unknown>>({ parts, schema: POST_SCHEMA, temperature: 0.1, maxOutputTokens: 900, tier: "fast", timeoutMs: 25_000, fetchImpl: opts.fetchImpl });
+  let data: Record<string, unknown>;
+  try {
+    ({ data } = await geminiJson<Record<string, unknown>>({ parts, schema: POST_SCHEMA, temperature: 0.1, maxOutputTokens: 900, tier: "fast", timeoutMs: 25_000, fetchImpl: opts.fetchImpl }));
+  } catch (e) {
+    // Gemini down or key blocked: pasted text and links still get a rules-based verdict.
+    if (text) return rulesVerdict();
+    throw e;
+  }
   if (!data.isOpportunity) {
     const reason = String(data.notOpportunityReason ?? "").trim() || "This post doesn't describe something you can apply to.";
     return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini" };
