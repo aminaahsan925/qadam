@@ -3,6 +3,7 @@ import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
 import { geminiPing, geminiKey } from "./gemini.ts";
 import { usingDevSecret } from "./seal.ts";
+import { emailConfigured, whatsappConfigured } from "./notify.ts";
 
 export type Status = "ok" | "warn" | "down";
 export interface Check {
@@ -90,6 +91,21 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
     status: google ? "ok" : "warn",
     summary: google ? "OAuth client configured" : "Not configured — email sign-in still works",
     fix: google ? undefined : "Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET, and register <your domain>/api/auth/google/callback as a redirect URI.",
+  });
+
+  checks.push({
+    id: "email",
+    label: "Email reminders",
+    status: emailConfigured() ? "ok" : "warn",
+    summary: emailConfigured() ? `Brevo configured · from ${process.env.REMINDER_FROM_EMAIL}` : "Not configured — students can opt in, but no emails are sent yet",
+    fix: emailConfigured() ? undefined : "Create a free Brevo account, verify your Gmail as a sender, then set BREVO_API_KEY and REMINDER_FROM_EMAIL in Vercel.",
+  });
+  checks.push({
+    id: "whatsapp",
+    label: "WhatsApp reminders",
+    status: whatsappConfigured() ? "ok" : "warn",
+    summary: whatsappConfigured() ? `WhatsApp Cloud API configured${process.env.WHATSAPP_TEMPLATE ? ` · template ${process.env.WHATSAPP_TEMPLATE}` : " · no template (24 h window only)"}` : "Not configured",
+    fix: whatsappConfigured() ? (process.env.WHATSAPP_TEMPLATE ? undefined : "Create an approved message template and set WHATSAPP_TEMPLATE so reminders can start conversations.") : "Set up Meta WhatsApp Cloud API, then add WHATSAPP_TOKEN and WHATSAPP_PHONE_ID (and WHATSAPP_TEMPLATE) in Vercel.",
   });
 
   const devSecret = usingDevSecret();
