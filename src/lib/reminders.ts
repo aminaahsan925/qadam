@@ -45,12 +45,12 @@ export function normalizePhone(raw: string): string | null {
 }
 
 export async function readContact(email: string): Promise<Contact | null> {
-  return kvGet<Contact>(contactKey(email));
+  return kvGet<Contact>(contactKey(email), { fresh: true });
 }
 
 export async function saveContact(c: Contact): Promise<void> {
   await kvSet(contactKey(c.email), c);
-  const subs = (await kvGet<string[]>(SUBSCRIBERS)) ?? [];
+  const subs = (await kvGet<string[]>(SUBSCRIBERS, { fresh: true })) ?? [];
   const on = c.emailOn || c.whatsappOn;
   const has = subs.includes(c.email);
   if (on && !has) await kvSet(SUBSCRIBERS, [...subs, c.email].slice(-5000));

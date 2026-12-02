@@ -75,7 +75,10 @@ const browser = await chromium.launch(launchBase);
 const jsErrors = [];
 const watch = (page) => page.on("pageerror", (e) => jsErrors.push(`${page.url()}: ${e.message}`));
 
-const health = await (await fetch(`${BASE}/api/health`).catch(() => null))?.json().catch(() => null);
+// Ask through the browser's network stack (it honours the proxy settings above).
+const probe = await browser.newContext();
+const health = await probe.request.get(`${BASE}/api/health`, { timeout: 60_000 }).then((r) => r.json()).catch(() => null);
+await probe.close();
 const gemini = health?.checks?.find((c) => c.id === "gemini")?.status === "ok";
 console.log(`Qadam E2E · ${BASE} · build ${health?.version ?? "local"} · Gemini ${gemini ? "on" : "off"}`);
 

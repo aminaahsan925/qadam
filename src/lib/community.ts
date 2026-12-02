@@ -20,14 +20,14 @@ export interface SharedRecord {
   shares: number;
 }
 
-export async function readCommunity(): Promise<SharedRecord[]> {
-  const items = await kvGet<SharedRecord[]>(KEY);
+export async function readCommunity(opts: { fresh?: boolean } = {}): Promise<SharedRecord[]> {
+  const items = await kvGet<SharedRecord[]>(KEY, opts);
   return Array.isArray(items) ? items : [];
 }
 
 /** Add a shared listing, or bump the share count of the same listing shared before. */
 export async function addShared(opp: Opportunity, now = new Date()): Promise<SharedRecord> {
-  const items = await readCommunity();
+  const items = await readCommunity({ fresh: true });
   const tokens = titleTokens(opp.title);
   let rec = items.find((r) => r.opportunity.id === opp.id || (sameStory(titleTokens(r.opportunity.title), tokens) && r.opportunity.org === opp.org));
   if (rec) {
