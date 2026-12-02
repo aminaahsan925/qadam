@@ -1,62 +1,74 @@
-# Deploy Qadam to Vercel
+# Deploy and configure
 
-A fresh deployment, with Gemini drafting and the Advisor chatbot turned on, takes about 3 minutes.
+Qadam runs on Vercel's free (Hobby) plan. Every setting below is optional: without it,
+Qadam falls back to something simpler and keeps working. `/health` on your deployment
+shows what is on, what is off, and how to fix it.
 
-## 1. Push to GitHub
+## 1. Deploy
 
-If this repo isn't on GitHub yet, create a new empty repo at https://github.com/new, then from the repo root:
+1. Push this repo to GitHub.
+2. Go to **vercel.com/new**, import the repo, keep the detected **Next.js** settings and press **Deploy**.
+3. After every change to environment variables: **Deployments → latest → ⋯ → Redeploy**.
 
-```bash
-git branch -M main
-git remote add origin https://github.com/<your-user>/qadam.git
-git push -u origin main
-```
+## 2. Settings (Vercel → Project → Settings → Environment Variables)
 
-## 2. Import on Vercel
-
-1. Open https://vercel.com/new
-2. Select the `qadam` repo
-3. Framework preset: **Next.js** (detected)
-4. Build & Install commands: leave the defaults (Qadam's `vercel.json` sets them)
-5. Click **Deploy**
-
-Vercel gives you a URL within a minute.
-
-## 3. Add the Gemini API key
-
-Live AI drafting + the in-app Advisor chatbot both need `GEMINI_API_KEY`.
-
-Get a free key: https://ai.google.dev → *Get API key*. No credit card required.
-
-From the dashboard: **Project → Settings → Environment Variables**:
-
-| Name | Value | Environments |
+| Variable | Needed for | How to get it |
 |---|---|---|
-| `GEMINI_API_KEY` | your `AIza…` key | Production, Preview, Development |
+| `GEMINI_API_KEY` | All AI: voice, CV reading, post checking, plans, reviews, drafts, chat, speech | **aistudio.google.com/apikey** → *Create API key*. Free. Leave key restrictions at *None* or allow the *Generative Language API*. |
+| `AUTH_SECRET` | Signing session cookies (required in production) | Any long random string, e.g. `openssl rand -base64 32` |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Shared, durable storage | Vercel → **Storage → Create → Upstash (Redis)** → connect to the project; both variables are added for you |
+| `CRON_SECRET` | Locking the daily job to Vercel's scheduler | Any long random string |
+| `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email reminders | See *Email reminders* below |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | WhatsApp reminders | See *WhatsApp reminders* below |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Sign in with Google" (email sign-in works without it) | Google Cloud Console → Credentials → OAuth client (Web). Redirect URI: `https://<your-domain>/api/auth/google/callback` |
+| `APP_URL` | Links inside reminders | Your public URL. Defaults to Vercel's production URL |
+| `GEMINI_MODEL`, `GEMINI_TTS_MODEL` | Pinning a model (not recommended) | Leave empty: Qadam picks and fails over automatically |
+| `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_API_VERSION` | WhatsApp details | Defaults `en` and `v23.0` |
 
-Save, then open **Deployments → latest → ⋯ → Redeploy**.
+## 3. Email reminders (Brevo, free, about 10 minutes)
 
-From the CLI:
+1. Create a free account at **brevo.com**.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: enter your Gmail and click the link Brevo emails you. No domain needed.
+3. Your name (top right) → **SMTP & API → API Keys → Generate a new API key**.
+4. Add `BREVO_API_KEY` = the key and `REMINDER_FROM_EMAIL` = the verified Gmail. Redeploy.
 
-```bash
-npx vercel env add GEMINI_API_KEY
-# paste the key when prompted, pick all three environments
-npx vercel --prod
-```
+Students who sign in with email get a confirmation email first; reminders start once they tap its link.
+Brevo's free plan sends 300 emails a day.
 
-## 4. Verify
+## 4. WhatsApp reminders (Meta WhatsApp Cloud API, about 20 minutes plus template review)
 
-- Open the deployed URL.
-- Sign in → open any opportunity.
-- The model chip under the title should read **Written by Google Gemini**, not *Offline template draft*.
-- The **Ask Qadam** button bottom-right should answer, not show the "chat is offline" banner.
+1. **developers.facebook.com → My Apps → Create App → Business**, then add the **WhatsApp** product.
+2. **WhatsApp → API Setup**: copy the **Phone number ID**. Under *To*, add and verify the numbers that should receive messages (up to 5 while the app uses Meta's test number).
+3. A token that doesn't expire: **business.facebook.com → Settings → Users → System users → Add** (Admin) → *Assign assets* (your app, full control) → **Generate token** with `whatsapp_business_messaging` and `whatsapp_business_management`.
+4. **WhatsApp Manager → Message templates → Create**: category **Utility**, name `qadam_reminder`, language English, body:
+   ```
+   Assalam o alaikum {{1}}! Qadam reminder: {{2}}
+   ```
+   Submit and wait for approval.
+5. Add `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` and `WHATSAPP_TEMPLATE=qadam_reminder`. Redeploy.
 
-## 5. Daily cron
+Without a template, WhatsApp only delivers to students who messaged the business number in the last 24 hours.
+To message any student, add a real business phone number to the app (Meta business verification).
 
-`vercel.json` already schedules the daily discovery + auto-apply sweep at **06:00 UTC** (`/api/cron`). No action needed; Vercel enables crons on the next successful deploy.
+## 5. Verify
+
+1. Open `https://<your-domain>/health`. Everything you configured should say **OK**.
+2. Sign in, finish onboarding, open **Reminders**, turn a channel on, tick consent, **Save**, and press **Send me a test now**.
+3. Run the end-to-end suite against the deployment (see [testing.md](testing.md)):
+   ```bash
+   BASE=https://<your-domain> npm run e2e
+   ```
 
 ## Troubleshooting
 
-- **Vercel blocked a commit author email**: in Vercel → Settings → Git, confirm that the email on your git commits is on the allow-list. If you've switched Google accounts, add the new email there and on GitHub (Settings → Emails).
-- **Gemini 403**: the key is wrong, restricted to a different Google Cloud project, or the free tier has been paused. Create a new key from https://ai.google.dev.
-- **Build out-of-memory**: not expected on Vercel Hobby with this app. If it happens, open an issue.
+| `/health` says | Fix |
+|---|---|
+| Gemini: *Requests … are blocked* | The key has restrictions. Create a new key at aistudio.google.com/apikey and replace it in Vercel. |
+| Gemini: *API key not valid* | Re-copy the key without spaces or quotes. |
+| Gemini: *quota / 429* | Free-tier limit; wait a minute. Qadam falls back to its offline advisor meanwhile. |
+| Storage: *Serverless /tmp* | Add Upstash Redis (step 2) so data is shared between instances. |
+| Email: *Brevo HTTP 401* in a test send | Wrong `BREVO_API_KEY`. |
+| Email: *Brevo HTTP 400 … sender* | `REMINDER_FROM_EMAIL` isn't a verified Brevo sender. |
+| WhatsApp: *HTTP 401 / 190* | Token expired; use a system-user token (step 3). |
+| WhatsApp: *131030 recipient not in allowed list* | Add the number under *To* in API Setup. |
+| WhatsApp: *132001 template does not exist* | Template name or language doesn't match, or it isn't approved yet. |

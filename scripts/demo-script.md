@@ -1,10 +1,56 @@
-# 90-second demo script
+# 3-minute Builtathon demo
 
-1. Open `/profile`. Show the pre-filled demo student. Say: "The agent knows my degree, CGPA, skills, and that I need financial support."
-2. Click **Save profile** then **Feed** in the top nav.
-3. Point at the hero: "The agent just checked ten opportunities, ranked them by fit, and found seven I qualify for."
-4. Point at the pipeline timeline: "Discover, Match, Draft, Ready — that's the whole agent loop in one screen."
-5. Click the top card (highest fit). Say: "One click. The agent reads the eligibility, scores it, then writes a complete statement using _my own_ achievement, not invented facts."
-6. Scroll the statement. Then click **Download PDF**. Open the PDF: "This is ready to attach."
-7. Say: "It stops at ready-to-submit, on purpose. We draft the application. The student submits it, in control, on the real site."
-8. Close with: "Qadam — first qadam. End of demo."
+**Setup before you go on stage**
+- Open https://qadam-five-hazel.vercel.app/health. Every row should say **OK** (Google sign-in may say *Not configured*; that's fine).
+- Sign in on your laptop **and** your phone (Qadam installed from Chrome → *Install app*).
+- Have a scholarship post screenshot ready on the phone (Instagram or WhatsApp).
+- Keep a screen recording of this whole demo open in another tab, in case the venue Wi-Fi fails.
+- Laptop volume up; Qadam talks.
+
+---
+
+### 0:00 · The problem (20 s)
+> "Pakistani students don't find scholarships in newspapers. They see them in Instagram reels,
+> LinkedIn posts and WhatsApp forwards, in English, full of jargon, often fake or already
+> closed. Most can't afford a counsellor, and many don't think in English. Qadam fixes that."
+
+### 0:20 · Onboarding by voice (40 s)
+Open `/onboarding` → pick **Roman Urdu** (or Urdu) → **Talk**.
+Say: *"Mera naam Ayesha hai, Multan se hoon, BS Software Engineering kar rahi hoon, CGPA 3.5 hai."*
+- Point at the profile card filling itself.
+- Qadam replies **out loud, in Roman Urdu**, and listens again; no buttons.
+- Drop the CV PDF with 📄: the rest of the card fills.
+> "No forms. Any language: Urdu, Punjabi, Roman Urdu, English. Gemini listens, reads the CV and speaks back."
+
+### 1:00 · The feed and the crew (30 s)
+Press **Find my opportunities →**, then **▶ Run the crew**.
+> "Six agents: Scout sweeps 8 live sources, Curator removes duplicates, Matcher checks eligibility
+> with *rules, not guesses*, so it never says 'you qualify' by mistake, Strategist picks today's top 5,
+> Scribe drafts with Gemini, Courier packs the PDFs."
+Point at one card's reasons: *"CGPA 3.55 clears the bar"*, *"Only for Punjab domicile"*.
+
+### 1:30 · Check a post from the phone (30 s)
+On the phone, open the Instagram/WhatsApp screenshot → **Share → Qadam**.
+- Verdict in Roman Urdu: *"Aap apply kar sakte hain"* + deadline, funding, documents.
+> "Every student becomes a scout: this post now appears for every other student it fits."
+
+### 2:00 · Get ready to apply (40 s)
+Open the top opportunity:
+1. **Prepare me fully**: a dated plan to the deadline (HEC attestation, references…). Tick one step.
+2. **Document review**: upload the CV → score, the exact lines to change and why, an improved version.
+3. **Apply with Qadam**: copy-ready answers → **Copy** → *"she pastes these into the official portal"* → **I submitted it**.
+> "Qadam stops at the submit button on purpose: portals block bots, and the student stays in control."
+
+### 2:40 · Never miss a deadline (15 s)
+Open **Reminders** → show the email + WhatsApp preview → **Send me a test now** → show the phone.
+> "7, 3 and 1 day before every deadline, in her language, with one-tap unsubscribe."
+
+### 2:55 · Close (5 s)
+> "Qadam means *step*. For millions of Pakistani students, this is the first one."
+
+---
+
+**If something breaks**
+- Voice silent → tap 🔊 *Voice on* in the header, or type instead (same flow).
+- Gemini slow → it races a second model after a few seconds; keep talking about the architecture.
+- Wi-Fi dead → switch to the recording tab.
