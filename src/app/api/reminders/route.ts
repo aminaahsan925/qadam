@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/auth";
 import { profileFor } from "@/lib/profile";
-import { readContact, saveContact, normalizePhone, digestFor, deliver, type Contact } from "@/lib/reminders";
+import { readContact, saveContact, normalizePhone, digestFor, deliver, sendConfirmation, type Contact } from "@/lib/reminders";
 import { emailConfigured, whatsappConfigured } from "@/lib/notify";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
 
@@ -14,6 +14,11 @@ function origin(req: Request) {
   return host ? `${h.get("x-forwarded-proto") ?? "https"}://${host}` : new URL(req.url).origin;
 }
 
+/** What the browser may see: no internal timestamps beyond verification state. */
+function publicContact(c: Contact) {
+  return { email: c.email, name: c.name, phone: c.phone, emailOn: c.emailOn, whatsappOn: c.whatsappOn, language: c.language, emailVerified: Boolean(c.emailVerifiedAt) };
+}
+
 export async function GET(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
@@ -24,7 +29,7 @@ export async function GET(req: Request) {
     { origin: origin(req), test: true, profile },
   );
   return NextResponse.json({
-    contact: contact ?? { email: session.email, name: profile.name, emailOn: false, whatsappOn: false, language: profile.language ?? "en" },
+    contact: contact ? publicContact(contact) : { email: session.email, name: profile.name, emailOn: false, whatsappOn: false, language: profile.language ?? "en" },
     channels: { email: emailConfigured(), whatsapp: whatsappConfigured() },
     preview: preview ? { subject: preview.subject, items: preview.items, line: preview.line } : null,
   });
@@ -58,9 +63,13 @@ export async function POST(req: Request) {
       consentAt: wantsAny ? prev?.consentAt || now : prev?.consentAt ?? "",
       updatedAt: now,
       lastSentAt: prev?.lastSentAt,
+      // Google has already verified the address; email sign-in hasn't, so those addresses confirm by link.
+      emailVerifiedAt: prev?.emailVerifiedAt ?? (session.provider === "google" ? now : undefined),
+      confirmSentAt: prev?.confirmSentAt,
     };
     await saveContact(contact);
-    return NextResponse.json({ ok: true, contact });
+    const confirmation = contact.emailOn && !contact.emailVerifiedAt && emailConfigured() ? await sendConfirmation(contact, origin(req)) : null;
+    return NextResponse.json({ ok: true, contact: publicContact(contact), confirmation });
   }
 
   if (body.action === "test") {
@@ -71,6 +80,8 @@ export async function POST(req: Request) {
     const digest = await digestFor(contact, { origin: origin(req), test: true, profile });
     if (!digest) return NextResponse.json({ error: "No eligible opportunities to remind you about yet." }, { status: 400 });
     const results = await deliver(contact, digest);
+    const pending = results.findIndex((r) => r.status === "unconfirmed");
+    if (pending >= 0 && emailConfigured()) results[pending] = await sendConfirmation(contact, origin(req));
     return NextResponse.json({ ok: true, results, subject: digest.subject });
   }
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });

@@ -9,3 +9,4 @@ AGENTS.md
 # Runtime state written by the app. Only the seed feed is committed.
 data/*
 !data/discovered.json
+e2e-results

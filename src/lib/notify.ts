@@ -4,7 +4,7 @@
  * Each sender reports "not_configured" instead of failing when its keys are absent.
  */
 
-export type SendStatus = "sent" | "not_configured" | "error";
+export type SendStatus = "sent" | "not_configured" | "unconfirmed" | "error";
 export interface SendResult { channel: "email" | "whatsapp"; status: SendStatus; detail?: string }
 
 export function emailConfigured(): boolean {
