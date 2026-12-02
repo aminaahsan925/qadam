@@ -243,7 +243,8 @@ await section_("Feed and agent crew", async () => {
     const zip = await page.request.get(`${BASE}/api/agents/run`);
     check("application packs download as a zip", zip.ok() && zip.headers()["content-type"] === "application/zip", `${(await zip.body()).length} bytes`);
     await shot(page, "07-crew");
-    await page.getByRole("button", { name: "Done" }).click();
+    const close = page.getByRole("button", { name: "Done" });
+    if (await close.isVisible().catch(() => false)) await close.click(); // the panel may already have closed
   });
 });
 
