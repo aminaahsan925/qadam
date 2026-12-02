@@ -63,10 +63,10 @@ async function upstash(cmd: (string | number)[]): Promise<unknown> {
   }
 }
 
-async function readRaw(key: string): Promise<string | null> {
+async function readRaw(key: string, fresh = false): Promise<string | null> {
   const backend = storageBackend();
   const cached = mem.get(key);
-  if (cached && (backend !== "upstash" || Date.now() - cached.at < REMOTE_CACHE_MS)) return cached.value;
+  if (cached && (backend !== "upstash" || (!fresh && Date.now() - cached.at < REMOTE_CACHE_MS))) return cached.value;
 
   let value: string | null = null;
   try {
@@ -91,8 +91,13 @@ async function readRaw(key: string): Promise<string | null> {
   return value;
 }
 
-export async function kvGet<T>(key: string): Promise<T | null> {
-  const raw = await readRaw(key);
+/**
+ * `fresh` skips the short remote cache. Use it for anything that is read and
+ * then written back (a student's queue, contact or the shared lists): another
+ * instance may have changed it seconds ago, and a stale copy would undo that.
+ */
+export async function kvGet<T>(key: string, opts: { fresh?: boolean } = {}): Promise<T | null> {
+  const raw = await readRaw(key, opts.fresh);
   if (raw === null) return null;
   try {
     return JSON.parse(raw) as T;

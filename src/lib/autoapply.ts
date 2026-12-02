@@ -29,7 +29,7 @@ const DEFAULT_THRESHOLD = 60;
 const key = (owner: string) => `queue:${owner.toLowerCase()}`;
 
 export async function readQueue(owner: string): Promise<AutoApplyQueue> {
-  const q = await kvGet<AutoApplyQueue>(key(owner));
+  const q = await kvGet<AutoApplyQueue>(key(owner), { fresh: true });
   return q && Array.isArray(q.records) ? q : { threshold: DEFAULT_THRESHOLD, records: [] };
 }
 
