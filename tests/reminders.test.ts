@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { normalizePhone, buildDigest, saveContact, readContact, unsubscribeToken, unsubscribe, deliver, isTestAccount, type Contact } from "../src/lib/reminders.ts";
+import { normalizePhone, buildDigest, saveContact, readContact, unsubscribeToken, unsubscribe, deliver, isTestAccount, confirmToken, confirmEmail, sendConfirmation, type Contact } from "../src/lib/reminders.ts";
 import { waParam } from "../src/lib/notify.ts";
 import { markSubmitted, readQueue } from "../src/lib/autoapply.ts";
 import { rankFeed } from "../src/lib/matcher.ts";
@@ -11,7 +11,7 @@ import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
 
 process.env.QADAM_DATA_DIR = mkdtempSync(path.join(tmpdir(), "qadam-rem-"));
-const contact: Contact = { email: "sana@qadam-students.pk", name: "Sana Tariq", phone: "923001234567", emailOn: true, whatsappOn: true, language: "roman", consentAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" };
+const contact: Contact = { email: "sana@qadam-students.pk", name: "Sana Tariq", phone: "923001234567", emailOn: true, whatsappOn: true, language: "roman", consentAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", emailVerifiedAt: "2026-12-01T00:05:00Z" };
 
 test("Pakistani and international numbers normalise; junk is rejected", () => {
   assert.equal(normalizePhone("0300-1234567"), "923001234567");
@@ -125,4 +125,31 @@ test("test accounts (example.com etc.) are never messaged, even with keys set", 
   assert.equal(calls, 0);
   assert.ok(res.every((r) => r.status === "not_configured"));
   for (const k of ["BREVO_API_KEY", "REMINDER_FROM_EMAIL", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID"]) delete process.env[k];
+});
+
+test("email is double opt-in: nothing is sent until the address owner confirms", async () => {
+  process.env.BREVO_API_KEY = "k"; process.env.REMINDER_FROM_EMAIL = "qadam@gmail.com";
+  const sent: { subject: string; to: string; html: string }[] = [];
+  const fake = (async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); sent.push({ subject: b.subject, to: b.to[0].email, html: b.htmlContent }); return new Response("{}", { status: 201 }); }) as unknown as typeof fetch;
+  const fresh: Contact = { ...contact, email: "hina@qadam-students.pk", whatsappOn: false, emailVerifiedAt: undefined };
+  await saveContact(fresh);
+  const before = await deliver(fresh, digestOn("2026-12-28")!, fake);
+  assert.equal(before[0].status, "unconfirmed");
+  assert.equal(sent.length, 0, "no digest before confirmation");
+  const c1 = await sendConfirmation(fresh, "https://qadam.example", fake, new Date("2026-12-01T10:00:00Z"));
+  assert.equal(c1.status, "unconfirmed");
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].subject, /confirm/i);
+  assert.match(sent[0].html, /\/api\/reminders\/confirm\?t=/);
+  const again = await sendConfirmation((await readContact("hina@qadam-students.pk"))!, "https://qadam.example", fake, new Date("2026-12-01T10:03:00Z"));
+  assert.equal(sent.length, 1, "no second confirmation within 10 minutes");
+  assert.match(again.detail ?? "", /already sent/);
+  assert.equal(await confirmEmail(unsubscribeToken("hina@qadam-students.pk")), null, "an unsubscribe token can't confirm");
+  assert.equal(await confirmEmail(confirmToken("hina@qadam-students.pk")), "hina@qadam-students.pk");
+  const verified = (await readContact("hina@qadam-students.pk"))!;
+  assert.ok(verified.emailVerifiedAt);
+  const after = await deliver(verified, digestOn("2026-12-28")!, fake);
+  assert.equal(after[0].status, "sent");
+  assert.equal(sent.length, 2);
+  for (const k of ["BREVO_API_KEY", "REMINDER_FROM_EMAIL"]) delete process.env[k];
 });

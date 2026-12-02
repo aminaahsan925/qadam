@@ -7,7 +7,7 @@ import { isRtl } from "@/lib/language";
 
 interface Item { kind: string; title: string; org: string; daysLeft: number | null; deadline: string | null; url: string }
 interface State {
-  contact: { email: string; name: string; phone?: string; emailOn: boolean; whatsappOn: boolean; language: string };
+  contact: { email: string; name: string; phone?: string; emailOn: boolean; whatsappOn: boolean; language: string; emailVerified?: boolean };
   channels: { email: boolean; whatsapp: boolean };
   preview: { subject: string; items: Item[]; line: string } | null;
 }
@@ -47,7 +47,15 @@ export default function RemindersView() {
     if (!res.ok) return setMsg({ kind: "danger", text: j.error });
     setPhone(prettyPhone(j.contact.phone));
     setState((cur) => (cur ? { ...cur, contact: j.contact } : cur));
-    setMsg({ kind: "ok", text: j.contact.emailOn || j.contact.whatsappOn ? "Saved. Qadam will remind you when deadlines get close and when new matches appear." : "Saved. Reminders are off." });
+    const confirm = j.confirmation as { status: string; detail?: string } | null;
+    setMsg({
+      kind: confirm?.status === "error" ? "danger" : "ok",
+      text: confirm?.status === "unconfirmed"
+        ? `Saved. ${confirm.detail ?? "Check your inbox to confirm your email."}`
+        : confirm?.status === "error"
+          ? `Saved, but the confirmation email couldn't be sent (${confirm.detail ?? "error"}).`
+          : j.contact.emailOn || j.contact.whatsappOn ? "Saved. Qadam will remind you when deadlines get close and when new matches appear." : "Saved. Reminders are off.",
+    });
   }
 
   async function test() {
@@ -73,7 +81,7 @@ export default function RemindersView() {
         <section className="panel rem-form">
           <label className="rem-row">
             <span className="rem-toggle"><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /><i /></span>
-            <span><b>Email</b><small>{state?.contact.email ?? "…"}</small></span>
+            <span><b>Email</b><small>{state?.contact.email ?? "…"}{state?.contact.emailOn && (state.contact.emailVerified ? " · confirmed ✓" : " · waiting for you to confirm")}</small></span>
           </label>
           <label className="rem-row">
             <span className="rem-toggle"><input type="checkbox" checked={waOn} onChange={(e) => setWaOn(e.target.checked)} /><i /></span>
@@ -93,7 +101,7 @@ export default function RemindersView() {
             <ul className="rem-results">
               {results.map((r) => (
                 <li key={r.channel} className={r.status}>
-                  <b>{r.channel === "email" ? "Email" : "WhatsApp"}</b> — {r.status === "sent" ? "sent ✓ check your inbox" : r.status === "not_configured" ? "not switched on yet for this app" : `couldn't send (${r.detail ?? "error"})`}
+                  <b>{r.channel === "email" ? "Email" : "WhatsApp"}</b> — {r.status === "sent" ? "sent ✓ check your inbox" : r.status === "not_configured" ? (r.detail?.startsWith("Test account") ? "skipped (test account)" : "not switched on yet for this app") : r.status === "unconfirmed" ? (r.detail ?? "confirm your email first") : `couldn't send (${r.detail ?? "error"})`}
                 </li>
               ))}
             </ul>

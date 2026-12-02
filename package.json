@@ -2,13 +2,14 @@
   "name": "road-to-qadam",
   "version": "0.1.0",
   "private": true,
-  "description": "Qadam: an AI opportunity agent that finds scholarships, jobs and fellowships a student qualifies for and drafts ready-to-submit applications.",
+  "description": "Qadam: a voice-first, multilingual opportunity agent for Pakistani students. It finds scholarships, internships and hackathons they qualify for, checks posts they see on social media, prepares and reviews their applications, and reminds them before deadlines.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "node tests/e2e/e2e.mjs"
   },
   "dependencies": {
     "docx": "^9.5.0",

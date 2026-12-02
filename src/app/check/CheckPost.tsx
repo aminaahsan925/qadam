@@ -119,7 +119,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const rlang = result?.language ?? lang;
 
   return (
-    <main className="wrap check">
+    <main className="wrap check-page">
       <Link className="back" href="/feed">← Back to the feed</Link>
       <div className="kicker" style={{ marginTop: 16 }}>Check a post</div>
       <h1 className="display check-title">Saw it on Instagram? <em>Ask Qadam.</em></h1>

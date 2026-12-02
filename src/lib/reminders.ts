@@ -24,6 +24,9 @@ export interface Contact {
   consentAt: string;
   updatedAt: string;
   lastSentAt?: string;
+  /** Set once the student clicked the confirmation link (or signed in with Google, which verifies the address). */
+  emailVerifiedAt?: string;
+  confirmSentAt?: string;
 }
 
 const contactKey = (email: string) => `contact:${email.toLowerCase()}`;
@@ -64,6 +67,44 @@ export async function unsubscribe(token: string): Promise<string | null> {
   const c = await readContact(t.e);
   if (c) await saveContact({ ...c, emailOn: false, whatsappOn: false, updatedAt: new Date().toISOString() });
   return t.e;
+}
+
+export function confirmToken(email: string): string {
+  return seal({ e: email.toLowerCase(), a: "confirm" });
+}
+
+/** Double opt-in: email reminders start only after the owner of the address clicks the link. */
+export async function confirmEmail(token: string, now = new Date()): Promise<string | null> {
+  const t = unseal<{ e: string; a: string }>(token);
+  if (!t || t.a !== "confirm") return null;
+  const c = await readContact(t.e);
+  if (!c) return null;
+  if (!c.emailVerifiedAt) await saveContact({ ...c, emailVerifiedAt: now.toISOString(), updatedAt: now.toISOString() });
+  return t.e;
+}
+
+const CONFIRM: Record<Lang, { subject: string; body: (name: string) => string; button: string; ignore: string }> = {
+  en: { subject: "Confirm your Qadam reminders", body: (n) => `Salam ${n}! Tap below to confirm that Qadam may email you about deadlines and new opportunities.`, button: "Yes, send me reminders", ignore: "Didn't ask for this? Ignore this email and nothing will be sent." },
+  roman: { subject: "Qadam reminders confirm karein", body: (n) => `Assalam o alaikum ${n}! Neeche tap kar ke confirm karein ke Qadam aap ko deadlines aur naye mauqon ki email bhej sakta hai.`, button: "Haan, reminders bhejein", ignore: "Agar aap ne yeh nahi manga to is email ko ignore karein, kuch nahi bheja jaye ga." },
+  ur: { subject: "قدم کی یاد دہانیوں کی تصدیق کریں", body: (n) => `السلام علیکم ${n}! نیچے ٹیپ کر کے تصدیق کریں کہ قدم آپ کو ڈیڈ لائنز اور نئے مواقع کی ای میل بھیج سکتا ہے۔`, button: "جی ہاں، یاد دہانیاں بھیجیں", ignore: "اگر آپ نے یہ نہیں مانگا تو اس ای میل کو نظر انداز کریں۔" },
+  pa: { subject: "قدم دیاں یاد دہانیاں پکیاں کرو", body: (n) => `السلام علیکم ${n}! تھلے ٹیپ کر کے پکا کرو کہ قدم تہانوں ڈیڈلائناں تے نویں موقعیاں دی ای میل بھیج سکدا اے۔`, button: "ہاں، یاد دہانیاں بھیجو", ignore: "جے تسیں ایہ نئیں منگیا تے ایس ای میل نوں چھڈ دیو۔" },
+};
+
+/** Sends the one-time confirmation email (at most once every 10 minutes per address). */
+export async function sendConfirmation(contact: Contact, origin?: string, fetchImpl?: typeof fetch, now = new Date()): Promise<SendResult> {
+  if (isTestAccount(contact.email)) return { channel: "email", status: "not_configured", detail: "Test account — not messaged." };
+  if (contact.confirmSentAt && now.getTime() - Date.parse(contact.confirmSentAt) < 10 * 60_000) return { channel: "email", status: "unconfirmed", detail: "Confirmation email already sent — check your inbox (and spam)." };
+  const c = CONFIRM[contact.language] ?? CONFIRM.en;
+  const url = `${appUrl(origin)}/api/reminders/confirm?t=${encodeURIComponent(confirmToken(contact.email))}`;
+  const first = contact.name.split(" ")[0] || "";
+  const rtl = contact.language === "ur" || contact.language === "pa";
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#000"><div style="max-width:520px;margin:0 auto;padding:24px"><div style="background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:24px" dir="${rtl ? "rtl" : "ltr"}"><p style="font-size:16px;margin:0 0 18px">${esc(c.body(first))}</p><a href="${esc(url)}" style="display:inline-block;background:#000;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">${esc(c.button)}</a><p style="font-size:12px;color:#888;margin:18px 0 0">${esc(c.ignore)}</p></div></div></body></html>`;
+  const res = await sendEmail({ to: contact.email, name: contact.name, subject: c.subject, html, text: `${c.body(first)}\n\n${url}\n\n${c.ignore}` }, fetchImpl);
+  if (res.status === "sent") {
+    await saveContact({ ...contact, confirmSentAt: now.toISOString() });
+    return { channel: "email", status: "unconfirmed", detail: "Confirmation email sent — tap the link in it to start email reminders." };
+  }
+  return res;
 }
 
 export interface DigestItem { kind: "deadline" | "new" | "hackathon" | "top"; title: string; org: string; daysLeft: number | null; deadline: string | null; url: string; score: number }
@@ -197,7 +238,9 @@ export async function deliver(contact: Contact, digest: Digest, fetchImpl?: type
     if (contact.whatsappOn) results.push({ channel: "whatsapp", status: "not_configured", detail: "Test account — not messaged." });
     return results;
   }
-  if (contact.emailOn) {
+  if (contact.emailOn && !contact.emailVerifiedAt) {
+    results.push({ channel: "email", status: "unconfirmed", detail: "Waiting for you to confirm your email address." });
+  } else if (contact.emailOn) {
     results.push(await sendEmail({ to: contact.email, name: contact.name, subject: digest.subject, html: digest.html, text: digest.text, unsubscribeUrl: digest.unsubscribeUrl }, fetchImpl));
   }
   if (contact.whatsappOn && contact.phone) {
