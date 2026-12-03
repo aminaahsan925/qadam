@@ -121,3 +121,16 @@ test("runDiscovery isolates a failing source, records per-source status, and per
   const again = await runDiscovery(new Date("2026-11-30T07:00:00Z"), { sources: [src("a"), src("b", true)], fetchImpl: fake });
   assert.equal(again.newItems, 0, "a second sweep of the same feeds adds nothing");
 });
+
+test("listings for another nationality are restricted; open and Pakistani ones are not", async () => {
+  const { restrictedAudience, isNewsOnly } = await import("../src/lib/extractor.ts");
+  assert.deepEqual(restrictedAudience("US Embassy opens Global UGRAD scholarship applications for Cambodian students"), ["Cambodia"]);
+  assert.deepEqual(restrictedAudience("Pakistan offers 500 fully funded scholarships to Bangladeshi students"), ["Bangladesh"]);
+  assert.deepEqual(restrictedAudience("Tamil Nadu plans fully funded overseas study scholarship"), ["India"]);
+  assert.deepEqual(restrictedAudience("Ruth First Scholarship for Southern Africans at Durham University"), ["Southern Africa"]);
+  assert.deepEqual(restrictedAudience("Pakistani Students Can Apply for MBBS and BDS Scholarships in Bangladesh"), []);
+  assert.deepEqual(restrictedAudience("Chevening Scholarships 2027 for international students to study in the UK"), []);
+  assert.deepEqual(restrictedAudience("Young Leaders Fellowship 2027 for young changemakers worldwide"), []);
+  assert.equal(isNewsOnly({ title: "Tamil Nadu plans fully funded overseas study scholarship", deadline: null, source: "Google News · fully funded" }), true);
+  assert.equal(isNewsOnly({ title: "Call for applications: Google PhD Fellowship", deadline: null, source: "Google News · fellowships" }), false);
+});

@@ -78,6 +78,7 @@ function Topbar({ session }: { session: Session }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <nav className="nav">
             <Link href="/feed">Feed</Link>
+            <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
           <button className="topbar-user" onClick={signOut} title="Sign out">
@@ -249,8 +250,8 @@ export default function FeedShell({
     try {
       const r = await fetch("/api/autoapply", { method: "POST" });
       const b = await r.json();
-      setToast(b.prepared ? `Prepared ${b.prepared} new application${b.prepared === 1 ? "" : "s"}.` : "All matches are already on the queue.");
-      router.refresh();
+      setToast(b.prepared ? `Added ${b.prepared} to My applications.` : "Your strong matches are already in My applications.");
+      router.push("/applications");
     } catch (e) { setToast(friendlyError(e)); }
     setPending(null);
     setTimeout(() => setToast(null), 4500);
@@ -476,7 +477,7 @@ export default function FeedShell({
                 <Link className="btn" href="/reminders">🔔 Email &amp; WhatsApp reminders</Link>
                 <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
                 <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
-                  {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}
+                  {pending === "prepare" ? "Adding…" : "Add my strong matches to my applications"}
                 </button>
                 <a className="btn" href="/api/autoapply?format=zip">Download all PDFs</a>
               </div>

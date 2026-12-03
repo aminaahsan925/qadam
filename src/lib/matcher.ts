@@ -93,9 +93,14 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   }
 
   // Location and language (15 points)
-  if (opp.countries.length === 0 || opp.countries.map(norm).includes(norm(profile.country))) {
+  const namedHere = opp.countries.map(norm).includes(norm(profile.country)) || (opp.pakistanMentioned && norm(profile.country) === "pakistan");
+  if (namedHere || (opp.countries.length === 0 && opp.verified === "curated")) {
     score += 10;
     reasons.push(`Open to students in ${profile.country}`);
+  } else if (opp.countries.length === 0) {
+    // Nothing says who may apply: don't claim it's open to them, and score it a little lower.
+    score += 5;
+    reasons.push("No nationality limit stated: confirm on the official site");
   }
   if (profile.languages.map(norm).includes("english")) score += 5;
   if (domicileNote) reasons.push(domicileNote);

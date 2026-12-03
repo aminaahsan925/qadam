@@ -1499,3 +1499,19 @@ body::after {
 .signin-tabs button { border: 0; background: transparent; padding: 10px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; min-height: 44px; }
 .signin-tabs button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1, 0 1px 2px rgba(0,0,0,.08)); }
 .demo-btn { border-style: dashed; }
+
+/* ── My applications ──────────────────────────────────── */
+.apps .lead h1 { font-size: clamp(28px, 4.5vw, 44px); }
+.apps-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 8px 0 14px; }
+.apps-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.apps-note { margin-bottom: 14px; }
+.apps-list { list-style: none; display: grid; gap: 10px; padding: 0; }
+.apps-row { display: flex; gap: 14px; align-items: center; justify-content: space-between; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; flex-wrap: wrap; }
+.apps-row.submitted { opacity: 0.85; }
+.apps-main { min-width: 0; flex: 1 1 280px; }
+.apps-title { font-family: var(--serif); font-size: 18px; color: var(--ink); overflow-wrap: anywhere; }
+.apps-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.apps-meta .danger, .apps-meta .warn { color: var(--accent); font-weight: 600; }
+.apps-meta .ok { color: var(--brand); font-weight: 600; }
+.apps-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.profile-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
