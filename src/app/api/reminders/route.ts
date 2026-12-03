@@ -63,8 +63,8 @@ export async function POST(req: Request) {
       consentAt: wantsAny ? prev?.consentAt || now : prev?.consentAt ?? "",
       updatedAt: now,
       lastSentAt: prev?.lastSentAt,
-      // Google has already verified the address; email sign-in hasn't, so those addresses confirm by link.
-      emailVerifiedAt: prev?.emailVerifiedAt ?? (session.provider === "google" ? now : undefined),
+      // Every session proves the address: Google verified it, or the student typed the code we emailed to it.
+      emailVerifiedAt: prev?.emailVerifiedAt ?? now,
       confirmSentAt: prev?.confirmSentAt,
     };
     await saveContact(contact);
