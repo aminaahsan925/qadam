@@ -44,7 +44,7 @@ export async function profileFor(session: Session | null): Promise<ProfileRecord
   if (newest) {
     // The cookie never carries the CV; borrow it from the store copy when that one has it.
     const cvText = newest.profile.cvText ?? fromKv?.profile.cvText;
-    return { profile: { ...newest.profile, cvText }, own: true, source: newest === fromCookie ? "cookie" : "kv", updatedAt: newest.updatedAt };
+    return { profile: { ...newest.profile, cgpa: Math.round(Number(newest.profile.cgpa) * 100) / 100, cvText }, own: true, source: newest === fromCookie ? "cookie" : "kv", updatedAt: newest.updatedAt };
   }
   return { profile: { ...DEMO_PROFILE, name: session.name || DEMO_PROFILE.name }, own: false, source: "demo" };
 }

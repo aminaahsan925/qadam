@@ -187,6 +187,18 @@ await section_("Quick start on a phone", async () => {
   await page.waitForSelector(".chat-panel", { timeout: 10_000 });
   check("Ask tab opens the agent", true);
   await shot(page, "02c-phone-feed");
+  await page.goto(`${BASE}/applications`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Add my fit/ }).click();
+  await page.waitForFunction(() => document.querySelector(".apps-note"), null, { timeout: 60_000 });
+  const ready = await page.locator(".apps-row").count();
+  check("“Add my matches” fills a real applications list", ready > 0, `${ready} ready to submit · ${(await page.textContent(".apps-note")) ?? ""}`);
+  if (ready) {
+    await page.locator(".apps-row").first().getByRole("button", { name: "✓ I submitted" }).click();
+    await page.waitForFunction(() => /Marked as submitted/.test(document.querySelector(".apps-note")?.textContent ?? ""), null, { timeout: 20_000 });
+    const q = await (await ctx.request.get(`${BASE}/api/autoapply`)).json();
+    check("“I submitted” is saved", q.records.some((r) => r.status === "submitted"));
+  }
+  await shot(page, "02d-applications");
   await ctx.close();
 });
 
@@ -400,6 +412,15 @@ await section_("Check a post and community feed", async () => {
     check("fact-checker flags a fee scam as fake/suspicious", /fake|suspicious|scam/i.test(head || ""), `${(head || "").trim()} · ${steps} checks`);
     check("“Prepare me fully” hidden for a scam", (await page.getByText("Prepare me fully").count()) === 0);
     await shot(page, "10b-factcheck-scam", { fullPage: true });
+  });
+  await step("made-up scholarship with a dead link is never approved", async () => {
+    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Bright Future International Scholarship 2027", org: "Bright Future Global Foundation", applyUrl: "https://www.chevening.org/this-scholarship-does-not-exist-2027", amount: "Fully funded" }, timeout: 150_000 });
+    const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const res = lines.find((l) => l.type === "result")?.check;
+    check("fake post with a 404 link is not rated real", res && !["verified", "likely_real"].includes(res.verdict), `${res?.verdict} ${res?.score}/100`);
+    check("the dead link is shown as a warning", Boolean(res?.signals?.some((x) => x.kind === "bad" && /dead|doesn't open/i.test(x.text))));
+    const leaked = lines.some((l) => /gemini|json|model|http \d|quota/i.test(`${l.detail ?? ""} ${l.message ?? ""}`));
+    check("no backend errors shown in the investigation steps", !leaked);
   });
   await step("fact-check a real programme with Google", async () => {
     const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Chevening Scholarships 2027", org: "UK Government (FCDO)", applyUrl: "https://www.chevening.org/scholarships/", amount: "Fully funded" }, timeout: 150_000 });

@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Level, Opportunity, OppType, Profile, MatchResult } from "./types.ts";
 import { geminiKey, geminiJson, geminiGenerate, type Part } from "./gemini.ts";
-import { itemToOpportunity, hostCountry } from "./extractor.ts";
+import { itemToOpportunity, hostCountry, clip } from "./extractor.ts";
 import { toPlainText, decodeEntities } from "./fetcher.ts";
 import { matchOpportunity } from "./matcher.ts";
 import { replyLanguageRule, detectLang, hasForeignScript, type Lang } from "./language.ts";
@@ -139,7 +139,7 @@ const normCountry = (c: string) => {
 };
 
 function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined, now: Date): Opportunity {
-  const title = String(d.title ?? "Shared opportunity").trim().slice(0, 160);
+  const title = clip(String(d.title ?? "Shared opportunity"), 160);
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(d.deadline ?? "")) ? String(d.deadline) : null;
   const list = (v: unknown, max = 12) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, max) : []);
   const type = TYPES.includes(d.type as OppType) ? (d.type as OppType) : "scholarship";
@@ -159,7 +159,7 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
     skills: [],
     deadline,
     amount: String(d.amount ?? "").trim().slice(0, 80) || "See post",
-    summary: String(d.summary ?? title).trim().slice(0, 400),
+    summary: clip(String(d.summary ?? title), 400),
     essayPrompt: list(d.questions, 1)[0] ?? `Why do you want to join ${title.slice(0, 80)}, and how will it move your goals forward?`,
     documents: list(d.documents).length ? list(d.documents) : ["CV", "Statement of purpose"],
     applyUrl,
