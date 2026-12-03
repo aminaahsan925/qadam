@@ -30,7 +30,8 @@ export async function POST(req: Request) {
     const verdict = await analyzePost({ text, url, image: image ? { mimeType: image.mimeType!, data: image.data! } : undefined }, await currentProfile());
     let shares = 0;
     let shareStatus: string | undefined;
-    if (verdict.isOpportunity && verdict.opportunity) {
+    // A post that looks like a scam is never put in front of other students.
+    if (verdict.isOpportunity && verdict.opportunity && verdict.opportunity.risk?.level !== "high") {
       const rec = await addShared(verdict.opportunity, session.email);
       shares = rec.shares;
       shareStatus = rec.status;

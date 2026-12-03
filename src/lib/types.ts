@@ -43,6 +43,8 @@ export interface Opportunity {
    * "open" rather than "not stated".
    */
   openToAll?: boolean;
+  /** Scam red flags found in a shared post. */
+  risk?: { level: "low" | "medium" | "high"; flags: string[] };
   /** Pakistani provinces/regions whose domicile holders may apply. Empty = any. */
   regions?: string[];
   /** Questions the application asks the student to answer. */
