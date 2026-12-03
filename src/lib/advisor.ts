@@ -48,7 +48,7 @@ export function offlineAdvice(question: string, profile: Profile, matches: Match
     ].join("\n");
   }
   if (/interview|rehears|practice|panel/.test(q)) {
-    return `Open any opportunity and press "Practice with Qadam". You'll get six likely panel questions, can answer by voice in English or Urdu, and every answer is scored on specificity, structure and length. Good first pick: ${eligible[0].opportunity.title}.`;
+    return `Open any opportunity and press "Practice with Qadam". You'll get six likely panel questions, can answer by voice in English or Urdu, and each answer is checked for a number, a real name and a result, plus one thing to improve. Good first pick: ${eligible[0].opportunity.title}.`;
   }
   if (/fully funded|funded|money|stipend|free/.test(q)) {
     const funded = eligible.filter((m) => /fully funded/i.test(m.opportunity.amount)).slice(0, 4);
