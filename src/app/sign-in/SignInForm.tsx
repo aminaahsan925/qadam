@@ -12,13 +12,17 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_token: "Couldn't verify your Google account. Please try again.",
   google_userinfo: "Couldn't read your Google profile. Please try again.",
   google_exchange: "Google sign-in failed. Please try again.",
+  consent_required: "Please tick the box to accept the privacy policy and terms first.",
 };
 
 export default function SignInForm() {
   const router = useRouter();
-  const [mode, setMode] = useState<"choose" | "email">("choose");
+  const [mode, setMode] = useState<"choose" | "email" | "code">("choose");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [devCode, setDevCode] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,27 +35,54 @@ export default function SignInForm() {
   }, []);
 
   function continueWithGoogle() {
+    if (!consent) {
+      setError(GOOGLE_ERRORS.consent_required);
+      return;
+    }
     setBusy(true);
-    window.location.href = "/api/auth/google";
+    window.location.href = "/api/auth/google?consent=1";
   }
 
-  async function submit(provider: "google" | "email", fixed?: { email: string; name: string }) {
+  async function call(payload: Record<string, unknown>) {
     setBusy(true);
     setError(null);
-    const payload = fixed ?? { email, name };
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...payload, provider }),
+      body: JSON.stringify(payload),
     });
-    const body = await res.json();
-    if (!res.ok) {
-      setBusy(false);
-      setError(body.error ?? "Could not sign in");
+    const body = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) setError(body.error ?? "Could not sign in");
+    return res.ok ? body : null;
+  }
+
+  async function requestCode() {
+    if (!consent) {
+      setError(GOOGLE_ERRORS.consent_required);
       return;
     }
-    router.push("/onboarding");
+    const body = await call({ action: "request", email });
+    if (!body) return;
+    setDevCode(body.devCode ?? null);
+    setCode("");
+    setMode("code");
   }
+
+  async function verify() {
+    const body = await call({ action: "verify", email, name, code, consent });
+    if (body) router.push("/onboarding");
+  }
+
+  const consentBox = (
+    <label className="consent-check">
+      <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+      <span>
+        I accept the <a href="/privacy" target="_blank">privacy policy</a> and <a href="/terms" target="_blank">terms</a>, and I am
+        18 or older, or my parent or guardian agrees to me using Qadam.
+      </span>
+    </label>
+  );
 
   return (
     <main className="signin-page">
@@ -121,12 +152,13 @@ export default function SignInForm() {
               <button className="btn" disabled={busy} onClick={() => setMode("email")}>
                 Continue with email
               </button>
+              {consentBox}
               {error && <div className="banner danger">{error}</div>}
               <p className="signin-foot">
-                By continuing you agree to our terms. Google sign-in uses your real Google account.
+                Email sign-in sends a one-time code to your inbox. Google sign-in uses your real Google account.
               </p>
             </motion.div>
-          ) : (
+          ) : mode === "email" ? (
             <motion.form
               key="email"
               initial={{ opacity: 0, y: 8 }}
@@ -136,7 +168,7 @@ export default function SignInForm() {
               className="signin-actions"
               onSubmit={(e) => {
                 e.preventDefault();
-                submit("email");
+                requestCode();
               }}
             >
               <label>
@@ -159,11 +191,46 @@ export default function SignInForm() {
                   required
                 />
               </label>
+              {consentBox}
               {error && <div className="banner danger">{error}</div>}
               <button className="btn primary" disabled={busy} type="submit">
-                {busy ? "Signing in…" : "Enter Qadam →"}
+                {busy ? "Sending code…" : "Email me a code →"}
               </button>
               <button type="button" className="btn ghost" onClick={() => setMode("choose")}>← Back</button>
+            </motion.form>
+          ) : (
+            <motion.form
+              key="code"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.22 }}
+              className="signin-actions"
+              onSubmit={(e) => {
+                e.preventDefault();
+                verify();
+              }}
+            >
+              <p className="signin-foot">We sent a 6-digit code to <b>{email}</b>. It expires in 10 minutes.</p>
+              {devCode && <div className="banner">Development mode: no email service is set up, so your code is <b>{devCode}</b>.</div>}
+              <label>
+                Sign-in code
+                <input
+                  autoFocus
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="123456"
+                  required
+                />
+              </label>
+              {error && <div className="banner danger">{error}</div>}
+              <button className="btn primary" disabled={busy} type="submit">
+                {busy ? "Checking…" : "Enter Qadam →"}
+              </button>
+              <button type="button" className="btn ghost" disabled={busy} onClick={requestCode}>Send a new code</button>
+              <button type="button" className="btn ghost" onClick={() => setMode("email")}>← Change email</button>
             </motion.form>
           )}
         </AnimatePresence>

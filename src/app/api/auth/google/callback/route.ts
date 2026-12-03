@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, makeSession, encodeSession } from "@/lib/auth";
+import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, makeSession, encodeSession, sessionEpoch } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -62,13 +62,20 @@ export async function GET(req: Request) {
       headers: { authorization: `Bearer ${tokens.access_token}` },
     });
     if (!infoRes.ok) return fail("google_userinfo");
-    const info = (await infoRes.json()) as { email?: string; name?: string; given_name?: string };
-    if (!info.email) return fail("google_userinfo");
+    const info = (await infoRes.json()) as { email?: string; email_verified?: boolean; name?: string; given_name?: string };
+    if (!info.email || info.email_verified === false) return fail("google_userinfo");
+    // The sign-in page only starts the flow after the privacy/terms box is ticked; that choice travels in this cookie.
+    const consented = req.headers.get("cookie")?.split(/;\s*/).includes("qadam_consent=1");
+    if (!consented) return fail("consent_required");
 
-    const session = makeSession(info.email, info.name || info.given_name || info.email.split("@")[0], "google");
+    const session = makeSession(info.email, info.name || info.given_name || info.email.split("@")[0], "google", {
+      consentAt: new Date().toISOString(),
+      ep: await sessionEpoch(info.email),
+    });
     const res = NextResponse.redirect(`${origin}/onboarding`);
     res.cookies.set(SESSION_COOKIE, encodeSession(session), SESSION_COOKIE_OPTIONS);
     res.cookies.set("qadam_oauth_state", "", { path: "/", maxAge: 0 });
+    res.cookies.set("qadam_consent", "", { path: "/", maxAge: 0 });
     return res;
   } catch {
     return fail("google_exchange");

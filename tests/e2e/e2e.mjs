@@ -49,11 +49,23 @@ async function step(name, fn) {
 const shot = (page, name, opts = {}) => page.screenshot({ path: join(OUT, `${name}.png`), ...opts }).catch(() => {});
 const email = (who) => `${who}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@example.com`;
 
+/**
+ * Email sign-in sends a one-time code. Locally (no email service) the code is shown
+ * on screen; against a deployment, set E2E_LOGIN_SECRET to the same value as the
+ * server's so the code is shown for @example.com test accounts.
+ */
 async function signUp(page, name, who) {
+  if (process.env.E2E_LOGIN_SECRET) await page.setExtraHTTPHeaders({ "x-qadam-e2e": process.env.E2E_LOGIN_SECRET });
   await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
   await page.getByText("Continue with email").click();
   await page.fill('input[placeholder="Amina Ahsan"]', name);
   await page.fill('input[type="email"]', email(who));
+  await page.locator(".consent-check input").check();
+  await page.getByText("Email me a code →").click();
+  const banner = page.locator(".banner", { hasText: "your code is" });
+  await banner.waitFor({ timeout: 15_000 });
+  const code = (await banner.locator("b").innerText()).trim();
+  await page.fill('input[autocomplete="one-time-code"]', code);
   await page.getByText("Enter Qadam →").click();
   await page.waitForURL("**/onboarding", { timeout: 30_000 });
 }
@@ -115,6 +127,16 @@ await section_("Public pages and security", async () => {
     await ctx.addCookies([{ name: "qadam_session", value: forged, url: BASE }]);
     await page.goto(`${BASE}/feed`);
     check("forged session cookie rejected", page.url().includes("/sign-in"), page.url().replace(BASE, ""));
+  });
+  await step("sign-in needs proof", async () => {
+    const r = await anon.post(`${BASE}/api/auth`, { data: { email: "victim@example.com", name: "Victim", provider: "google" } });
+    check("typing an email alone doesn't sign anyone in", r.status() === 400 && !(r.headers()["set-cookie"] ?? "").includes("qadam_session"), `HTTP ${r.status()}`);
+    const v = await anon.post(`${BASE}/api/auth`, { data: { action: "verify", email: "victim@example.com", code: "000000", consent: true } });
+    check("a guessed sign-in code is refused", v.status() === 400, `HTTP ${v.status()}`);
+  });
+  await step("Gemini check is private", async () => {
+    const r = await anon.get(`${BASE}/api/health/gemini`);
+    check("anonymous Gemini check refused", r.status() === 401, `HTTP ${r.status()}`);
   });
   await step("signed links", async () => {
     check("bad unsubscribe link refused", (await anon.get(`${BASE}/api/reminders/unsubscribe?t=forged`)).status() === 400);
