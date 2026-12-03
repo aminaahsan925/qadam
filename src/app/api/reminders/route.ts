@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   }
 
   if (body.action === "test") {
-    const limit = rateLimit(`remind-test:${session.email}`, 3, 10 * 60_000);
+    const limit = await rateLimit(`remind-test:${session.email}`, 3, 10 * 60_000);
     if (!limit.ok) return tooMany(limit.retryAfterSec);
     const contact = await readContact(session.email);
     if (!contact || (!contact.emailOn && !contact.whatsappOn)) return NextResponse.json({ error: "Turn on email or WhatsApp reminders first." }, { status: 400 });

@@ -4,7 +4,7 @@ import { currentProfile } from "@/lib/profile";
 import { analyzePost } from "@/lib/posts";
 import { addShared } from "@/lib/community";
 import { explainGeminiError, GeminiError } from "@/lib/gemini";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -14,8 +14,8 @@ const IMAGE = /^image\/(png|jpe?g|webp|heic|heif)$/;
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in to check a post." }, { status: 401 });
-  const limit = rateLimit(`posts:${session.email}`, 12, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "posts", 12, 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => null)) as { text?: string; url?: string; image?: { mimeType?: string; data?: string } } | null;
   const text = String(body?.text ?? "").slice(0, 10_000).trim();

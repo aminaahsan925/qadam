@@ -74,3 +74,14 @@ test("sets and hashes are single commands, so two instances never lose each othe
   assert.equal(await kvIncr("c-demo", 60), 1);
   assert.equal(await kvIncr("c-demo", 60), 2);
 });
+
+test("rate limits are shared through Redis, so a fresh instance gets no fresh allowance", async () => {
+  const { rateLimit } = await import("../src/lib/ratelimit.ts");
+  const now = Date.UTC(2026, 11, 3, 10, 0, 0);
+  assert.equal((await rateLimit("chat:x@y.pk", 2, 60_000, now)).ok, true);
+  assert.equal((await rateLimit("chat:x@y.pk", 2, 60_000, now + 1)).ok, true);
+  (globalThis as { __qadamRate?: Map<string, number[]> }).__qadamRate?.clear(); // "another instance" with an empty memory
+  const third = await rateLimit("chat:x@y.pk", 2, 60_000, now + 2);
+  assert.equal(third.ok, false);
+  assert.ok(third.retryAfterSec > 0 && third.retryAfterSec <= 60);
+});

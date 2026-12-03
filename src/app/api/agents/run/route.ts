@@ -6,7 +6,7 @@ import { runAutoApply } from "@/lib/autoapply";
 import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
 import { kvGet, kvSet } from "@/lib/kv";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -17,8 +17,8 @@ const sseLine = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
 export async function POST() {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in to run the crew." }, { status: 401 });
-  const limit = rateLimit(`crew:${session.email}`, 3, 5 * 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "crew", 3, 5 * 60_000);
+  if (blocked) return blocked;
 
   const profile = await currentProfile();
   const { opportunities, discovered } = await allOpportunities(OPPORTUNITIES);
