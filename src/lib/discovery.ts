@@ -3,7 +3,7 @@ import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
 import { itemToOpportunity, rejectReason, titleTokens, sameStory, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
-import { readCommunity, UNSAFE } from "./community.ts";
+import { readCommunity, SAFE } from "./community.ts";
 
 const KEY = "discovered";
 const MAX_ITEMS = 400;
@@ -163,7 +163,7 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     return true;
   };
   // Posts the fact-checker flagged as suspicious or fake never reach other students.
-  const shared = community.filter((r) => !(r.trust && UNSAFE.has(r.trust.verdict))).map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
+  const shared = community.filter((r) => r.trust && SAFE.has(r.trust.verdict)).map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
   const discovered = state.items.filter((r) => fresh(r.opportunity.title));
   return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
 }

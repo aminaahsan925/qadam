@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyError } from "@/lib/friendly";
 import { CREW, runCrew } from "@/agents";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 import { allOpportunities } from "@/lib/discovery";
@@ -59,7 +60,7 @@ export async function POST() {
           transcript,
         });
       } catch (e) {
-        send({ type: "error", error: (e as Error).message });
+        send({ type: "error", error: friendlyError(e) });
       } finally {
         if (open) {
           try {

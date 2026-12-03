@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/friendly";
 import { AnimatePresence, motion, animate } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -112,7 +113,7 @@ export default function QuickStart({ name, email, initialLang = "roman", advance
       });
       try { localStorage.setItem(`qadam-intro-${email}`, "1"); } catch {}
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setSaving(false);
     }

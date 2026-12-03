@@ -120,6 +120,20 @@ test("fact-checker verdicts (offline): a fee scam is fake, a known programme on 
   process.env.GEMINI_API_KEY = "test-key";
 });
 
+test("fact-checker never approves an unproven post: a made-up scholarship with a dead link is not positive", async () => {
+  delete process.env.GEMINI_API_KEY;
+  const dead = (async () => new Response("Not found", { status: 404 })) as unknown as typeof fetch;
+  const nicePage = (async () => new Response("<html><head><title>Bright Future Scholarship</title></head><body>Bright Future Scholarship for students. Fully funded. Apply now.</body></html>", { status: 200, headers: { "content-type": "text/html" } })) as unknown as typeof fetch;
+  const opp = { title: "Bright Future International Scholarship 2027", org: "Bright Future Foundation", applyUrl: "https://brightfuture-foundation.org/apply", deadline: "2027-03-01", amount: "Fully funded" };
+  const v404 = await verifyOpportunity({ opp, postText: "Fully funded scholarship for Pakistani students. Apply before 1 March.", now, fetchImpl: dead, search: false });
+  assert.ok(!["verified", "likely_real"].includes(v404.verdict), `dead link gave ${v404.verdict} ${v404.score}`);
+  assert.ok(v404.signals.some((x) => x.kind === "bad" && /dead|doesn't open/.test(x.text)));
+  // A page that exists but on an unknown domain, with no independent confirmation, is still not "real".
+  const vUnproven = await verifyOpportunity({ opp, now, fetchImpl: nicePage, search: false });
+  assert.ok(!["verified", "likely_real"].includes(vUnproven.verdict), `unproven gave ${vUnproven.verdict} ${vUnproven.score}`);
+  process.env.GEMINI_API_KEY = "test-key";
+});
+
 test("daily agent: acts on new strong matches once, logs it, and messages only opted-in, confirmed students", async () => {
   delete process.env.GEMINI_API_KEY;
   process.env.BREVO_API_KEY = "k";

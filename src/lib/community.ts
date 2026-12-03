@@ -61,6 +61,8 @@ export async function markTrust(id: string, trust: { verdict: string; score: num
 }
 
 export const UNSAFE = new Set(["suspicious", "fake"]);
+/** Only posts the fact-checker confirmed reach other students' feeds. */
+export const SAFE = new Set(["verified", "likely_real"]);
 
 /* ── Scam shield: every fake or suspicious post a student checks, so the next student is warned. ── */
 const SCAM_KEY = "community:scams";

@@ -1,4 +1,5 @@
 "use client";
+import { friendlyError } from "@/lib/friendly";
 import BottomNav from "./BottomNav";
 
 import Link from "next/link";
@@ -180,7 +181,7 @@ export default function Chat() {
             const n = Number(ev.steps ?? 0);
             patchLast((m) => ({ ...m, meta: `${n ? `${n} action${n === 1 ? "" : "s"} · ` : ""}${((Date.now() - t0) / 1000).toFixed(1)} s${ev.model && ev.model !== "offline" ? ` · ${ev.model}` : ""}` }));
           } else if (ev.type === "error") {
-            patchLast((m) => ({ ...m, content: m.content || `Something went wrong: ${String(ev.message)}` }));
+            patchLast((m) => ({ ...m, content: m.content || friendlyError(String(ev.message)) }));
           }
         }
       }
@@ -189,7 +190,7 @@ export default function Chat() {
         void speak(reply.replace(/\*\*/g, ""), detectLang(reply), (on) => !on && setSpeakingIdx(null));
       }
     } catch (e) {
-      patchLast((m) => ({ ...m, content: m.content || String(e) }));
+      patchLast((m) => ({ ...m, content: m.content || friendlyError(e) }));
     }
     setSending(false);
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/friendly";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -60,7 +61,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
           }
         }
       } catch (e) {
-        if (!cancelled) setError((e as Error).message);
+        if (!cancelled) setError(friendlyError(e));
       }
     })();
     return () => { cancelled = true; };
