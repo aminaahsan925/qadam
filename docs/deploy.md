@@ -66,6 +66,7 @@ To message any student, add a real business phone number to the app (Meta busine
 | Gemini: *Requests … are blocked* | The key has restrictions. Create a new key at aistudio.google.com/apikey and replace it in Vercel. |
 | Gemini: *API key not valid* | Re-copy the key without spaces or quotes. |
 | Gemini: *quota / 429* | Free-tier limit; wait a minute. Qadam falls back to its offline advisor meanwhile. |
+| Google Search (fact-checker): *Last search failed … 429* | The free tier gives this key no Google Search grounding quota. Fact-checks still work using Google News. To turn grounding on: Google Cloud console → the project your Gemini key belongs to → **Billing** → link a billing account (aistudio.google.com/apikey shows the project). |
 | Storage: *Serverless /tmp* | Add Upstash Redis (step 2) so data is shared between instances. |
 | Email: *Brevo HTTP 401* in a test send | Wrong `BREVO_API_KEY`. |
 | Email: *Brevo HTTP 400 … sender* | `REMINDER_FROM_EMAIL` isn't a verified Brevo sender. |
