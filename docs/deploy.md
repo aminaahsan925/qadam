@@ -24,7 +24,6 @@ shows what is on, what is off, and how to fix it.
 | `ADMIN_EMAILS` | Approving shared posts at `/admin/community` | Comma-separated addresses. With none set, a shared post is only shown to the student who shared it |
 | `CONTACT_EMAIL` | The privacy contact shown on `/privacy` | Any address you read |
 | `AI_DAILY_BUDGET` | Gemini calls per student per day across all AI features | Default 250 |
-| `E2E_LOGIN_SECRET` | Letting the e2e suite read sign-in codes for `@example.com` accounts | A long random value; leave unset in production unless you run the e2e suite against it |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Sign in with Google" (email sign-in works without it) | Google Cloud Console → Credentials → OAuth client (Web). Redirect URI: `https://<your-domain>/api/auth/google/callback` |
 | `APP_URL` | Links inside reminders | Your public URL. Defaults to Vercel's production URL |
 | `GEMINI_MODEL`, `GEMINI_TTS_MODEL` | Pinning a model (not recommended) | Leave empty: Qadam picks and fails over automatically |
@@ -73,7 +72,8 @@ To message any student, add a real business phone number to the app (Meta busine
 |---|---|
 | Gemini: *Requests … are blocked* | The key has restrictions. Create a new key at aistudio.google.com/apikey and replace it in Vercel. |
 | Gemini: *API key not valid* | Re-copy the key without spaces or quotes. |
-| Gemini: *quota / 429* | Free-tier limit; wait a minute. Qadam falls back to its offline advisor meanwhile. |
+| Gemini: *quota / 429* (*Gemini quota*) | Free-tier limit; wait a minute. Qadam falls back to its offline advisor meanwhile. For a demo or real users, link a billing account to the key's Google Cloud project (aistudio.google.com/apikey shows the project): limits rise a lot, Google Search grounding turns on, and Flash-Lite costs cents per thousand requests. |
+| Google Search (fact-checker): *Last search failed … 429* | The free tier gives this key no Google Search grounding quota. Fact-checks still work using Google News. To turn grounding on: Google Cloud console → the project your Gemini key belongs to → **Billing** → link a billing account (aistudio.google.com/apikey shows the project). |
 | Storage: *Serverless /tmp* | Add Upstash Redis (step 2) so data is shared between instances. |
 | Email: *Brevo HTTP 401* in a test send | Wrong `BREVO_API_KEY`. |
 | Email: *Brevo HTTP 400 … sender* | `REMINDER_FROM_EMAIL` isn't a verified Brevo sender. |

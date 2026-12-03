@@ -1,5 +1,6 @@
 "use client";
 
+import Progress from "@/app/Progress";
 import { AnimatePresence, motion } from "motion/react";
 import { useRef, useState } from "react";
 import { isRtl } from "@/lib/language";
@@ -97,7 +98,7 @@ export default function DocReview({ oppId }: { oppId: string }) {
         </button>
         <input ref={fileRef} type="file" accept="application/pdf,image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
         <textarea dir="auto" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="…or paste the text here" />
-        <button className="btn primary" onClick={run} disabled={busy || (!file && !text.trim())}>{busy ? "Reviewing…" : "Review with Qadam →"}</button>
+        <button className="btn primary" onClick={run} disabled={busy || (!file && !text.trim())}>{busy ? <Progress steps={["Reading your document…", "Checking it against this opportunity…", "Writing specific fixes…"]} every={4500} /> : "Review with Qadam →"}</button>
       </div>
       {error && <div className="banner danger" style={{ marginTop: 12 }}>{error}</div>}
 

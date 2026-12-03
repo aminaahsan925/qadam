@@ -1,5 +1,7 @@
 "use client";
 
+import Progress from "@/app/Progress";
+import { friendlyError } from "@/lib/friendly";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -19,12 +21,19 @@ interface Verdict {
     risk?: { level: "low" | "medium" | "high"; flags: string[] };
   };
   match?: { eligible: boolean; confirmed?: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
+  postText?: string;
 }
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const YES: Record<Lang, string> = { en: "You can apply", roman: "Aap apply kar sakte hain", ur: "آپ اپلائی کر سکتے ہیں", pa: "تسیں اپلائی کر سکدے او" };
 const MAYBE: Record<Lang, string> = { en: "Maybe — check who can apply", roman: "Shayad — eligibility check karein", ur: "شاید — اہلیت چیک کریں", pa: "شاید — اہلیت ویکھو" };
+const HOLD: Record<Lang, string> = { en: "You'd qualify, but don't apply yet: it isn't verified", roman: "Aap eligible hain, lekin abhi apply na karein: yeh verify nahi hua", ur: "آپ اہل ہیں، لیکن ابھی اپلائی نہ کریں: اس کی تصدیق نہیں ہوئی", pa: "تسیں اہل او، پر اجے اپلائی نہ کرو: ایہ پکا نئیں ہویا" };
+const SCAM: Record<Lang, string> = { en: "Don't apply: this looks like a scam", roman: "Apply na karein: yeh fraud lagta hai", ur: "اپلائی نہ کریں: یہ فراڈ لگتا ہے", pa: "اپلائی نہ کرو: ایہ فراڈ لگدا اے" };
+const CHECKING: Record<Lang, string> = { en: "You'd qualify. Checking it's real…", roman: "Aap eligible hain. Check kar raha hoon ke asli hai…", ur: "آپ اہل ہیں۔ تصدیق ہو رہی ہے کہ یہ اصلی ہے…", pa: "تسیں اہل او۔ ویکھ رہیا ہاں کہ اصلی اے…" };
 const NO: Record<Lang, string> = { en: "Not for you yet", roman: "Abhi aap ke liye nahi", ur: "ابھی آپ کے لیے نہیں", pa: "اجے تہاڈے لئی نئیں" };
+interface TrustStep { id: string; label: string; status: "done" | "skipped" | "failed"; detail?: string }
+interface TrustCheck { verdict: "verified" | "likely_real" | "unverified" | "suspicious" | "fake"; score: number; summary: string; signals: { kind: "good" | "bad" | "info"; text: string }[]; officialUrl?: string; officialDeadline?: string; sources: { title: string; url: string }[]; closed: boolean }
+const TRUST_LABEL: Record<TrustCheck["verdict"], string> = { verified: "Verified: looks genuine", likely_real: "Probably genuine", unverified: "Couldn't confirm it", suspicious: "Warning signs found", fake: "Likely a scam" };
 const LEVEL: Record<string, string> = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
 
 export default function CheckPost({ initialLang }: { initialLang: Lang }) {
@@ -47,6 +56,38 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
     setImage({ ...part, preview: `data:${part.mimeType};base64,${part.data}`, name: file.name || "screenshot" });
   }, []);
 
+  const [trust, setTrust] = useState<{ steps: TrustStep[]; check: TrustCheck | null; error?: string } | null>(null);
+  const factCheck = useCallback(async (v: Verdict) => {
+    // A post Gemini already called a scam still gets the full, visible investigation.
+    const o = v.opportunity ?? { id: undefined, title: (v.postText ?? "").replace(/\s+/g, " ").trim().slice(0, 120), org: "", applyUrl: (v.postText ?? "").match(/https?:\/\/\S+/)?.[0] ?? "", deadline: null, amount: "" };
+    if (!o.title) return;
+    setTrust({ steps: [], check: null });
+    try {
+      const res = await fetch("/api/verify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: o.id, title: o.title, org: o.org, applyUrl: o.applyUrl, deadline: o.deadline, amount: o.amount, postText: v.postText }) });
+      if (!res.ok || !res.body) throw new Error((await res.json().catch(() => ({}))).error ?? "Fact-check unavailable");
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i: number;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line) continue;
+          const ev = JSON.parse(line);
+          if (ev.type === "step") setTrust((t) => ({ steps: [...(t?.steps ?? []), ev], check: t?.check ?? null }));
+          else if (ev.type === "result") setTrust((t) => ({ steps: t?.steps ?? [], check: ev.check }));
+          else if (ev.type === "error") setTrust((t) => ({ steps: t?.steps ?? [], check: null, error: ev.message }));
+        }
+      }
+    } catch (e) {
+      setTrust((t) => ({ steps: t?.steps ?? [], check: null, error: friendlyError(e) }));
+    }
+  }, []);
+
   const submit = useCallback(async (override?: { text?: string; image?: { mimeType: string; data: string } | null }) => {
     const t = (override?.text ?? text).trim();
     const img = override && "image" in override ? override.image : image;
@@ -54,6 +95,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
     setBusy(true);
     setError(null);
     setResult(null);
+    setTrust(null);
     stopSpeaking();
     try {
       const res = await fetch("/api/posts", {
@@ -64,9 +106,9 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Couldn't check that post.");
       setResult(j);
-      void speak(j.reply, j.language ?? lang, setSpeaking);
+      if ((j.isOpportunity && j.opportunity) || (!j.isOpportunity && j.postText && /scam|fraud|fake|suspicious|fee|dhok|فراڈ|جعلی|دھوک/i.test(`${j.reason ?? ""} ${j.reply}`))) void factCheck(j);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -120,8 +162,41 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const o = result?.opportunity;
   const m = result?.match;
   const rlang = result?.language ?? lang;
-  const verdict: "yes" | "maybe" | "no" = !m?.eligible ? "no" : m.confirmed === false || o?.risk?.level === "high" ? "maybe" : "yes";
-  const verdictLabel = verdict === "yes" ? YES[rlang] : verdict === "maybe" ? MAYBE[rlang] : NO[rlang];
+  const trustSafe = Boolean(trust?.check && ["verified", "likely_real"].includes(trust.check.verdict));
+  const trustScam = Boolean(trust?.check && ["suspicious", "fake"].includes(trust.check.verdict));
+  // no: doesn't qualify · scam: the fact-checker or the scam rules flagged it · maybe: the post doesn't
+  // say who can apply · yes: qualifies and verified · hold: qualifies, verification pending or inconclusive.
+  const verdict: "yes" | "maybe" | "no" | "scam" | "hold" = !m?.eligible
+    ? "no"
+    : trustScam || o?.risk?.level === "high"
+    ? "scam"
+    : m.confirmed === false
+    ? "maybe"
+    : trustSafe
+    ? "yes"
+    : "hold";
+  const verdictLabel = { no: NO, scam: SCAM, maybe: MAYBE, yes: YES, hold: trust?.check || trust?.error ? HOLD : CHECKING }[verdict][rlang];
+  const tone = verdict === "yes" ? "yes" : verdict === "maybe" || verdict === "hold" ? "maybe" : "no";
+  const trustPanel = trust && (
+    <motion.div className={`check-trust ${trust.check?.verdict ?? "pending"}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+                    <div className="check-trust-head">
+                      <span className="check-trust-kicker">Is it real? Qadam is fact-checking</span>
+                      {trust.check && <b>{TRUST_LABEL[trust.check.verdict]} · {trust.check.score}/100</b>}
+                    </div>
+                    <ol className="check-trust-steps">
+                      {trust.steps.map((s) => <li key={s.id} className={s.status}><span>{s.status === "done" ? "✓" : s.status === "failed" ? "!" : "–"}</span>{s.label}{s.detail && <small>{s.detail}</small>}</li>)}
+                      {!trust.check && !trust.error && <li className="running"><span className="agent-spin" />Investigating…</li>}
+                    </ol>
+                    {trust.check && (
+                      <>
+                        <p dir="auto" className={`check-trust-summary${isRtl(trust.check.summary) ? " ur-text" : ""}`}>{trust.check.summary}</p>
+                        <ul className="trust-signals">{trust.check.signals.map((s, i) => <li key={i} className={s.kind}>{s.text}</li>)}</ul>
+                        {!!trust.check.sources.length && <div className="trust-sources">Google sources: {trust.check.sources.slice(0, 4).map((s, i) => <a key={i} href={s.url} target="_blank" rel="noreferrer">{s.title}</a>)}</div>}
+                      </>
+                    )}
+                    {trust.error && <p className="small muted">{trust.error}</p>}
+                  </motion.div>
+  );
 
   return (
     <main className="wrap check-page">
@@ -177,21 +252,22 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
       <AnimatePresence>
         {busy && (
           <motion.div className="check-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <span className="pulse" /> Reading the post, checking eligibility against your profile…
+            <Progress steps={["Reading the post…", "Pulling out the deadline, funding and who can apply…", "Checking eligibility against your profile…", "Almost done…"]} />
           </motion.div>
         )}
         {result && (
-          <motion.section key={o?.id ?? "no"} className={`check-result ${verdict}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+          <motion.section key={o?.id ?? "no"} className={`check-result ${tone}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
             {!result.isOpportunity ? (
               <>
                 <div className="check-verdict"><span className="check-mark no">—</span><div><div className="check-verdict-label">Not an opportunity</div></div></div>
                 <p dir="auto" className="check-reply">{result.reply}</p>
+                {trustPanel}
               </>
             ) : (
               <>
                 <div className="check-verdict">
-                  <motion.span className={`check-mark ${verdict}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
-                    {verdict === "yes" ? "✓" : verdict === "maybe" ? "?" : "✕"}
+                  <motion.span className={`check-mark ${tone}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
+                    {verdict === "yes" ? "✓" : verdict === "maybe" ? "?" : verdict === "hold" ? (trust?.check ? "!" : "…") : "✕"}
                   </motion.span>
                   <div>
                     <div dir="auto" className={`check-verdict-label${isRtl(verdictLabel) ? " ur-text" : ""}`}>{verdictLabel}</div>
@@ -207,6 +283,8 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                     Never pay to apply. Only apply on the organisation&apos;s official website.
                   </div>
                 )}
+
+                {trustPanel}
 
                 <div className="check-reply-row">
                   <p dir="auto" className={`check-reply${isRtl(result.reply) ? " ur-text" : ""}`}>{result.reply}</p>
@@ -233,7 +311,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                 <div className="check-actions">
                   {verdict === "yes" && o && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
                   {o?.applyUrl && <a className="btn" href={o.applyUrl} target="_blank" rel="noreferrer">Open official page</a>}
-                  <button className="btn ghost" onClick={() => { setResult(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
+                  <button className="btn ghost" onClick={() => { setResult(null); setTrust(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
                 </div>
                 {!!result.shares && (
                   <div className="check-foot">

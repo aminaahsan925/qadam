@@ -202,10 +202,15 @@ export async function speak(text: string, lang: Lang, onState?: (speaking: boole
   stopSpeaking();
   const token = speakToken;
   const parts = speechChunks(text);
-  if (!parts.length) return;
+  if (!parts.length) {
+    onState?.(false);
+    return;
+  }
   onState?.(true);
+  // A voice clip that never arrives must not leave anything stuck on "speaking".
+  const withTimeout = (p: Promise<Blob | null>) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 12_000))]);
   try {
-    const pending = parts.map((p) => fetchClip(p, lang));
+    const pending = parts.map((p) => withTimeout(fetchClip(p, lang)));
     for (let i = 0; i < parts.length; i++) {
       const blob = await pending[i];
       if (token !== speakToken) return;
@@ -217,7 +222,8 @@ export async function speak(text: string, lang: Lang, onState?: (speaking: boole
       if (token !== speakToken) return;
     }
   } finally {
-    if (token === speakToken) onState?.(false);
+    // Always clear this caller's state, even when a newer speech or "voice off" cancelled it.
+    onState?.(false);
   }
 }
 

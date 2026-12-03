@@ -1,6 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { signIn, signOut } from "@/lib/auth";
-import { requestCode, verifyCode } from "@/lib/otp";
+import { checkPassword, createAccount, passwordProblem } from "@/lib/accounts";
 import { clientIp, rateLimit, tooMany } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
@@ -8,42 +9,51 @@ export const dynamic = "force-dynamic";
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Email sign-in in two steps:
- *   { action: "request", email }                     → emails a 6-digit code
- *   { action: "verify", email, code, name, consent } → checks it, then signs in
- * The provider is always "email" here; only the Google callback mints Google sessions.
+ * Email sign-in needs a password (hashed with scrypt). Google sign-in only happens through the
+ * OAuth callback; this route never trusts a "provider" sent by the browser.
+ * "demo" makes a fresh, throwaway account with a sample profile, so judges can look around.
+ * Creating an account needs consent to the privacy policy and terms; the time is kept on the session.
  */
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { action?: string; email?: string; name?: string; code?: string; consent?: boolean };
-  if (body.action === "signout") {
+  const body = (await req.json().catch(() => ({}))) as { action?: string; email?: string; name?: string; password?: string; consent?: boolean };
+  const action = body.action ?? "signin";
+  if (action === "signout") {
     await signOut();
     return NextResponse.json({ ok: true });
   }
+  const ip = clientIp(req);
 
-  const email = body.email?.trim().toLowerCase();
-  if (!email || !EMAIL.test(email) || email.length > 200) return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
-
-  if (body.action === "request") {
-    const ip = await rateLimit(`otp-ip:${clientIp(req)}`, 10, 60 * 60_000);
-    const addr = await rateLimit(`otp-email:${email}`, 5, 60 * 60_000);
-    if (!ip.ok || !addr.ok) return tooMany(Math.max(ip.retryAfterSec, addr.retryAfterSec));
-    const r = await requestCode(email, { e2eSecret: req.headers.get("x-qadam-e2e") });
-    if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
-    return NextResponse.json(r.delivered === "dev" ? { ok: true, devCode: r.devCode } : { ok: true });
+  if (action === "demo") {
+    const limit = await rateLimit(`auth-demo:${ip}`, 20, 3_600_000);
+    if (!limit.ok) return tooMany(limit.retryAfterSec);
+    const email = `demo-${randomBytes(5).toString("hex")}@demo.qadam.app`;
+    const session = await signIn(email, "Demo Student", "email");
+    return NextResponse.json({ ok: true, session, demo: true });
   }
 
-  if (body.action === "verify") {
-    if (body.consent !== true) {
-      return NextResponse.json({ error: "Please accept the privacy policy and terms to continue." }, { status: 400 });
-    }
-    const guard = await rateLimit(`otp-verify-ip:${clientIp(req)}`, 30, 60 * 60_000);
-    if (!guard.ok) return tooMany(guard.retryAfterSec);
-    const r = await verifyCode(email, String(body.code ?? ""));
-    if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
-    const name = body.name?.trim().slice(0, 80);
-    const session = await signIn(email, name || email.split("@")[0], "email", new Date().toISOString());
-    return NextResponse.json({ ok: true, session: { email: session.email, name: session.name } });
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const password = String(body.password ?? "");
+  if (!EMAIL.test(email)) return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
+  if (email.endsWith("@demo.qadam.app")) return NextResponse.json({ error: "Use “Try the demo” for a demo account." }, { status: 400 });
+  const limit = await rateLimit(`auth:${email}`, 10, 15 * 60_000);
+  const ipLimit = await rateLimit(`auth-ip:${ip}`, 40, 15 * 60_000);
+  if (!limit.ok || !ipLimit.ok) return tooMany(Math.max(limit.retryAfterSec, ipLimit.retryAfterSec));
+
+  if (action === "signup") {
+    const name = String(body.name ?? "").trim().slice(0, 80);
+    if (!name) return NextResponse.json({ error: "Enter your name." }, { status: 400 });
+    if (body.consent !== true) return NextResponse.json({ error: "Please accept the privacy policy and terms to continue." }, { status: 400 });
+    const problem = passwordProblem(password);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const acct = await createAccount(email, name, password).catch((e: Error) => e);
+    if (acct instanceof Error) return NextResponse.json({ error: acct.message }, { status: 503 });
+    if (acct === "exists") return NextResponse.json({ error: "There's already an account with this email. Sign in instead." }, { status: 409 });
+    const session = await signIn(acct.email, acct.name, "email", new Date().toISOString());
+    return NextResponse.json({ ok: true, session, created: true });
   }
 
-  return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+  const acct = await checkPassword(email, password);
+  if (!acct) return NextResponse.json({ error: "Wrong email or password." }, { status: 401 });
+  const session = await signIn(acct.email, acct.name, "email");
+  return NextResponse.json({ ok: true, session });
 }

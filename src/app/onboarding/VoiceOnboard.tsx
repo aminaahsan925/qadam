@@ -1,5 +1,7 @@
 "use client";
 
+import Progress from "@/app/Progress";
+import { friendlyError } from "@/lib/friendly";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,11 +13,16 @@ type Mode = "talk" | "cv" | "type";
 interface Bubble { role: "student" | "qadam"; text: string; pending?: boolean }
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const MAX_SECONDS = 40;
-/** Loudness above this counts as speech; this long a pause after speech ends the turn. */
-const SPEECH_LEVEL = 0.16;
-const END_OF_TURN_MS = 1100;
-const NO_SPEECH_GIVE_UP_S = 9;
+const MAX_SECONDS = 60;
+/**
+ * Turn-taking. Students pause to think (often in their second language), so a turn ends only
+ * after a real pause, and only once they've actually said something. The speech threshold adapts
+ * to the room: it's learned from the first half-second of background noise.
+ */
+const MIN_SPEECH_LEVEL = 0.1;
+const END_OF_TURN_MS = 2400;
+const MIN_SPEECH_MS = 700;
+const NO_SPEECH_GIVE_UP_S = 12;
 
 const START_COPY: Record<Lang, { title: string; sub: string; talk: [string, string]; cv: [string, string]; type: [string, string] }> = {
   en: { title: "Salam! I'm Qadam.", sub: "Your counsellor for scholarships, internships and hackathons. How would you like to start?", talk: ["Talk to me", "Speak in any language"], cv: ["Upload my CV", "PDF or a photo"], type: ["I'll type", "Write it out"] },
@@ -45,18 +52,21 @@ export default function VoiceOnboard({ name }: { name: string }) {
   const [missing, setMissing] = useState<string[]>(["level", "field", "cgpa", "gradYear", "city", "skills", "goals", "financialNeed"]);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cvBusy, setCvBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState("");
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>(Array(24).fill(0.08));
-  const [voiceOn, setVoiceOn] = useState(true);
+  /** 1 while talking, counts down to 0 during a pause; at 0 the answer is sent. */
+  const [pauseLeft, setPauseLeft] = useState(1);
+  const [voiceOn, setVoiceOn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
   // Hands-free conversation: after Qadam speaks, listen again automatically.
   const [handsFree, setHandsFree] = useState(false);
-  const live = useRef({ handsFree: false, done: false, voiceOn: true });
+  const live = useRef({ handsFree: false, done: false, voiceOn: false });
   live.current = { handsFree, done, voiceOn };
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -70,19 +80,27 @@ export default function VoiceOnboard({ name }: { name: string }) {
     if (!recording) return;
     let raf = 0;
     const t0 = Date.now();
-    let heard = false;
+    let last = t0;
+    let floor = 0;
+    let spokenMs = 0;
     let lastLoud = t0;
     const tick = () => {
       const now = Date.now();
+      const dt = now - last;
+      last = now;
       const s = (now - t0) / 1000;
       setSeconds(s);
       const lv = recorder.current?.level() ?? 0;
       setLevels((cur) => [...cur.slice(1), Math.max(0.08, lv)]);
-      if (lv > SPEECH_LEVEL) {
-        heard = true;
+      if (now - t0 < 500) floor = Math.max(floor, lv); // background noise of the room
+      const threshold = Math.min(0.5, Math.max(MIN_SPEECH_LEVEL, floor * 1.8 + 0.05));
+      if (lv > threshold) {
+        spokenMs += dt;
         lastLoud = now;
       }
-      if (s >= MAX_SECONDS || (heard && s > 0.8 && now - lastLoud > END_OF_TURN_MS)) void stopAndSend();
+      const heard = spokenMs >= MIN_SPEECH_MS;
+      setPauseLeft(heard ? Math.max(0, 1 - (now - lastLoud) / END_OF_TURN_MS) : 1);
+      if (s >= MAX_SECONDS || (heard && now - lastLoud > END_OF_TURN_MS)) void stopAndSend();
       else if (!heard && s > NO_SPEECH_GIVE_UP_S) giveUpListening();
       else raf = requestAnimationFrame(tick);
     };
@@ -129,6 +147,9 @@ export default function VoiceOnboard({ name }: { name: string }) {
 
   function begin(m: Mode) {
     setMode(m);
+    // Voice is off unless the student chose to talk; typing never waits on audio.
+    setVoiceOn(m === "talk");
+    live.current.voiceOn = m === "talk";
     setHandsFree(m === "talk");
     live.current.handsFree = m === "talk";
     const hello = GREETING[lang];
@@ -140,14 +161,19 @@ export default function VoiceOnboard({ name }: { name: string }) {
   async function send(payload: { text?: string; audio?: { format: "wav"; data: string }; cv?: { mimeType: string; data: string } }, studentText: string) {
     setError(null);
     setBusy(true);
+    setCvBusy(Boolean(payload.cv));
     const history = bubbles.filter((b) => !b.pending).map((b) => ({ role: b.role, text: b.text }));
     setBubbles((cur) => [...cur, { role: "student", text: studentText, pending: Boolean(payload.audio) }, { role: "qadam", text: "", pending: true }]);
     try {
-      const res = await fetch("/api/onboard", {
+      const call = () => fetch("/api/onboard", {
+        signal: AbortSignal.timeout(60_000),
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ history, profile, language: lang, ...payload }),
       });
+      // One quiet retry: a busy or garbled AI answer usually works the second time.
+      let res = await call().catch(() => null);
+      if (!res || res.status >= 500) res = await call();
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Something went wrong.");
       const nextLang: Lang = j.language ?? lang;
@@ -165,7 +191,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
       void say(j.reply, nextLang);
     } catch (e) {
       setBubbles((cur) => cur.slice(0, -2).concat(payload.audio ? [] : [{ role: "student", text: studentText }]));
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -247,7 +273,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
           <div className="brand-tag">Let&apos;s get to know you</div>
         </div>
         <div className="vo-progress" aria-label={`${filled} of ${ROWS.length} details`}><motion.div animate={{ width: `${(filled / ROWS.length) * 100}%` }} transition={{ duration: 0.5, ease }} /></div>
-        <button className={`vo-voice${voiceOn ? " on" : ""}`} onClick={() => { if (voiceOn) stopSpeaking(); setVoiceOn(!voiceOn); }} aria-pressed={voiceOn} title={voiceOn ? "Mute Qadam's voice" : "Turn Qadam's voice on"}>
+        <button className={`vo-voice${voiceOn ? " on" : ""}`} onClick={() => { if (voiceOn) { stopSpeaking(); setSpeaking(false); } setVoiceOn(!voiceOn); }} aria-pressed={voiceOn} title={voiceOn ? "Mute Qadam's voice" : "Turn Qadam's voice on"}>
           <SpeakerIcon muted={!voiceOn} /> {voiceOn ? "Voice on" : "Voice off"}
         </button>
       </header>
@@ -284,7 +310,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
                   {bubbles.map((b, i) => (
                     <motion.div key={i} dir="auto" className={`bubble ${b.role === "qadam" ? "assistant" : "user"}${isRtl(b.text) ? " ur-text" : ""}${b.pending ? " pending" : ""}`}
                       initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.25, ease }}>
-                      {b.pending ? <Dots /> : b.text}
+                      {b.pending ? (b.role === "qadam" ? <Progress steps={cvBusy ? ["Reading your CV…", "Finding your degree, CGPA and skills…", "Filling your profile…"] : ["Thinking…", "Updating your profile…"]} every={4000} /> : <Dots />) : b.text}
                       {b.role === "qadam" && !b.pending && (
                         <button className="vo-replay" onClick={() => speak(b.text, lang, setSpeaking)} aria-label="Play this message"><SpeakerIcon /></button>
                       )}
@@ -305,7 +331,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
               {!done && (handsFree || recording || busy || speaking) && (
                 <div className={`vo-status ${recording ? "listening" : busy ? "thinking" : speaking ? "speaking" : "idle"}`} aria-live="polite">
                   <span className="vo-status-dot" />
-                  {recording ? "Listening… just talk, I'll answer when you pause" : busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking — tap the mic to interrupt" : "Tap the mic to talk"}
+                  {recording ? "Listening… take your time. Tap Done ✓ when you've finished" : busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking — tap the mic to interrupt" : "Tap the mic to talk"}
                 </div>
               )}
 
@@ -317,11 +343,13 @@ export default function VoiceOnboard({ name }: { name: string }) {
                 {recording ? (
                   <div className="vo-wave" aria-live="polite">
                     {levels.map((l, i) => <span key={i} style={{ transform: `scaleY(${l})` }} />)}
-                    <span className="vo-time">{Math.floor(seconds)}s · pause to send</span>
+                    <span className="vo-time">{pauseLeft < 0.98 ? "sending when you stay quiet…" : `${Math.floor(seconds)}s · take your time`}</span>
+                    {pauseLeft < 0.98 && <span className="vo-pause" style={{ transform: `scaleX(${pauseLeft})` }} aria-hidden />}
+                    <button type="button" className="btn primary sm vo-done-btn" onClick={() => void stopAndSend()}>Done ✓</button>
                   </div>
                 ) : (
                   <form className="vo-form" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (t && !busy) { setDraft(""); void send({ text: t }, t); } }}>
-                    <input dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={busy} placeholder={busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking…" : "Type in any language — Urdu, Roman, Punjabi, English"} />
+                    <input dir="auto" value={draft} onChange={(e) => { if (speaking) { stopSpeaking(); setSpeaking(false); } setDraft(e.target.value); }} placeholder="Type in any language — Urdu, Roman, Punjabi, English" />
                     <button type="button" className="vo-attach" onClick={() => fileRef.current?.click()} disabled={busy} title="Upload CV"><DocIcon /></button>
                     <button className="btn primary" disabled={busy || !draft.trim()}>Send</button>
                   </form>

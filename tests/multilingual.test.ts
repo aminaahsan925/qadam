@@ -130,3 +130,14 @@ test("a blocked Gemini key never strands a student: pasted posts fall back to th
     (globalThis as { __qadamGemini?: unknown }).__qadamGemini = undefined;
   }
 });
+
+test("onboarding backstops: a clearly stated goal and money worry are never asked twice", async () => {
+  const { goalFrom, needFrom } = await import("../src/lib/onboard.ts");
+  const roman = "Main 2026 mein graduate hoon gi. Germany mein AI ka masters karna chahti hoon. Sach bataun to abu ki tankhwah kam hai, fees bohat mushkil hai.";
+  assert.equal(goalFrom(roman), "Germany mein AI ka masters karna chahti hoon");
+  assert.equal(needFrom(roman), true);
+  assert.equal(needFrom("I want to do a PhD in the US. Fees are no problem for my family."), false);
+  assert.equal(needFrom("میں جرمنی میں ماسٹرز کرنا چاہتی ہوں۔ فیس دینا بہت مشکل ہے۔"), true);
+  assert.equal(goalFrom("Mera naam Ali hai, Lahore se hoon."), undefined);
+  assert.equal(needFrom("Mera naam Ali hai, Lahore se hoon."), undefined);
+});

@@ -47,7 +47,7 @@ async function writeQueue(owner: string, q: AutoApplyQueue) {
  * Prepare an application pack for every eligible match at or above the fit
  * threshold. Idempotent: an id already in the queue is skipped, and closed
  * deadlines are dropped. Submission stays with the student — portals reject
- * automated POSTs, so the agent stops at ready-to-submit.
+ * automated POSTs, and the student writes and submits each application themselves.
  */
 export async function runAutoApply(input: { owner: string; profile: Profile; now?: Date; opportunities?: Opportunity[] }): Promise<{ prepared: number; queue: AutoApplyQueue }> {
   const now = input.now ?? new Date();

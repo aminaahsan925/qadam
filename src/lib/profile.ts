@@ -3,6 +3,7 @@ import type { Profile } from "./types.ts";
 import { currentSession, SESSION_COOKIE_OPTIONS, type Session } from "./auth.ts";
 import { seal, unseal } from "./seal.ts";
 import { kvGet, kvSet } from "./kv.ts";
+import { registerStudent } from "./agent/daily.ts";
 import { DEMO_PROFILE, getProfile as readLocalProfile } from "./store.ts";
 
 /**
@@ -43,7 +44,7 @@ export async function profileFor(session: Session | null): Promise<ProfileRecord
   if (newest) {
     // The cookie never carries the CV; borrow it from the store copy when that one has it.
     const cvText = newest.profile.cvText ?? fromKv?.profile.cvText;
-    return { profile: { ...newest.profile, cvText }, own: true, source: newest === fromCookie ? "cookie" : "kv", updatedAt: newest.updatedAt };
+    return { profile: { ...newest.profile, cgpa: Math.round(Number(newest.profile.cgpa) * 100) / 100, cvText }, own: true, source: newest === fromCookie ? "cookie" : "kv", updatedAt: newest.updatedAt };
   }
   return { profile: { ...DEMO_PROFILE, name: session.name || DEMO_PROFILE.name }, own: false, source: "demo" };
 }
@@ -58,6 +59,7 @@ export async function persistProfile(session: Session, profile: Profile): Promis
   const updatedAt = new Date().toISOString();
   const record: StoredProfile = { email: session.email, updatedAt, profile };
   const kv = await kvSet(kvKey(session.email), record);
+  await registerStudent(session.email).catch(() => {});
   let cookie = false;
   try {
     const { cvText: _cv, ...light } = profile;

@@ -150,3 +150,16 @@ test("undated listings age out after 30 days; dated ones stay until their deadli
   assert.equal(stillOpen(rec({ deadline: "2027-02-01", publishedAt: "2026-09-01T00:00:00Z" }), now), true);
   assert.equal(stillOpen(rec({ deadline: "2026-12-02" }), now), false);
 });
+
+test("listings for another nationality are restricted; open and Pakistani ones are not", async () => {
+  const { restrictedAudience, isNewsOnly } = await import("../src/lib/extractor.ts");
+  assert.deepEqual(restrictedAudience("US Embassy opens Global UGRAD scholarship applications for Cambodian students"), ["Cambodia"]);
+  assert.deepEqual(restrictedAudience("Pakistan offers 500 fully funded scholarships to Bangladeshi students"), ["Bangladesh"]);
+  assert.deepEqual(restrictedAudience("Tamil Nadu plans fully funded overseas study scholarship"), ["India"]);
+  assert.deepEqual(restrictedAudience("Ruth First Scholarship for Southern Africans at Durham University"), ["Southern Africa"]);
+  assert.deepEqual(restrictedAudience("Pakistani Students Can Apply for MBBS and BDS Scholarships in Bangladesh"), []);
+  assert.deepEqual(restrictedAudience("Chevening Scholarships 2027 for international students to study in the UK"), []);
+  assert.deepEqual(restrictedAudience("Young Leaders Fellowship 2027 for young changemakers worldwide"), []);
+  assert.equal(isNewsOnly({ title: "Tamil Nadu plans fully funded overseas study scholarship", deadline: null, source: "Google News · fully funded" }), true);
+  assert.equal(isNewsOnly({ title: "Call for applications: Google PhD Fellowship", deadline: null, source: "Google News · fellowships" }), false);
+});

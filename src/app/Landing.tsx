@@ -26,7 +26,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
                   Sign in
                 </Link>
                 <Link href="/sign-in" className="btn primary">
-                  Start free
+                  Start
                 </Link>
               </>
             )}
@@ -46,9 +46,9 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.1 }}
         >
-          Find your next opportunity.
+          ChatGPT waits for you to ask.
           <br />
-          <span style={{ color: "rgba(255,255,255,0.7)" }}>Automatically.</span>
+          <span style={{ color: "rgba(255,255,255,0.7)" }}>Qadam comes to you.</span>
         </motion.h1>
 
         <motion.p
@@ -56,7 +56,8 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Qadam sweeps live scholarship and fellowship feeds every day, checks your eligibility with transparent rules, and gives you a dated plan for each fit, so you can write a strong application yourself. Because opportunity shouldn't require scrolling.
+          Your scholarship agent for Pakistan. Every morning it finds what you qualify for, reminds you before deadlines,
+          and catches the fake “pay Rs 3,000 on JazzCash” posts before you lose money. In Urdu, Roman Urdu, Punjabi or English. Set up in 4 taps.
         </motion.p>
 
         <motion.div
@@ -73,6 +74,39 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           </Link>
         </motion.div>
       </motion.section>
+
+      {/* Why not just ChatGPT? */}
+      <section className="wrap why-qadam" aria-label="Why Qadam">
+        <h2>Why not just ChatGPT?</h2>
+        <div className="why-grid">
+          {[
+            { icon: "📲", title: "It messages you first", body: "A new match or a deadline in 7 days? Qadam emails you in your language (or sends a WhatsApp, where that's switched on). You don't have to remember to ask." },
+            { icon: "🛡️", title: "It catches scams", body: "Forward any Instagram or WhatsApp post. Qadam checks the fee, the link and Google, then tells you: real, or a scam. Every scam a student finds warns everyone." },
+            { icon: "🇵🇰", title: "It knows Pakistan", body: "Today's live listings with real deadlines, HEC and domicile rules, and your CGPA. A rules engine decides “you qualify”, so it never guesses." },
+          ].map((c, i) => (
+            <motion.div key={c.title} className="why-card" initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.45, delay: i * 0.08 }}>
+              <div className="why-icon">{c.icon}</div>
+              <h3>{c.title}</h3>
+              <p>{c.body}</p>
+            </motion.div>
+          ))}
+        </div>
+        <table className="vs-table">
+          <thead><tr><th /><th>ChatGPT</th><th>Qadam</th></tr></thead>
+          <tbody>
+            {[
+              ["Who starts?", "You ask, every time", "It finds and tells you"],
+              ["Deadlines", "Often out of date", "Live, checked daily"],
+              ["“Do I qualify?”", "Can guess wrong", "Rule-checked vs your profile"],
+              ["Scam posts", "No warning", "Fact-checked + community alerts"],
+              ["Remembers you", "Starts over", "Tracks every application"],
+              ["Reaches you", "Only in the app", "Email (+ WhatsApp)"],
+            ].map(([k, a, b]) => (
+              <tr key={k}><th>{k}</th><td>{a}</td><td><b>✓ {b}</b></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
 
       {/* Line divider */}
       <div className="line-divider" />
@@ -284,7 +318,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
       {/* Footer */}
       <footer style={{ borderTop: "1px solid #d9d9d9", padding: "40px 24px", textAlign: "center", color: "#999999", fontSize: "13px" }}>
-        <p>Qadam · Built for the DevFest Builtathon to win hackathons</p>
+        <p>Qadam · Built with Google Gemini for the Google DevFest Builtathon 2026</p>
       </footer>
     </main>
   );

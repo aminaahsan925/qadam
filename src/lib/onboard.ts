@@ -63,6 +63,26 @@ const TURN_SCHEMA = {
 /** Talk about money/fees in English, Roman Urdu, Urdu or Punjabi. */
 const MONEY_TALK = /\b(fees?|afford|money|financial|financially|income|salary|loan|scholarship money|paise|paisay|paisa|kharcha|kharch|tankhwah|tankha|garib|ghareeb|mehngi|mushkil|need[- ]based)\b|فیس|پیسے|پیسہ|خرچ|تنخواہ|مالی|غریب|مشکل|اوکھا|اوکھی/i;
 
+const GOAL_TALK = /\b(masters?|master'?s|ms|mphil|phd|bachelors?|internships?|scholarships?|fellowships?|hackathons?|job|career|abroad|study in|padhna|parhna)\b|ماسٹرز|اسکالرشپ|انٹرنشپ|نوکری|باہر/i;
+const WANT = /\b(want|wanna|plan|planning|hope|dream|goal|aim|chahta|chahti|chahte|chahiye|karna|krna|irada|khwab)\b|چاہتا|چاہتی|چاہتے|خواب|ارادہ/i;
+const MONEY = /\b(fees?|afford|money|paise|paisay|paisa|kharcha|kharch|tankhwah|tankha|income|salary|loan)\b|فیس|پیسے|پیسہ|خرچ|تنخواہ|آمدنی/i;
+const HARD = /\b(mushkil|muskil|kam|hard|difficult|tight|can'?t|cannot|nahi|nahin|garib|ghareeb|struggle|struggling)\b|مشکل|کم|نہیں|غریب|اوکھا|اوکھی/i;
+const EASY = /\b(no problem|not a problem|koi masla nahi|can afford|afford kar sakt|don'?t need|zaroorat nahi)\b/i;
+
+/** "Germany mein AI ka masters karna chahti hoon" → that sentence, as the goal. */
+export function goalFrom(text: string): string | undefined {
+  const sentence = text.split(/(?<=[.!?۔])\s+|\n/).find((x) => GOAL_TALK.test(x) && WANT.test(x));
+  return sentence ? sentence.trim().replace(/[.۔]$/, "").slice(0, 200) : undefined;
+}
+
+/** "abu ki tankhwah kam hai, fees bohat mushkil hai" → true. Only clear statements count. */
+export function needFrom(text: string): boolean | undefined {
+  const sentences = text.split(/(?<=[.!?۔])\s+|\n/).filter((x) => MONEY.test(x));
+  if (sentences.some((x) => EASY.test(x))) return false;
+  if (sentences.some((x) => HARD.test(x))) return true;
+  return undefined;
+}
+
 const PERSONA = `You are Qadam (قدم, "step"), a warm, wise counsellor for Pakistani students — like a caring older sibling who has been through scholarship and internship applications. Many students you talk to are first-generation, from small cities, worried about money or family expectations, or unsure their English is good enough. Make them feel heard and capable. Be genuine and specific, never preachy, never over-the-top, never promise outcomes.`;
 
 function sanitizeLevel(v: unknown): Level | undefined {
@@ -203,7 +223,8 @@ export async function onboardTurn(input: {
     timeoutMs: 15_000,
     fetchImpl: input.fetchImpl,
   });
-  let { data, model } = await call("fast");
+  // A malformed or failed fast answer gets one try on the stronger tier before the student sees an error.
+  let { data, model } = await call("fast").catch(() => call("quality"));
   const replyLang = (["en", "ur", "roman", "pa"] as const).find((l) => l === data.language) ?? preferred;
   if (data.reply && hasForeignScript(data.reply, replyLang)) {
     // The fast model occasionally slips letters from another script into Punjabi/Urdu; ask the stronger one.
@@ -219,6 +240,15 @@ export async function onboardTurn(input: {
     const said = /\b(?:c?gpa)\b\D{0,12}(\d(?:[.,]\d{1,2})?)|(\d{2})\s?(?:%|percent|fesad|فیصد)/i.exec(transcript);
     const cgpa = said ? sanitizePatch({ cgpa: said[1] ?? said[2] }).cgpa : undefined;
     if (cgpa !== undefined) patch.cgpa = cgpa;
+  }
+  // Backstops for what a struggling model most often misses, so the student is never asked twice.
+  if (patch.goals === undefined && !input.profile.goals) {
+    const goal = goalFrom(transcript);
+    if (goal) patch.goals = goal;
+  }
+  if (patch.financialNeed === undefined && input.profile.financialNeed === undefined) {
+    const need = needFrom(transcript);
+    if (need !== undefined) patch.financialNeed = need;
   }
   const profile = mergeProfile(input.profile, patch);
   const language = (["en", "ur", "roman", "pa"] as const).find((l) => l === data.language) ?? detectLang(transcript, preferred);

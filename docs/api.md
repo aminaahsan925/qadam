@@ -22,6 +22,19 @@ returns `401` without one. Rate-limited endpoints return `429` with `Retry-After
 | POST | `/api/voice/transcribe` | `{ audio: { data } }` (base64 WAV) | `{ text, language }` | 30 / min |
 | POST | `/api/tts` | `{ text }` | `audio/wav` (header `x-qadam-tts: hit|miss`); `502 {fallback:true}` → browser voice | 30 / min |
 
+## The agent
+
+| Method | Path | Body | Returns | Limit |
+|---|---|---|---|---|
+| POST | `/api/agent` | `{ messages: [{ role, content }], attachment?: { mimeType, data, name? } }` (PNG/JPG/WEBP/HEIC/PDF, base64) | **NDJSON stream** of events: `step` (`id, tool, label, status: running\|done\|failed, detail`), `card` (`kind: opportunities\|trust\|plan`), `reply` (`text`), `done` (`model, steps, ms`), `error` | 12 / min |
+| POST | `/api/verify` | `{ title, org?, applyUrl?, deadline?, amount?, postText?, id? }` | **NDJSON stream**: `step` events, then `{ type: "result", check: { verdict: verified\|likely_real\|unverified\|suspicious\|fake, score, summary, signals[], sources[], officialUrl?, officialDeadline?, steps[] } }` | 10 / min |
+| POST | `/api/agent/daily` | — | Runs the student's daily agent now: `{ acted[], message, sent[] }` | 3 / 10 min |
+
+The agent's 14 tools: `search_opportunities`, `check_eligibility`, `get_opportunity_details`,
+`read_post`, `verify_opportunity`, `make_plan`, `draft_statement`, `review_document`,
+`set_reminders` (only after the student agrees), `mark_application`, `update_profile`,
+`remember`, `web_search` (Google Search grounding), `open_web_page` (SSRF-safe).
+
 ## Opportunities
 
 | Method | Path | Body / query | Returns | Limit |
@@ -43,7 +56,7 @@ returns `401` without one. Rate-limited endpoints return `429` with `Retry-After
 | GET | `/api/autoapply` | — | The student's queue (prepared / submitted) | — |
 | POST | `/api/autoapply` | `{ action: "mark", id, status: "prepared"\|"submitted"\|"snoozed" }` | Updated queue | — |
 | POST | `/api/rehearse` | `{ action: "start", oppId }` or `{ action: "score", oppId, question, answer }` | Questions, or a scored answer | 30 / min |
-| POST | `/api/chat` | `{ messages: [{ role, content }] }` | Streamed text (header `x-qadam-model`) | 20 / min |
+| POST | `/api/chat` | `{ messages: [{ role, content }] }` | Streamed text (header `x-qadam-model`); the plain advisor, kept for API clients. The app uses `/api/agent` | 20 / min |
 
 ## Reminders
 
@@ -61,4 +74,4 @@ returns `401` without one. Rate-limited endpoints return `429` with `Retry-After
 |---|---|---|
 | GET | `/api/health` **public** | `{ status, version, checks[], sources[], lastSweep }`. Raw error detail only for signed-in users |
 | GET | `/api/health/gemini` | Forces a fresh Gemini ping |
-| GET | `/api/cron` | Daily sweep + reminders. Requires `Authorization: Bearer $CRON_SECRET` when that variable is set |
+| GET | `/api/cron` | Daily sweep, then every student's daily agent, then reminders. Requires `Authorization: Bearer $CRON_SECRET` when that variable is set |

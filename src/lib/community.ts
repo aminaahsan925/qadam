@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Opportunity } from "./types.ts";
-import { kvGet, kvHGet, kvHGetAll, kvHSet, kvHDel, kvSAdd, kvSMembers, kvDel } from "./kv.ts";
+import { kvGet, kvSet, kvHGet, kvHGetAll, kvHSet, kvHDel, kvSAdd, kvSMembers, kvDel } from "./kv.ts";
 import { titleTokens, sameStory } from "./extractor.ts";
 import { authSecret } from "./seal.ts";
 
@@ -36,6 +36,8 @@ export interface SharedRecord {
   reports?: number;
   reviewedAt?: string;
   reviewedBy?: string;
+  /** The fact-checker's verdict; suspicious or fake posts are kept out of everyone's feed. */
+  trust?: { verdict: string; score: number; at: string };
 }
 
 /** Keyed hash of an address: counts a student once without storing who they are. */
@@ -72,9 +74,9 @@ export async function readAllShared(now = new Date()): Promise<SharedRecord[]> {
   return [...byId.values()].filter((r) => live(r, now)).sort((a, b) => Date.parse(b.lastSharedAt) - Date.parse(a.lastSharedAt));
 }
 
-/** What other students see: approved and not reported away. */
+/** What other students see: approved by an admin, not reported away, and not flagged by the fact-checker. */
 export async function readCommunity(now = new Date()): Promise<SharedRecord[]> {
-  return (await readAllShared(now)).filter((r) => r.status === "approved");
+  return (await readAllShared(now)).filter((r) => r.status === "approved" && !(r.trust && UNSAFE.has(r.trust.verdict)));
 }
 
 /**
@@ -125,4 +127,41 @@ export async function moderateShared(id: string, decision: "approve" | "reject" 
   const next: SharedRecord = { ...rec, status, reports: decision === "approve" ? 0 : rec.reports, reviewedAt: now.toISOString(), reviewedBy: personHash(adminEmail) };
   await kvHSet(ITEMS, id, next);
   return next;
+}
+
+/** Record the fact-checker's verdict on a shared post. */
+export async function markTrust(id: string, trust: { verdict: string; score: number }, now = new Date()): Promise<void> {
+  const rec = await kvHGet<SharedRecord>(ITEMS, id);
+  if (!rec) return;
+  await kvHSet(ITEMS, id, { ...rec, trust: { ...trust, at: now.toISOString() } });
+}
+
+export const UNSAFE = new Set(["suspicious", "fake"]);
+/** Fact-checker verdicts that count as confirmed. */
+export const SAFE = new Set(["verified", "likely_real"]);
+
+/* ── Scam shield: every fake or suspicious post a student checks, so the next student is warned. ── */
+const SCAM_KEY = "community:scams";
+export interface ScamRecord { title: string; verdict: string; score: number; at: string; count: number }
+
+export async function readScams(opts: { fresh?: boolean } = {}): Promise<ScamRecord[]> {
+  const items = await kvGet<ScamRecord[]>(SCAM_KEY, opts);
+  return Array.isArray(items) ? items : [];
+}
+
+/** Log an unsafe verdict (same title checked again just bumps its count). Safe verdicts are ignored. */
+export async function recordScam(title: string, check: { verdict: string; score: number }, now = new Date()): Promise<void> {
+  if (!UNSAFE.has(check.verdict) || !title.trim()) return;
+  const items = await readScams({ fresh: true });
+  const key = title.trim().toLowerCase();
+  const hit = items.find((r) => r.title.toLowerCase() === key);
+  if (hit) {
+    hit.count += 1;
+    hit.at = now.toISOString();
+    hit.verdict = check.verdict;
+  } else {
+    items.unshift({ title: title.trim().slice(0, 140), verdict: check.verdict, score: check.score, at: now.toISOString(), count: 1 });
+  }
+  const cutoff = now.getTime() - KEEP_DAYS * 86_400_000;
+  await kvSet(SCAM_KEY, items.filter((r) => Date.parse(r.at) >= cutoff).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 100));
 }

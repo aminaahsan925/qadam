@@ -57,7 +57,7 @@ export default function Palette() {
       }));
       const actionRows: Row[] = [
         { id: "pull", title: "Pull new opportunities now", org: "Agent · discovery", type: "action", kind: "action", action: async () => { await fetch("/api/discover", { method: "POST" }); router.refresh(); setOpen(false); } },
-        { id: "autoapply", title: "Prepare plans for every confirmed match", org: "Agent · prepare", type: "action", kind: "action", action: async () => { await fetch("/api/autoapply", { method: "POST" }); router.refresh(); setOpen(false); } },
+        { id: "autoapply", title: "Add my strong matches to My applications", org: "Agent · applications", type: "action", kind: "action", action: async () => { await fetch("/api/autoapply", { method: "POST" }); setOpen(false); router.push("/applications"); } },
         { id: "profile", title: "Edit your profile", org: "Navigate", type: "action", kind: "action", action: () => { router.push("/profile"); setOpen(false); } },
         { id: "feed", title: "Open the feed", org: "Navigate", type: "action", kind: "action", action: () => { router.push("/"); setOpen(false); } },
       ];

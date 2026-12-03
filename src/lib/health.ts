@@ -1,7 +1,7 @@
 import { kvGet, kvProbe, kvSet, storageBackend } from "./kv.ts";
 import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
-import { geminiPing, geminiKey } from "./gemini.ts";
+import { geminiPing, geminiKey, SEARCH_STATUS_KEY, type SearchStatus } from "./gemini.ts";
 import { usingDevSecret } from "./seal.ts";
 import { emailConfigured, whatsappConfigured } from "./notify.ts";
 
@@ -36,13 +36,15 @@ type Ping = { at: number; value: Awaited<ReturnType<typeof geminiPing>> };
 const PING_KEY = "health:gemini-ping";
 
 /**
- * A real Gemini call, shared by every instance through storage: at most one
- * every 5 minutes, and a forced re-check at most once a minute, whoever asks.
+ * A real Gemini call, shared by every instance through storage. A good answer is trusted
+ * for 5 minutes; a failure only for 30 s, so one blip doesn't switch Gemini off. A forced
+ * re-check happens at most once a minute, whoever asks.
  */
 export async function cachedPing(force: boolean) {
   const now = Date.now();
   const shared = (await kvGet<Ping>(PING_KEY)) ?? g.__qadamPing ?? null;
-  if (shared && now - shared.at < (force ? 60_000 : 5 * 60_000)) return shared.value;
+  const ttl = force ? 60_000 : shared?.value.ok ? 5 * 60_000 : 30_000;
+  if (shared && now - shared.at < ttl) return shared.value;
   const value = await geminiPing();
   g.__qadamPing = { at: now, value };
   await kvSet(PING_KEY, g.__qadamPing, 5 * 60);
@@ -93,6 +95,18 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
     });
   }
 
+
+  if (ping) {
+    const search = await kvGet<SearchStatus>(SEARCH_STATUS_KEY).catch(() => null);
+    checks.push({
+      id: "search",
+      label: "Google Search (fact-checker)",
+      status: search?.ok ? "ok" : "warn",
+      summary: !search ? "Not used yet: runs when a post is fact-checked" : search.ok ? `Working · ${search.model} · ${search.sources} sources · ${search.at.slice(0, 16).replace("T", " ")} UTC` : `Last search failed (${search.at.slice(0, 16).replace("T", " ")} UTC); fact-checks use the other checks`,
+      detail: search && !search.ok ? search.error : undefined,
+      fix: search && !search.ok ? "Usually the free daily quota for Google Search grounding. It resets every day; enabling billing on the Gemini API key's Google Cloud project removes the limit." : undefined,
+    });
+  }
 
   const google = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   checks.push({
@@ -150,7 +164,7 @@ function geminiFix(error: string, code?: string): string {
   if (/are blocked|API_KEY_SERVICE_BLOCKED|API_KEY_HTTP_REFERRER_BLOCKED|API_KEY_IP_ADDRESS_BLOCKED/i.test(`${code} ${error}`)) return "This key has restrictions that block Gemini. Easiest fix: create a new key at aistudio.google.com/apikey and paste it into Vercel. Or in Google Cloud Console → Credentials → this key → set API restrictions to allow “Generative Language API” and Application restrictions to None.";
   if (/API_KEY_INVALID|not valid/i.test(`${code} ${error}`)) return "The key is wrong or has stray spaces/quotes. Re-copy it from aistudio.google.com into Vercel and redeploy.";
   if (/SERVICE_DISABLED|has not been used|disabled/i.test(`${code} ${error}`)) return "Enable the Generative Language API for the key's Google Cloud project, or create the key from AI Studio.";
-  if (/429|quota|RESOURCE_EXHAUSTED/i.test(`${code} ${error}`)) return "Free-tier rate limit reached. Wait a minute; Qadam falls back to the offline advisor meanwhile.";
+  if (/429|quota|RESOURCE_EXHAUSTED/i.test(`${code} ${error}`)) return "Free-tier limit reached (it allows only about 20 requests a day per model). Turn on billing for the Gemini API key's Google Cloud project to remove the limit; meanwhile Qadam falls back to its offline advisor.";
   if (/location|region|FAILED_PRECONDITION/i.test(`${code} ${error}`)) return "Gemini isn't available for this key's region/project. Create the key in a supported region or enable billing.";
   return "Check the raw error below. Qadam keeps working on the offline advisor and template until Gemini responds.";
 }

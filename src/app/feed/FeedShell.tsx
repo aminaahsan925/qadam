@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/friendly";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -17,6 +18,8 @@ type Match = {
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
+type ScamAlerts = { count: number; latest?: { title: string; verdict: string } };
+const PAGE = 20;
 
 function timeAgo(iso?: string) {
   if (!iso) return "never";
@@ -30,6 +33,11 @@ function timeAgo(iso?: string) {
 }
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function formatWhen(iso: string) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? formatTime(iso) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
@@ -53,7 +61,7 @@ function Topbar({ session }: { session: Session }) {
       <div className="masthead-top">
         <div className="masthead-top-l">
           <span>Vol. I · Edition 001</span>
-          <span className="muted">{today}</span>
+          <span className="muted" suppressHydrationWarning>{today}</span>
         </div>
         <div className="masthead-top-r">
           <span className="live">Agent online</span>
@@ -72,6 +80,7 @@ function Topbar({ session }: { session: Session }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <nav className="nav">
             <Link href="/feed">Feed</Link>
+            <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
           <button className="topbar-user" onClick={signOut} title="Sign out">
@@ -157,11 +166,13 @@ function IntroOverlay({ stats, onDone }: { stats: Stats; onDone: () => void }) {
 }
 
 export default function FeedShell({
-  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded,
+  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded, agentLog = [], scams = { count: 0 },
 }: {
   session: Session; firstName: string; stats: Stats; matches: Match[];
   ineligible: { id: string; title: string; blockers: string[] }[]; runs: Run[];
   queueThreshold: number; queueCount: number; onboarded: boolean;
+  agentLog?: { at: string; text: string; by: "chat" | "daily"; oppId?: string }[];
+  scams?: ScamAlerts;
 }) {
   const router = useRouter();
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -177,11 +188,32 @@ export default function FeedShell({
   const [query, setQuery] = useState("");
   const [preview, setPreview] = useState<Match | null>(null);
   const [showIntro, setShowIntro] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
+
+  async function runMyAgent() {
+    setAgentBusy(true);
+    try {
+      const res = await fetch("/api/agent/daily", { method: "POST" });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "The agent couldn't run.");
+      const sent = (j.sent ?? []).filter((r: { status: string }) => r.status === "sent").map((r: { channel: string }) => r.channel);
+      setToast(j.acted?.length ? `Your agent did ${j.acted.length} thing${j.acted.length === 1 ? "" : "s"}${sent.length ? ` and messaged you on ${sent.join(" + ")}` : ""}.` : "Your agent checked everything: nothing new since its last run.");
+      router.refresh();
+    } catch (e) {
+      setToast(friendlyError(e));
+    }
+    setAgentBusy(false);
+    setTimeout(() => setToast(null), 4500);
+  }
 
   useEffect(() => {
     try {
       const seen = localStorage.getItem(`qadam-intro-${session.email}`);
-      if (!seen) {
+      // On a phone the full-screen intro just hides the feed; skip it there.
+      if (!seen && !window.matchMedia("(max-width: 720px)").matches) {
         setShowIntro(true);
         localStorage.setItem(`qadam-intro-${session.email}`, "1");
       }
@@ -207,6 +239,19 @@ export default function FeedShell({
     }
     return true;
   }), [matches, typeFilter, timeFilter, onlyLive, confirmedOnly, hideApplied, query]);
+  useEffect(() => setLimit(PAGE), [typeFilter, timeFilter, onlyLive, confirmedOnly, hideApplied, query]);
+
+  async function prepareAll() {
+    setPending("prepare");
+    try {
+      const r = await fetch("/api/autoapply", { method: "POST" });
+      const b = await r.json();
+      setToast(b.prepared ? `Added ${b.prepared} to My applications.` : "Your strong matches are already in My applications.");
+      router.push("/applications");
+    } catch (e) { setToast(friendlyError(e)); }
+    setPending(null);
+    setTimeout(() => setToast(null), 4500);
+  }
 
   const types = ["all", "scholarship", "fellowship", "internship", "hackathon", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
 
@@ -239,6 +284,35 @@ export default function FeedShell({
                 The agent swept {stats.sources} feeds and {stats.totalScanned} listings, scored each against your profile,
                 and {stats.prepared > 0 ? `prepared ${stats.prepared} application plan${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Write each one yourself from its plan, then submit on the official site.
               </p>
+            </section>
+
+            <section className="today" aria-label="Today for you">
+              <div className="today-card scam">
+                <div className="today-k">🛡️ Scam shield</div>
+                <div className="today-v">
+                  {scams.count > 0
+                    ? <><b className="num">{scams.count}</b> fake post{scams.count === 1 ? "" : "s"} caught by students</>
+                    : <>Got a WhatsApp forward? Check it before you pay anyone.</>}
+                </div>
+                {scams.latest && <div className="today-s">Latest: “{scams.latest.title}”</div>}
+                <Link href="/check" className="today-a">Check a post →</Link>
+              </div>
+              <div className="today-card agent">
+                <div className="today-k">🤖 Your agent</div>
+                <div className="today-v">{agentLog[0] ? agentLog[0].text : "Works every morning: new matches, plans, deadline nudges."}</div>
+                {agentLog[0] && <div className="today-s" suppressHydrationWarning>{timeAgo(agentLog[0].at)}{agentLog[0].by === "daily" ? " · on its own" : ""}</div>}
+                <button className="today-a" onClick={runMyAgent} disabled={agentBusy}>{agentBusy ? "Working…" : "Run it now →"}</button>
+              </div>
+              <div className="today-card soon">
+                <div className="today-k">⏰ Closing soon</div>
+                <div className="today-v"><b className="num">{stats.closingSoon}</b> of your matches close within 30 days</div>
+                <button className="today-a" onClick={() => setTimeFilter("30")}>Show them →</button>
+              </div>
+              <div className="today-card ask">
+                <div className="today-k">💬 Ask in your language</div>
+                <div className="today-v">“Germany mein fully funded masters dhoondo aur plan bana do”</div>
+                <button className="today-a" onClick={() => window.dispatchEvent(new CustomEvent("qadam:ask"))}>Ask now →</button>
+              </div>
             </section>
 
             <motion.section
@@ -291,7 +365,7 @@ export default function FeedShell({
             <div className="sec">
               <h2>The Feed <span className="mono">· RANKED BY FIT</span></h2>
               <div className="ruled" />
-              <div className="right">Updated {timeAgo(runs[0]?.at)}</div>
+              <div className="right" suppressHydrationWarning>Updated {timeAgo(runs[0]?.at)}</div>
             </div>
 
             {filtered.length === 0 ? (
@@ -301,7 +375,7 @@ export default function FeedShell({
               </div>
             ) : (
               <div className="feed-list">
-                {filtered.map((m, i) => (
+                {filtered.slice(0, limit).map((m, i) => (
                   <motion.article
                     key={m.id}
                     className={`row${m.isLive ? " live" : ""}`}
@@ -350,6 +424,11 @@ export default function FeedShell({
                     </div>
                   </motion.article>
                 ))}
+                {filtered.length > limit && (
+                  <button className="btn show-more" onClick={() => setLimit((l) => l + PAGE)}>
+                    Show {Math.min(PAGE, filtered.length - limit)} more · {filtered.length - limit} left
+                  </button>
+                )}
               </div>
             )}
 
@@ -399,6 +478,9 @@ export default function FeedShell({
                 <RefreshMatches />
                 <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
                 <Link className="btn" href="/reminders">🔔 Deadline reminders</Link>
+                <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
+                  {pending === "prepare" ? "Adding…" : "Add my strong matches to my applications"}
+                </button>
               </div>
             </motion.div>
             <motion.div
@@ -407,6 +489,27 @@ export default function FeedShell({
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.5, delay: 0.26, ease: easeOut }}
             >
+              <h3>Your agent</h3>
+              {agentLog.length === 0 ? (
+                <p className="small muted">Every morning Qadam looks for new matches, prepares your plans and reminds you before deadlines. Ask it anything with <b>Ask Qadam</b>.</p>
+              ) : (
+                <ul className="timeline-mini agent-log">
+                  {agentLog.map((a) => (
+                    <li key={a.at + a.text}>
+                      <time suppressHydrationWarning>{formatWhen(a.at)}</time>
+                      <span>{a.oppId ? <Link href={`/opportunity/${encodeURIComponent(a.oppId)}`}>{a.text}</Link> : a.text}{a.by === "daily" && <span className="muted"> · on its own</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button className="btn sm" style={{ marginTop: 10 }} onClick={runMyAgent} disabled={agentBusy}>{agentBusy ? "Agent working…" : "Run my agent now"}</button>
+            </motion.div>
+            <motion.div
+              className="panel"
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.3, ease: easeOut }}
+            >
               <h3>Activity</h3>
               {runs.length === 0 ? (
                 <p className="small muted">No runs yet. Press ⌘K → "Pull new opportunities now".</p>
@@ -414,7 +517,7 @@ export default function FeedShell({
                 <ul className="timeline-mini">
                   {runs.map((r) => (
                     <li key={r.at}>
-                      <time>{formatTime(r.at)}</time>
+                      <time suppressHydrationWarning>{formatTime(r.at)}</time>
                       <span>
                         {r.found > 0 ? `Discovered ${r.found} new opportunit${r.found === 1 ? "y" : "ies"}` : "Sweep completed, no new items"}
                         {r.errors > 0 && <span className="muted"> · {r.errors} source(s) unreachable</span>}
@@ -480,6 +583,20 @@ export default function FeedShell({
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              className="toast"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.2 }}
+              role="status"
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </motion.main>
     </>
   );

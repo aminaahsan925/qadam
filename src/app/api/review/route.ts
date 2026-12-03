@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { friendlyError } from "@/lib/friendly";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 import { allOpportunities } from "@/lib/discovery";
 import { currentSession } from "@/lib/auth";
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
     return NextResponse.json(review);
   } catch (e) {
     if (e instanceof GeminiError) log.error("review.gemini", e);
-    const msg = e instanceof GeminiError ? explainGeminiError(e) : (e as Error).message;
+    const msg = e instanceof GeminiError ? explainGeminiError(e) : friendlyError(e);
     return NextResponse.json({ error: msg }, { status: e instanceof GeminiError ? 502 : 400 });
   }
 }
