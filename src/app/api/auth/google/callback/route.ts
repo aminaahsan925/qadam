@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reserveForGoogle } from "@/lib/accounts";
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, makeSession, encodeSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +66,7 @@ export async function GET(req: Request) {
     const info = (await infoRes.json()) as { email?: string; name?: string; given_name?: string };
     if (!info.email) return fail("google_userinfo");
 
+    await reserveForGoogle(info.email, info.name || info.email.split("@")[0]).catch(() => {});
     const session = makeSession(info.email, info.name || info.given_name || info.email.split("@")[0], "google");
     const res = NextResponse.redirect(`${origin}/onboarding`);
     res.cookies.set(SESSION_COOKIE, encodeSession(session), SESSION_COOKIE_OPTIONS);
