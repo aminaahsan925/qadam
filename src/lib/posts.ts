@@ -261,7 +261,9 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
   }
   if (!data.isOpportunity) {
     const reason = String(data.notOpportunityReason ?? "").trim() || "This post doesn't describe something you can apply to.";
-    return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini" };
+    // Keep the words: a post Gemini calls a scam still goes to the fact-checker.
+    const postText = [String(data.title ?? "").slice(0, 160), String(data.postText ?? "").slice(0, 2000), text.slice(0, 2000)].filter(Boolean).join("\n");
+    return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini", postText: postText || undefined };
   }
   const opp = toOpportunity(data, url, now);
   const m = matchOpportunity(profile, opp, now);
