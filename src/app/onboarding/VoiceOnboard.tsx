@@ -11,11 +11,16 @@ type Mode = "talk" | "cv" | "type";
 interface Bubble { role: "student" | "qadam"; text: string; pending?: boolean }
 
 const ease = [0.22, 1, 0.36, 1] as const;
-const MAX_SECONDS = 40;
-/** Loudness above this counts as speech; this long a pause after speech ends the turn. */
-const SPEECH_LEVEL = 0.16;
-const END_OF_TURN_MS = 1100;
-const NO_SPEECH_GIVE_UP_S = 9;
+const MAX_SECONDS = 60;
+/**
+ * Turn-taking. Students pause to think (often in their second language), so a turn ends only
+ * after a real pause, and only once they've actually said something. The speech threshold adapts
+ * to the room: it's learned from the first half-second of background noise.
+ */
+const MIN_SPEECH_LEVEL = 0.1;
+const END_OF_TURN_MS = 2400;
+const MIN_SPEECH_MS = 700;
+const NO_SPEECH_GIVE_UP_S = 12;
 
 const START_COPY: Record<Lang, { title: string; sub: string; talk: [string, string]; cv: [string, string]; type: [string, string] }> = {
   en: { title: "Salam! I'm Qadam.", sub: "Your counsellor for scholarships, internships and hackathons. How would you like to start?", talk: ["Talk to me", "Speak in any language"], cv: ["Upload my CV", "PDF or a photo"], type: ["I'll type", "Write it out"] },
@@ -50,6 +55,8 @@ export default function VoiceOnboard({ name }: { name: string }) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>(Array(24).fill(0.08));
+  /** 1 while talking, counts down to 0 during a pause; at 0 the answer is sent. */
+  const [pauseLeft, setPauseLeft] = useState(1);
   const [voiceOn, setVoiceOn] = useState(true);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,19 +77,27 @@ export default function VoiceOnboard({ name }: { name: string }) {
     if (!recording) return;
     let raf = 0;
     const t0 = Date.now();
-    let heard = false;
+    let last = t0;
+    let floor = 0;
+    let spokenMs = 0;
     let lastLoud = t0;
     const tick = () => {
       const now = Date.now();
+      const dt = now - last;
+      last = now;
       const s = (now - t0) / 1000;
       setSeconds(s);
       const lv = recorder.current?.level() ?? 0;
       setLevels((cur) => [...cur.slice(1), Math.max(0.08, lv)]);
-      if (lv > SPEECH_LEVEL) {
-        heard = true;
+      if (now - t0 < 500) floor = Math.max(floor, lv); // background noise of the room
+      const threshold = Math.min(0.5, Math.max(MIN_SPEECH_LEVEL, floor * 1.8 + 0.05));
+      if (lv > threshold) {
+        spokenMs += dt;
         lastLoud = now;
       }
-      if (s >= MAX_SECONDS || (heard && s > 0.8 && now - lastLoud > END_OF_TURN_MS)) void stopAndSend();
+      const heard = spokenMs >= MIN_SPEECH_MS;
+      setPauseLeft(heard ? Math.max(0, 1 - (now - lastLoud) / END_OF_TURN_MS) : 1);
+      if (s >= MAX_SECONDS || (heard && now - lastLoud > END_OF_TURN_MS)) void stopAndSend();
       else if (!heard && s > NO_SPEECH_GIVE_UP_S) giveUpListening();
       else raf = requestAnimationFrame(tick);
     };
@@ -305,7 +320,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
               {!done && (handsFree || recording || busy || speaking) && (
                 <div className={`vo-status ${recording ? "listening" : busy ? "thinking" : speaking ? "speaking" : "idle"}`} aria-live="polite">
                   <span className="vo-status-dot" />
-                  {recording ? "Listening… just talk, I'll answer when you pause" : busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking — tap the mic to interrupt" : "Tap the mic to talk"}
+                  {recording ? "Listening… take your time. Tap Done ✓ when you've finished" : busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking — tap the mic to interrupt" : "Tap the mic to talk"}
                 </div>
               )}
 
@@ -317,7 +332,9 @@ export default function VoiceOnboard({ name }: { name: string }) {
                 {recording ? (
                   <div className="vo-wave" aria-live="polite">
                     {levels.map((l, i) => <span key={i} style={{ transform: `scaleY(${l})` }} />)}
-                    <span className="vo-time">{Math.floor(seconds)}s · pause to send</span>
+                    <span className="vo-time">{pauseLeft < 0.98 ? "sending when you stay quiet…" : `${Math.floor(seconds)}s · take your time`}</span>
+                    {pauseLeft < 0.98 && <span className="vo-pause" style={{ transform: `scaleX(${pauseLeft})` }} aria-hidden />}
+                    <button type="button" className="btn primary sm vo-done-btn" onClick={() => void stopAndSend()}>Done ✓</button>
                   </div>
                 ) : (
                   <form className="vo-form" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (t && !busy) { setDraft(""); void send({ text: t }, t); } }}>

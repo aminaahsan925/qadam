@@ -8,6 +8,17 @@
 
 **Live:** https://qadam-five-hazel.vercel.app · **Status:** [/health](https://qadam-five-hazel.vercel.app/health) · Built for the **Google DevFest Builtathon** with **Google Gemini**.
 
+## Why not just ask ChatGPT?
+
+| | ChatGPT | Qadam |
+|---|---|---|
+| **Who starts?** | You ask, every time | It finds matches and **messages you first** (WhatsApp / email) |
+| **Deadlines** | Often out of date | Today's live listings, swept daily |
+| **"Do I qualify?"** | Can guess wrong | A rules engine checks your CGPA, degree, domicile |
+| **Scam posts** | No warning | Fact-checked with Google; every scam one student finds warns everyone (**scam shield**) |
+| **Remembers you** | Starts over | Tracks every application and plan |
+| **Setup** | A long prompt | 4 taps, in Urdu, Roman Urdu, Punjabi or English |
+
 ## The problem
 
 - Opportunities reach Pakistani students as **social posts and forwards**, not official lists: scattered, in English, often closed, sometimes fake.
@@ -27,7 +38,7 @@
 
 | | Feature | Powered by |
 |---|---|---|
-| 🎙️ | **Voice-first onboarding** in Urdu, Punjabi, Roman Urdu or English (or mixed). Hands-free: Qadam listens, fills the profile live, replies with empathy **out loud**, and listens again. Or upload a CV, or type. | Gemini (speech, PDFs, images) + Gemini TTS |
+| ⚡ | **4-tap onboarding** (about 30 seconds) on a phone, then an instant reveal: how many opportunities you qualify for, how many are fully funded, what closes this month. Or **talk** in Urdu, Punjabi, Roman Urdu or English: Qadam listens patiently (no cutting in), fills the profile live and replies **out loud**. Or upload a CV. | Gemini (speech, PDFs, images) + Gemini TTS |
 | 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language, **plus a live fact-check: real, suspicious or fake, with Google sources**. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + Google Search + rules |
 | 👥 | **Community feed.** Every checked post reaches every other student it fits. | — |
 | 🔎 | **Live discovery** from 8 sources daily, de-duplicated and ranked by a **deterministic matcher** that explains every score. | Rules (no AI guessing) |

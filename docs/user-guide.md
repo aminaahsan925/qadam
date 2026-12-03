@@ -10,19 +10,34 @@ Live app: **https://qadam-five-hazel.vercel.app**
 Open the app → **Sign in** → **Continue with email** (or Google, if enabled).
 New students go straight to onboarding.
 
-## 2. Tell Qadam about yourself (about 2 minutes)
+## 2. Tell Qadam about yourself (4 taps, about 30 seconds)
 
-Pick your language, then pick one way:
+Pick your language (English, Roman Urdu, اردو, Punjabi), then tap through four short screens:
+
+1. **What you study**: degree level and field.
+2. **Your CGPA and graduation year**: a slider (switch to % if your marks are in percent).
+3. **Your city.**
+4. **What you want** (scholarships, internships, hackathons…) and **whether fees are hard to pay**.
+   Qadam never guesses this; it asks.
+
+Qadam then shows how many opportunities you qualify for, how many are fully funded and how many
+close this month. Press **Show me →** to open your feed, or **📲 WhatsApp alerts** to get messages.
+
+Prefer talking? On the first screen, tap **Rather talk? 🎤** or **Fill from my CV 📄**:
 
 | Option | What happens |
 |---|---|
-| **Talk** | Qadam greets you out loud and starts listening. Speak naturally and pause when you're done; Qadam answers out loud and listens again, with no buttons. Tap the mic to interrupt it. |
+| **Talk** | Qadam greets you out loud and listens. Take your time: it waits through pauses and shows a small countdown bar before it replies. Tap **Done ✓** when you've finished speaking. Tap the mic to interrupt it. |
 | **Upload CV** | PDF or a photo of your CV. Qadam fills your profile from it, then asks only what's missing. |
 | **Type** | Chat in any language. You can attach your CV at any time with the 📄 button. |
 
-The **Your profile** card on the right fills in as you talk. Qadam never guesses whether
-you need financial support; it asks. When the card is complete, press
-**Find my opportunities →**.
+## On your phone
+
+Qadam is built for phones. Use the tab bar at the bottom: **Feed**, **Check post** (paste or share
+a WhatsApp/Instagram post to check if it's a scam), **Ask** (the agent), **Alerts** and **Me**.
+The **Today for you** cards at the top of the feed swipe sideways: the scam shield, what your agent did,
+and what closes soon. The feed shows 20 matches at a time; tap **Show more** for the rest.
+Install it like an app: Chrome menu → **Install app** (or **Add to Home screen**).
 
 ## 3. Your feed
 

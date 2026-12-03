@@ -10,6 +10,7 @@ import { profileFor } from "@/lib/profile";
 import FeedShell from "./FeedShell";
 import { readMemory } from "@/lib/agent/memory";
 import { runDailyAgent } from "@/lib/agent/daily";
+import { readScams } from "@/lib/community";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -79,6 +80,8 @@ export default async function FeedPage() {
     });
   }
   const agentLog = memory.actions.slice(-6).reverse().map((a) => ({ at: a.at, text: a.text, by: a.by, oppId: a.oppId }));
+  const scamLog = await readScams().catch(() => []);
+  const scams = { count: scamLog.reduce((n, r) => n + r.count, 0), latest: scamLog[0] ? { title: scamLog[0].title, verdict: scamLog[0].verdict } : undefined };
   const runs = discoveryState.runs.slice(0, 6).map((r) => ({ at: r.at, found: r.found, errors: r.errors.length }));
 
   return (
@@ -93,6 +96,7 @@ export default async function FeedPage() {
       queueCount={queue.records.length}
       onboarded={record.own}
       agentLog={agentLog}
+      scams={scams}
     />
   );
 }

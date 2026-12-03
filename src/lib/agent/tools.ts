@@ -4,7 +4,7 @@ import type { Lang } from "../language.ts";
 import { rankFeed, matchOpportunity } from "../matcher.ts";
 import { titleTokens, sameStory } from "../extractor.ts";
 import { analyzePost, fetchPageText } from "../posts.ts";
-import { addShared } from "../community.ts";
+import { addShared, recordScam } from "../community.ts";
 import { makePlan } from "../prepare.ts";
 import { writeStatement } from "../writer.ts";
 import { reviewDocument, type DocType } from "../review.ts";
@@ -169,6 +169,7 @@ export const TOOLS: Tool[] = [
         onStep: (s) => ctx.emit({ type: "step", id: `verify-${run}-${s.id}`, tool: "verify_opportunity", label: `   ${s.label}`, status: s.status === "failed" ? "failed" : "done", detail: s.detail }),
       });
       ctx.emit({ type: "card", kind: "trust", title: opp.title, check });
+      await recordScam(opp.title, check, ctx.now).catch(() => {});
       await log(ctx, "verify", `Fact-checked “${opp.title}”: ${check.verdict.replace("_", " ")}`, known?.id);
       return { detail: `${check.verdict.replace("_", " ")} · ${check.score}/100`, result: { verdict: check.verdict, score: check.score, summary: check.summary, signals: check.signals.map((s) => `${s.kind}: ${s.text}`), officialUrl: check.officialUrl, officialDeadline: check.officialDeadline, closed: check.closed } };
     },
