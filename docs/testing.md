@@ -11,11 +11,11 @@ npm test          # node --test, no keys or network needed
 npm run typecheck
 ```
 
-64 tests in `tests/`:
+66 tests in `tests/`:
 
 | File | Covers |
 |---|---|
-| `discovery.test.ts` | Real RSS fixtures from every source: parsing, deadlines in 6 date formats, listicle/news/other-nationality filtering, fuzzy de-duplication, retry on 429/5xx, bot-wall detection |
+| `discovery.test.ts` | Real RSS fixtures from every source: parsing, deadlines in 6 date formats, listicle/news/other-nationality filtering (incl. "to Bangladeshi students", "Southern Africans", Indian states), news with no deadline or call to apply dropped, fuzzy de-duplication, retry on 429/5xx, bot-wall detection |
 | `matcher.test.ts` | Eligibility paths (degree, CGPA, country, need), Pakistani domicile rules, scores and reasons, sparse-data discount for live listings |
 | `multilingual.test.ts` | Language detection (Urdu, Punjabi, Roman Urdu, English), script-purity retry, onboarding extraction, "never guess fee need", fallbacks when Gemini is blocked |
 | `gemini.test.ts` | Model fallback on 404/429/5xx/timeouts, hedged requests, key-problem circuit breaker, TTS WAV encoding |
@@ -23,7 +23,7 @@ npm run typecheck
 | `autoapply.test.ts` | Application queue, thresholds, submitted tracking, zip of packs |
 | `drafter.test.ts`, `documents.test.ts` | Statements built only from the student's facts; PDF and DOCX output |
 | `reminders.test.ts` | Phone normalisation, digests at exactly 7/3/1 days, submitted items stop reminding, 4 languages, signed unsubscribe, **double opt-in email**, test accounts never messaged, Brevo + WhatsApp payloads |
-| `agent-loop.test.ts` | The agent loop with a scripted Gemini: tools chosen step by step and run in parallel, **thought signatures echoed back on the same model**, tool errors returned to the model, offline fallback; posts always fact-checked; plan made when asked; fact-checker verdicts (fee scam → fake, official programme → verified), Google News fallback; daily agent acts once per match and messages only confirmed, opted-in students |
+| `agent-loop.test.ts` | The agent loop with a scripted Gemini: tools chosen step by step and run in parallel, **thought signatures echoed back on the same model**, tool errors returned to the model, offline fallback; posts always fact-checked; plan made when asked; fact-checker verdicts (fee scam → fake, official programme → verified, **a made-up post with a dead link or no independent proof is never rated real**), Google News fallback; daily agent acts once per match and messages only confirmed, opted-in students |
 | `storage.test.ts` | Two serverless instances sharing Upstash: a queue rebuild can't undo another instance's "I submitted it"; contact changes are seen immediately |
 
 ## End-to-end suite
@@ -45,12 +45,14 @@ All accounts it creates use `@example.com`, which Qadam never messages.
 
 | Section | What it proves |
 |---|---|
+| Sign-in security | Account needs a password; no password or a wrong one is refused; an email can't be registered twice; the browser can't claim a Google sign-in; **Try the demo** opens a sample feed |
+| Quick start on a phone | 4-tap onboarding on an iPhone-size screen, profile saved, feed fits the screen, 20 cards per page, tab bar, Today strip, **Ask** opens the agent, **My applications**: add matches, mark one submitted |
 | Public pages and security | Landing, `/health`, PWA share target and service worker; 12 endpoints refuse anonymous calls; a forged session cookie is rejected; forged unsubscribe/confirmation links are refused |
-| Voice onboarding | Qadam greets, **listens by itself**, detects the end of speech on a pause, transcribes, fills the profile, replies and **listens again with no taps** |
+| Voice onboarding | Opened from "Rather talk?"; Qadam greets, **listens by itself**, detects the end of speech on a pause, transcribes, fills the profile, replies and **listens again with no taps** |
 | CV and typed onboarding | CV PDF read into the profile, fee need never guessed, Roman Urdu conversation completes, profile persisted |
 | Feed and agent crew | Personal greeting, ranked feed with live listings, reasons on every score, "Pull new" sweeps 8 sources, all six agents complete, packs download as a zip |
 | Opportunity | Dated preparation plan (tickable), statement, PDF and DOCX packs, **document review** with quoted edits, apply checklist with copy-ready answers, **Copy** puts the exact value on the clipboard, "I submitted it", interview rehearsal scored, **Submitted** badge on the feed |
-| Check a post | Pasted text → verdict in Roman Urdu; **a fee scam is fact-checked and flagged**, with no "Prepare me fully"; an official programme is rated real; **Google search** (grounding or Google News) returns sources; Instagram screenshot read and judged; shared post appears in the community feed |
+| Check a post | Pasted text → verdict in Roman Urdu; **a fee scam is fact-checked and flagged**, with no "Prepare me fully"; an official programme is rated real; **Google search** (grounding or Google News) returns sources; Instagram screenshot read and judged; **a made-up post with a dead link is not rated real** and the dead link is shown as a warning; no backend errors leak into the steps; **an unverified shared post stays out of other students' feeds** |
 | Qadam agent | The agent chooses and runs tools on its own; prepares a plan when asked; the console shows its steps live; a scam pasted in chat gets a warning card; the daily agent acts and logs on the feed |
 | Advisor chat and speech | Chat answers from the student's matches; Gemini TTS returns audio |
 | Reminders | Preview of email + WhatsApp, consent required, invalid number refused, number normalised, test send reports each channel |
