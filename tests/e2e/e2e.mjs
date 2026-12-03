@@ -58,6 +58,12 @@ async function signUp(page, name, who) {
   await page.waitForURL("**/onboarding", { timeout: 30_000 });
 }
 
+/** Onboarding opens on the 4-tap quick start; voice and CV sit one tap behind it. */
+async function toAdvanced(page) {
+  await page.waitForSelector(".qs-alt button, .vo-start, .onboard-input", { timeout: 20_000 });
+  if (await page.locator(".qs-alt button").count()) await page.locator(".qs-alt button").first().click();
+}
+
 const AYESHA = {
   name: "Ayesha Khan", level: "bachelor", field: "Software Engineering", cgpa: 3.55, gradYear: 2026, city: "Multan", country: "Pakistan",
   skills: "python,flutter,firebase,sql", languages: "English,Urdu", achievements: "Built KisanMandi, a Flutter app used by 1,200 farmers",
@@ -123,6 +129,43 @@ await section_("Public pages and security", async () => {
   await ctx.close();
 });
 
+// ───────────────────────────────────────────────────────── 1b. Quick start on a phone
+await section_("Quick start on a phone", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], timezoneId: "Asia/Karachi" });
+  const page = await ctx.newPage(); watch(page); current = page;
+  await signUp(page, "Sana Malik", "quick");
+  const t0 = Date.now();
+  await page.waitForSelector(".qs-chip", { timeout: 20_000 });
+  check("new student lands on the 4-tap quick start", true);
+  await page.getByRole("button", { name: "Bachelor's (BS)" }).click();
+  await page.getByRole("button", { name: "Software Engineering" }).click();
+  await page.locator(".qs-next").click();
+  await page.locator("input[type=range]").fill("3.4");
+  await page.getByRole("button", { name: "2027" }).click();
+  await page.locator(".qs-next").click();
+  await page.getByRole("button", { name: "Lahore" }).click();
+  await page.locator(".qs-next").click();
+  await page.locator(".qs-chip").first().click();
+  await page.locator(".qs-chip", { hasText: /mushkil|hard/i }).click(); // fees: "hard to pay"
+  await page.locator(".qs-next").click();
+  await page.waitForSelector(".qs-reveal", { timeout: 60_000 });
+  check("4 steps → matches revealed", true, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await shot(page, "02b-quick-reveal");
+  const prof = await (await ctx.request.get(`${BASE}/api/profile`)).json();
+  check("quick start saves the profile", prof.own && prof.profile.city === "Lahore" && prof.profile.cgpa === 3.4, `${prof.profile.level} · ${prof.profile.field} · ${prof.profile.cgpa}`);
+  await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+  const [sw, iw, rows] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.querySelectorAll(".row").length]);
+  check("feed fits a phone (no sideways scroll)", sw <= iw, `${sw}px page in a ${iw}px screen`);
+  check("feed shows a short first page", rows > 0 && rows <= 20, `${rows} cards`);
+  check("phone tab bar is shown", await page.locator(".bottom-nav").isVisible());
+  check("Today strip: scam shield + agent", (await page.locator(".today-card.scam").count()) === 1 && (await page.locator(".today-card.agent").count()) === 1);
+  await page.locator(".bn-ask").click();
+  await page.waitForSelector(".chat-panel", { timeout: 10_000 });
+  check("Ask tab opens the agent", true);
+  await shot(page, "02c-phone-feed");
+  await ctx.close();
+});
+
 // ───────────────────────────────────────────────────────── 2. Voice onboarding (hands-free)
 await section_("Voice onboarding", async () => {
   if (!gemini) return skip("hands-free voice conversation", "Gemini is off on this deployment (typed onboarding is used instead)");
@@ -130,8 +173,9 @@ await section_("Voice onboarding", async () => {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["microphone"] });
   const page = await ctx.newPage(); watch(page);
   await signUp(page, "Bilal Ahmed", "voice");
+  await toAdvanced(page);
   await page.waitForSelector(".vo-start", { timeout: 20_000 });
-  check("new student lands on voice onboarding", true);
+  check("“Rather talk?” opens voice onboarding", true);
   await page.getByRole("radio", { name: "Roman Urdu" }).click();
   await shot(page, "03-voice-start");
   const tap = Date.now();
@@ -168,6 +212,7 @@ await section_("CV and typed onboarding", async () => {
   const page = await ctx.newPage(); watch(page); current = page;
   student = { ctx, page };
   await signUp(page, "Ayesha Khan", "ayesha");
+  await toAdvanced(page);
   await page.waitForSelector(".vo-start, .onboard-input", { timeout: 20_000 });
   if (await page.locator(".vo-start").count()) {
     await page.getByRole("radio", { name: "Roman Urdu" }).click();

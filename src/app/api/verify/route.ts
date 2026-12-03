@@ -2,7 +2,7 @@ import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
 import { verifyOpportunity } from "@/lib/verify";
-import { markTrust } from "@/lib/community";
+import { markTrust, recordScam } from "@/lib/community";
 import { updateMemory } from "@/lib/agent/memory";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +29,7 @@ export async function POST(req: Request) {
       };
       try {
         const check = await verifyOpportunity({ opp, postText: String(b.postText ?? "").slice(0, 4000), lang: profile.language ?? "en", onStep: (s) => send({ type: "step", ...s }) });
+        await recordScam(title, check).catch(() => {});
         if (b.id) await markTrust(String(b.id), { verdict: check.verdict, score: check.score }).catch(() => {});
         await updateMemory(session.email, (m) => m.actions.push({ at: new Date().toISOString(), kind: "verify", text: `Fact-checked “${title}”: ${check.verdict.replace("_", " ")}`, oppId: b.id, by: "chat" })).catch(() => {});
         send({ type: "result", check });

@@ -1,4 +1,5 @@
 "use client";
+import BottomNav from "./BottomNav";
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -195,6 +196,7 @@ export default function Chat() {
 
   return (
     <>
+      <BottomNav />
       <motion.button
         className="chat-fab"
         onClick={() => setOpen(true)}

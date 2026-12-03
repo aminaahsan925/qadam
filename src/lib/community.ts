@@ -61,3 +61,29 @@ export async function markTrust(id: string, trust: { verdict: string; score: num
 }
 
 export const UNSAFE = new Set(["suspicious", "fake"]);
+
+/* ── Scam shield: every fake or suspicious post a student checks, so the next student is warned. ── */
+const SCAM_KEY = "community:scams";
+export interface ScamRecord { title: string; verdict: string; score: number; at: string; count: number }
+
+export async function readScams(opts: { fresh?: boolean } = {}): Promise<ScamRecord[]> {
+  const items = await kvGet<ScamRecord[]>(SCAM_KEY, opts);
+  return Array.isArray(items) ? items : [];
+}
+
+/** Log an unsafe verdict (same title checked again just bumps its count). Safe verdicts are ignored. */
+export async function recordScam(title: string, check: { verdict: string; score: number }, now = new Date()): Promise<void> {
+  if (!UNSAFE.has(check.verdict) || !title.trim()) return;
+  const items = await readScams({ fresh: true });
+  const key = title.trim().toLowerCase();
+  const hit = items.find((r) => r.title.toLowerCase() === key);
+  if (hit) {
+    hit.count += 1;
+    hit.at = now.toISOString();
+    hit.verdict = check.verdict;
+  } else {
+    items.unshift({ title: title.trim().slice(0, 140), verdict: check.verdict, score: check.score, at: now.toISOString(), count: 1 });
+  }
+  const cutoff = now.getTime() - KEEP_DAYS * 86_400_000;
+  await kvSet(SCAM_KEY, items.filter((r) => Date.parse(r.at) >= cutoff).sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 100));
+}

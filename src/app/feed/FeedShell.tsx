@@ -16,6 +16,8 @@ type Match = {
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
+type ScamAlerts = { count: number; latest?: { title: string; verdict: string } };
+const PAGE = 20;
 
 function timeAgo(iso?: string) {
   if (!iso) return "never";
@@ -160,12 +162,13 @@ function IntroOverlay({ stats, onDone }: { stats: Stats; onDone: () => void }) {
 }
 
 export default function FeedShell({
-  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded, agentLog = [],
+  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded, agentLog = [], scams = { count: 0 },
 }: {
   session: Session; firstName: string; stats: Stats; matches: Match[];
   ineligible: { id: string; title: string; blockers: string[] }[]; runs: Run[];
   queueThreshold: number; queueCount: number; onboarded: boolean;
   agentLog?: { at: string; text: string; by: "chat" | "daily"; oppId?: string }[];
+  scams?: ScamAlerts;
 }) {
   const router = useRouter();
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -177,6 +180,7 @@ export default function FeedShell({
   const [showIntro, setShowIntro] = useState(false);
   const [showCrew, setShowCrew] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
 
   async function runMyAgent() {
     setAgentBusy(true);
@@ -196,7 +200,8 @@ export default function FeedShell({
   useEffect(() => {
     try {
       const seen = localStorage.getItem(`qadam-intro-${session.email}`);
-      if (!seen) {
+      // On a phone the full-screen intro just hides the feed; skip it there.
+      if (!seen && !window.matchMedia("(max-width: 720px)").matches) {
         setShowIntro(true);
         localStorage.setItem(`qadam-intro-${session.email}`, "1");
       }
@@ -218,6 +223,7 @@ export default function FeedShell({
     }
     return true;
   }), [matches, typeFilter, timeFilter, onlyLive]);
+  useEffect(() => setLimit(PAGE), [typeFilter, timeFilter, onlyLive]);
 
   async function pullNew() {
     setPending("pull");
@@ -283,6 +289,35 @@ export default function FeedShell({
               </p>
             </section>
 
+            <section className="today" aria-label="Today for you">
+              <div className="today-card scam">
+                <div className="today-k">🛡️ Scam shield</div>
+                <div className="today-v">
+                  {scams.count > 0
+                    ? <><b className="num">{scams.count}</b> fake post{scams.count === 1 ? "" : "s"} caught by students</>
+                    : <>Got a WhatsApp forward? Check it before you pay anyone.</>}
+                </div>
+                {scams.latest && <div className="today-s">Latest: “{scams.latest.title}”</div>}
+                <Link href="/check" className="today-a">Check a post →</Link>
+              </div>
+              <div className="today-card agent">
+                <div className="today-k">🤖 Your agent</div>
+                <div className="today-v">{agentLog[0] ? agentLog[0].text : "Works every morning: new matches, plans, deadline nudges."}</div>
+                {agentLog[0] && <div className="today-s" suppressHydrationWarning>{timeAgo(agentLog[0].at)}{agentLog[0].by === "daily" ? " · on its own" : ""}</div>}
+                <button className="today-a" onClick={runMyAgent} disabled={agentBusy}>{agentBusy ? "Working…" : "Run it now →"}</button>
+              </div>
+              <div className="today-card soon">
+                <div className="today-k">⏰ Closing soon</div>
+                <div className="today-v"><b className="num">{stats.closingSoon}</b> of your matches close within 30 days</div>
+                <button className="today-a" onClick={() => setTimeFilter("30")}>Show them →</button>
+              </div>
+              <div className="today-card ask">
+                <div className="today-k">💬 Ask in your language</div>
+                <div className="today-v">“Germany mein fully funded masters dhoondo aur plan bana do”</div>
+                <button className="today-a" onClick={() => window.dispatchEvent(new CustomEvent("qadam:ask"))}>Ask Qadam →</button>
+              </div>
+            </section>
+
             <motion.section
               className="stat-strip"
               initial={{ opacity: 0, y: 10 }}
@@ -340,7 +375,7 @@ export default function FeedShell({
               </div>
             ) : (
               <div className="feed-list">
-                {filtered.map((m, i) => (
+                {filtered.slice(0, limit).map((m, i) => (
                   <motion.article
                     key={m.id}
                     className={`row${m.isLive ? " live" : ""}`}
@@ -384,6 +419,11 @@ export default function FeedShell({
                     </div>
                   </motion.article>
                 ))}
+                {filtered.length > limit && (
+                  <button className="btn show-more" onClick={() => setLimit((l) => l + PAGE)}>
+                    Show {Math.min(PAGE, filtered.length - limit)} more · {filtered.length - limit} left
+                  </button>
+                )}
               </div>
             )}
 

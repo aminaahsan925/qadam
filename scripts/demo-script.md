@@ -12,16 +12,16 @@
 ---
 
 ### 0:00 · The problem (20 s)
+Open with the line: **"ChatGPT waits for you to ask. Qadam comes to you."**
 > "Pakistani students find scholarships in Instagram reels, LinkedIn posts and WhatsApp forwards:
 > in English, full of jargon, often closed, and often **scams that take a fee**. Most can't afford a
 > counsellor, and many don't think in English. Qadam is an AI agent that does a counsellor's job."
 
-### 0:20 · Onboarding by voice (30 s)
-Open `/onboarding` → **Roman Urdu** → **Talk**.
-Say: *"Mera naam Ayesha hai, Multan se hoon, BS Software Engineering kar rahi hoon, CGPA 3.5 hai."*
-- The profile card fills itself; Qadam replies **out loud, in Roman Urdu**, and listens again.
-- Drop the CV PDF: the rest fills.
-> "No forms, any language. Gemini listens, reads the CV and speaks back."
+### 0:20 · Onboarding in 4 taps (30 s), on the phone
+Open `/onboarding` on the phone → **Roman Urdu** → BS · Software Engineering → CGPA 3.5 · 2027 → Multan → Scholarships · fees hard.
+- The reveal counts up: **"159 opportunities · 78 fully funded · 6 close this month"**.
+> "Thirty seconds, four taps, no forms. ChatGPT needs a long prompt; Qadam needs four taps."
+- Optional: tap **Rather talk? 🎤** and say *"Mera naam Ayesha hai, Multan se hoon, CGPA 3.5 hai."* It waits for her to finish, then answers out loud.
 
 ### 0:50 · Give the agent a goal (50 s)  ← the core of the demo
 On the feed, press **Ask Qadam** and type (or say):
@@ -41,7 +41,7 @@ Paste the scam text into the agent (or **Check a post**): *"Is this real?"*
 Then, on the phone: **Share → Qadam** on the real scholarship screenshot → *"Aap apply kar sakte hain"* + *Verified*, with Google sources.
 
 ### 2:20 · It works while she sleeps (25 s)
-Back on the feed → **Your agent** panel: *"Found Google Summer of Code (fit 68) and prepared a 102-day plan · on its own"*.
+Back on the feed → swipe the **Today for you** cards: the **Scam shield** now counts the scam you just checked, then **Your agent**: *"Found Google Summer of Code (fit 68) and prepared a 102-day plan · on its own"*.
 Open **Reminders** to show the WhatsApp / email message it sends.
 > "Every morning the agent looks again: new match → plan ready; deadline close → a nudge. Then one
 > message, in her language. She doesn't have to remember to check."
