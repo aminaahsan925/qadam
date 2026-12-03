@@ -19,6 +19,8 @@ export default function SignInForm() {
   const [mode, setMode] = useState<"choose" | "email">("choose");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [isNew, setIsNew] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,22 +37,36 @@ export default function SignInForm() {
     window.location.href = "/api/auth/google";
   }
 
-  async function submit(provider: "google" | "email", fixed?: { email: string; name: string }) {
+  async function submit() {
     setBusy(true);
     setError(null);
-    const payload = fixed ?? { email, name };
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...payload, provider }),
+      body: JSON.stringify({ action: isNew ? "signup" : "signin", email, name, password }),
     });
-    const body = await res.json();
+    const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       setBusy(false);
-      setError(body.error ?? "Could not sign in");
+      setError(body.error ?? "Could not sign in. Please try again.");
+      if (res.status === 409) setIsNew(false);
       return;
     }
-    router.push("/onboarding");
+    router.push(isNew ? "/onboarding" : "/feed");
+  }
+
+  /** A fresh throwaway account with a sample student's profile: look around without signing up. */
+  async function tryDemo() {
+    setBusy(true);
+    setError(null);
+    const res = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "demo" }) });
+    if (res.ok) {
+      await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sample" }) });
+      router.push("/feed");
+    } else {
+      setBusy(false);
+      setError("The demo is busy. Please try again in a minute.");
+    }
   }
 
   return (
@@ -94,11 +110,11 @@ export default function SignInForm() {
         </div>
 
         <h1 className="display">
-          The agent that <em>applies</em> for you.
+          The agent that <em>finds, checks and prepares</em> for you.
         </h1>
         <p className="lead-copy">
-          Sign in to let Qadam sweep live opportunity feeds every day, match them to your profile,
-          and have a complete, ready-to-submit application pack waiting when you wake up.
+          Qadam sweeps live opportunity feeds every day, matches them to your profile, warns you about
+          scams, and has your application pack ready when you wake up. You submit on the official site.
         </p>
 
         <AnimatePresence mode="wait" initial={false}>
@@ -118,8 +134,14 @@ export default function SignInForm() {
               >
                 <GoogleIcon /> {busy ? "Redirecting to Google…" : "Continue with Google"}
               </button>
-              <button className="btn" disabled={busy} onClick={() => setMode("email")}>
-                Continue with email
+              <button className="btn" disabled={busy} onClick={() => { setIsNew(true); setMode("email"); }}>
+                Create an account with email
+              </button>
+              <button className="btn ghost" disabled={busy} onClick={() => { setIsNew(false); setMode("email"); }}>
+                I already have an account
+              </button>
+              <button className="btn ghost demo-btn" disabled={busy} onClick={tryDemo}>
+                ✨ Try the demo (sample student, no sign-up)
               </button>
               {error && <div className="banner danger">{error}</div>}
               <p className="signin-foot">
@@ -136,19 +158,26 @@ export default function SignInForm() {
               className="signin-actions"
               onSubmit={(e) => {
                 e.preventDefault();
-                submit("email");
+                submit();
               }}
             >
-              <label>
-                Your name
-                <input
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Amina Ahsan"
-                  required
-                />
-              </label>
+              <div className="signin-tabs" role="tablist">
+                <button type="button" role="tab" aria-selected={isNew} className={isNew ? "on" : ""} onClick={() => { setIsNew(true); setError(null); }}>Create account</button>
+                <button type="button" role="tab" aria-selected={!isNew} className={!isNew ? "on" : ""} onClick={() => { setIsNew(false); setError(null); }}>Sign in</button>
+              </div>
+              {isNew && (
+                <label>
+                  Your name
+                  <input
+                    autoFocus
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Amina Ahsan"
+                    autoComplete="name"
+                    required
+                  />
+                </label>
+              )}
               <label>
                 Email
                 <input
@@ -156,12 +185,25 @@ export default function SignInForm() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@email.com"
+                  autoComplete="email"
+                  required
+                />
+              </label>
+              <label>
+                Password
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isNew ? "At least 8 characters" : "Your password"}
+                  autoComplete={isNew ? "new-password" : "current-password"}
+                  minLength={isNew ? 8 : undefined}
                   required
                 />
               </label>
               {error && <div className="banner danger">{error}</div>}
               <button className="btn primary" disabled={busy} type="submit">
-                {busy ? "Signing in…" : "Enter Qadam →"}
+                {busy ? (isNew ? "Creating your account…" : "Signing in…") : isNew ? "Create account →" : "Sign in →"}
               </button>
               <button type="button" className="btn ghost" onClick={() => setMode("choose")}>← Back</button>
             </motion.form>

@@ -49,13 +49,17 @@ async function step(name, fn) {
 const shot = (page, name, opts = {}) => page.screenshot({ path: join(OUT, `${name}.png`), ...opts }).catch(() => {});
 const email = (who) => `${who}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@example.com`;
 
+const PASSWORD = "qadam-test-pass-2026";
 async function signUp(page, name, who) {
   await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
-  await page.getByText("Continue with email").click();
+  await page.getByText("Create an account with email").click();
   await page.fill('input[placeholder="Amina Ahsan"]', name);
-  await page.fill('input[type="email"]', email(who));
-  await page.getByText("Enter Qadam →").click();
+  const addr = email(who);
+  await page.fill('input[type="email"]', addr);
+  await page.fill('input[type="password"]', PASSWORD);
+  await page.getByRole("button", { name: "Create account →" }).click();
   await page.waitForURL("**/onboarding", { timeout: 30_000 });
+  return addr;
 }
 
 /** Onboarding opens on the 4-tap quick start; voice and CV sit one tap behind it. */
@@ -126,6 +130,26 @@ await section_("Public pages and security", async () => {
     check("bad unsubscribe link refused", (await anon.get(`${BASE}/api/reminders/unsubscribe?t=forged`)).status() === 400);
     check("bad email-confirmation link refused", (await anon.get(`${BASE}/api/reminders/confirm?t=forged`)).status() === 400);
   });
+  await ctx.close();
+});
+
+// ───────────────────────────────────────────────────────── Sign-in security
+await section_("Sign-in security", async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage(); watch(page); current = page;
+  const addr = await signUp(page, "Hira Saleem", "auth");
+  check("create account with a password", true, addr);
+  const api = (body) => ctx.request.post(`${BASE}/api/auth`, { data: body });
+  check("no password → refused", (await api({ action: "signin", email: addr })).status() === 401);
+  check("wrong password → refused", (await api({ action: "signin", email: addr, password: "not-the-password" })).status() === 401);
+  check("same email can't be registered twice", (await api({ action: "signup", email: addr, name: "Someone Else", password: "another-pass-123" })).status() === 409);
+  check("browser can't claim a Google sign-in", (await api({ email: "victim@example.com", name: "x", provider: "google" })).status() === 401);
+  check("right password → signed in", (await api({ action: "signin", email: addr, password: PASSWORD })).ok());
+  await api({ action: "signout" });
+  await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
+  await page.getByText("Try the demo").click();
+  await page.waitForURL("**/feed", { timeout: 60_000 });
+  check("“Try the demo” opens a sample student's feed", (await page.locator(".row").count()) > 0);
   await ctx.close();
 });
 

@@ -1,21 +1,57 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { signIn, signOut } from "@/lib/auth";
+import { checkPassword, createAccount, passwordProblem } from "@/lib/accounts";
+import { rateLimit, tooMany } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Email sign-in needs a password (hashed with scrypt). Google sign-in only happens through the
+ * OAuth callback; this route never trusts a "provider" sent by the browser.
+ * "demo" makes a fresh, throwaway account with a sample profile, so judges can look around.
+ */
 export async function POST(req: Request) {
-  const body = await req.json().catch(() => ({}));
-  const action = body.action as string | undefined;
+  const body = (await req.json().catch(() => ({}))) as { action?: string; email?: string; name?: string; password?: string };
+  const action = body.action ?? "signin";
   if (action === "signout") {
     await signOut();
     return NextResponse.json({ ok: true });
   }
-  const email = (body.email as string | undefined)?.trim().toLowerCase();
-  const name = (body.name as string | undefined)?.trim();
-  const provider = (body.provider as "google" | "email" | undefined) ?? "email";
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+
+  if (action === "demo") {
+    const limit = rateLimit(`auth-demo:${ip}`, 20, 3_600_000);
+    if (!limit.ok) return tooMany(limit.retryAfterSec);
+    const email = `demo-${randomBytes(5).toString("hex")}@demo.qadam.app`;
+    const session = await signIn(email, "Demo Student", "email");
+    return NextResponse.json({ ok: true, session, demo: true });
   }
-  const session = await signIn(email, name || email.split("@")[0], provider);
+
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const password = String(body.password ?? "");
+  if (!EMAIL.test(email)) return NextResponse.json({ error: "Enter a valid email." }, { status: 400 });
+  if (email.endsWith("@demo.qadam.app")) return NextResponse.json({ error: "Use “Try the demo” for a demo account." }, { status: 400 });
+  const limit = rateLimit(`auth:${email}`, 10, 15 * 60_000);
+  const ipLimit = rateLimit(`auth-ip:${ip}`, 40, 15 * 60_000);
+  if (!limit.ok || !ipLimit.ok) return tooMany(Math.max(limit.retryAfterSec, ipLimit.retryAfterSec));
+
+  if (action === "signup") {
+    const name = String(body.name ?? "").trim().slice(0, 80);
+    if (!name) return NextResponse.json({ error: "Enter your name." }, { status: 400 });
+    const problem = passwordProblem(password);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
+    const acct = await createAccount(email, name, password).catch((e: Error) => e);
+    if (acct instanceof Error) return NextResponse.json({ error: acct.message }, { status: 503 });
+    if (acct === "exists") return NextResponse.json({ error: "There's already an account with this email. Sign in instead." }, { status: 409 });
+    const session = await signIn(acct.email, acct.name, "email");
+    return NextResponse.json({ ok: true, session, created: true });
+  }
+
+  const acct = await checkPassword(email, password);
+  if (!acct) return NextResponse.json({ error: "Wrong email or password." }, { status: 401 });
+  const session = await signIn(acct.email, acct.name, "email");
   return NextResponse.json({ ok: true, session });
 }
