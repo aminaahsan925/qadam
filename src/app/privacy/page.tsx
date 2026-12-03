@@ -17,16 +17,17 @@ export default function PrivacyPage() {
       <h2>What Qadam keeps</h2>
       <ul>
         <li><b>Your account:</b> your email address, name, how you signed in (Google or an emailed code) and when you accepted these terms.</li>
-        <li><b>Your profile:</b> degree, field, CGPA, city, province, skills, languages, goals, achievements, and the text of your CV if you upload one.</li>
+        <li><b>Your profile:</b> degree, field, CGPA, city, province, skills, languages, goals, achievements, and the text of your CV if you upload one. If you choose to add them: birth year, gender, domicile and English test score, used only to check programme rules.</li>
         <li><b>Reminders:</b> whether you want email or WhatsApp reminders, your WhatsApp number if you add one, and when we last sent one.</li>
-        <li><b>Your applications:</b> the list of opportunities prepared for you and which ones you marked as submitted.</li>
+        <li><b>Your applications:</b> the list of opportunities prepared for you and the status you set for each (submitted, interview, result).</li>
+        <li><b>On your phone:</b> pages you open are saved in your browser so they work offline. Signing out or deleting your account removes them; on a shared phone, always sign out.</li>
         <li><b>Posts you check:</b> the opportunity read from the post. If it is shared with other students after review, it carries no information about you; a one-way code lets us count each student once.</li>
       </ul>
       <p>Drafts and preparation plans are cached for at most 7 days, then deleted automatically. Sign-in codes expire after 10 minutes.</p>
 
       <h2>Who else handles it</h2>
       <ul>
-        <li><b>Google Gemini</b> reads your profile, CV, screenshots, voice notes and chat messages to match, explain and draft. Google&apos;s API terms apply.</li>
+        <li><b>Google Gemini</b> reads your profile, CV, screenshots, voice notes and chat messages to match, explain and coach. Google&apos;s API terms apply.</li>
         <li><b>Upstash</b> (database) and <b>Vercel</b> (hosting) store and serve the data above.</li>
         <li><b>Brevo</b> sends sign-in codes and reminder emails. <b>Meta (WhatsApp)</b> delivers WhatsApp reminders, only if you turn them on.</li>
         <li><b>Google Sign-In</b> tells us your name and verified email, if you choose it.</li>

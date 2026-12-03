@@ -8,6 +8,7 @@ import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
 import Chat from "../Chat";
 import RefreshMatches from "./RefreshMatches";
+import { forgetOfflinePages } from "@/lib/offline";
 
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
@@ -37,6 +38,7 @@ function Topbar({ session }: { session: Session }) {
   const router = useRouter();
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   async function signOut() {
+    await forgetOfflinePages();
     await fetch("/api/auth", { method: "POST", body: JSON.stringify({ action: "signout" }), headers: { "content-type": "application/json" } });
     router.push("/");
   }
