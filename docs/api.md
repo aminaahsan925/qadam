@@ -29,8 +29,7 @@ returns `401` without one. Rate-limited endpoints return `429` with `Retry-After
 | GET | `/api/feed` | — | `{ feed: MatchResult[] }`: every opportunity with `eligible`, `score`, `reasons`, `blockers`, `daysLeft` | — |
 | GET | `/api/discover` | — | Last sweep: per-source status | — |
 | POST | `/api/discover` | — | Runs a sweep now | 4 / min |
-| POST | `/api/agents/run` | — | **SSE stream** of the six-agent crew (events per agent with timings) | 3 / 5 min |
-| GET | `/api/agents/run` | — | The last crew's application packs as `application/zip` | — |
+| POST | `/api/agents/run` | — | **SSE stream** of the agent pipeline behind *Refresh my matches* (events per agent with timings) | 3 / 5 min |
 | POST | `/api/posts` | `{ text?, url?, image?: { mimeType, data } }` | `{ opportunity, match, reply, shares }` (verdict in the student's language) | 12 / min |
 | GET | `/share-target` **public** | Web Share Target (`title`, `text`, `url`, files) | Redirects to `/check?shared=1` | — |
 
@@ -38,9 +37,9 @@ returns `401` without one. Rate-limited endpoints return `429` with `Retry-After
 
 | Method | Path | Body / query | Returns | Limit |
 |---|---|---|---|---|
-| GET | `/api/prepare/[id]` | `?refresh=1` | Dated plan, drafted answers, hackathon ideas | 6 / min |
+| GET | `/api/prepare/[id]` | `?refresh=1` | Dated plan, pointers per application question, hackathon ideas | 6 / min |
 | GET | `/api/draft/[id]` | `?format=pdf\|docx`, `?refresh=1` | Statement JSON, or the pack as PDF / DOCX | — |
-| POST | `/api/review` | `{ oppId, docType, file?: { mimeType, data } \| text? }` | `DocReview`: `score, summary, strengths, edits[{quote, suggestion, why, severity}], missing, improved` | 10 / min |
+| POST | `/api/review` | `{ oppId, docType, file?: { mimeType, data } \| text? }` | `DocReview`: `score, summary, strengths, edits[{quote, suggestion, why, severity}], missing` | 10 / min |
 | GET | `/api/autoapply` | — | The student's queue (prepared / submitted) | — |
 | POST | `/api/autoapply` | `{ action: "mark", id, status: "prepared"\|"submitted"\|"snoozed" }` | Updated queue | — |
 | POST | `/api/rehearse` | `{ action: "start", oppId }` or `{ action: "score", oppId, question, answer }` | Questions, or a scored answer | 30 / min |

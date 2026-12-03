@@ -30,9 +30,9 @@ Every scholarship, fellowship, internship and hackathon, ranked by how well it f
 with the reasons written out ("CGPA 3.55 ≥ 3.0 required", "Only for Punjab domicile").
 
 - **Live** marks listings Qadam found today on public feeds; **Shared** marks posts other students checked.
-- **Pull new ↓** sweeps every source now.
-- **▶ Run the crew** shows the six agents working live and drafts your top applications in one go (download as a zip).
-- Filters: type (scholarship, internship, hackathon, …), *Closing in*, and *Live today*.
+- **↻ Refresh my matches** sweeps every source now, re-matches and prepares plans for your best fits.
+- A *check* pill means the listing doesn't say who can apply: confirm on the official page first.
+- Filters: type (scholarship, internship, hackathon, …), *Closing in*, *Live today*, *Confirmed fits only*, *Hide applied*, and a search box.
 
 ## 4. Check a post you saw
 
@@ -53,7 +53,7 @@ Each opportunity page has everything for that one application:
 |---|---|
 | **Prepare me fully** | A dated plan to the deadline (HEC attestation, references, IELTS, documents…) that you tick off as you go. For hackathons: project ideas built on your skills, team roles and a pitch outline. |
 | **Your statement** | A personal statement written from your own achievements (no invented facts), with PDF and Word downloads. |
-| **Document review** | Upload your CV, SOP, motivation letter or essay. Qadam scores it for *this* opportunity, quotes the exact lines to change and explains why, lists what's missing and writes an improved version. |
+| **Document review** | Upload your CV, SOP, motivation letter or essay. Qadam scores it for *this* opportunity, quotes the exact lines to change and explains why, and lists what's missing. You make the changes yourself. |
 | **Apply with Qadam** | A checklist of documents, plus copy-ready answers for the official form (name, CGPA, degree…), each with a **Copy** button. Open the official site, paste, submit, then press **I submitted it**. |
 | **Practice with Qadam** | *Start rehearsal →* asks interview questions for this programme; type an answer and get a score with feedback. |
 
@@ -64,7 +64,7 @@ of your own application.
 
 Open **Reminders** from the feed:
 
-1. Turn on **Email** and/or **WhatsApp** (enter a number like `0300 1234567`).
+1. Turn on **Email**. **WhatsApp** (a number like `0300 1234567`) appears only where the deployment has turned it on.
 2. Tick the consent box and press **Save**.
 3. If you signed in with email, Qadam sends a **confirmation email**. Tap its link once, and reminders start.
 4. **Send me a test now** sends one right away.
