@@ -93,25 +93,48 @@ export const TOOLS: Tool[] = [
     },
     async run(a, ctx) {
       const q = str(a.query, 80).toLowerCase();
-      const words = q.split(/\s+/).filter((w) => w.length > 2);
-      let feed = rankFeed(ctx.profile, ctx.opportunities, ctx.now);
-      if (!a.includeIneligible) feed = feed.filter((m) => m.eligible);
-      if (a.type) feed = feed.filter((m) => m.opportunity.type === a.type);
-      if (a.country) feed = feed.filter((m) => `${m.opportunity.hostCountry ?? ""} ${m.opportunity.title} ${m.opportunity.summary}`.toLowerCase().includes(str(a.country, 40).toLowerCase()));
-      if (a.fullyFundedOnly) feed = feed.filter((m) => /fully|full scholarship|full tuition|stipend|all expenses|100%/i.test(`${m.opportunity.amount} ${m.opportunity.title} ${m.opportunity.summary}`));
-      if (typeof a.withinDays === "number") feed = feed.filter((m) => m.daysLeft !== null && m.daysLeft >= 0 && m.daysLeft <= Number(a.withinDays));
-      if (words.length) {
-        const hay = (m: (typeof feed)[number]) => `${m.opportunity.title} ${m.opportunity.org} ${m.opportunity.summary} ${m.opportunity.hostCountry ?? ""} ${m.opportunity.fields.join(" ")}`.toLowerCase();
-        const scored = feed.map((m) => ({ m, hits: words.filter((w) => hay(m).includes(w)).length })).filter((x) => x.hits > 0);
-        feed = scored.sort((x, y) => y.hits - x.hits || y.m.score - x.m.score).map((x) => x.m);
+      // Level/degree words describe the student's goal, not text that must appear in a listing.
+      const words = q.split(/\s+/).filter((w) => w.length > 2 && !/^(masters?|ms|mphil|phd|bachelors?|bs|degree|program(me)?s?|scholarships?|fully|funded|find|best|for|the|and|mein|aur|dhoondo|wale)$/.test(w));
+      const ranked = rankFeed(ctx.profile, ctx.opportunities, ctx.now);
+      const country = str(a.country, 40).toLowerCase();
+      const run = (o: { eligibleOnly: boolean; funded: boolean; within: boolean; words: boolean }) => {
+        let feed = o.eligibleOnly ? ranked.filter((m) => m.eligible) : ranked;
+        if (a.type) feed = feed.filter((m) => m.opportunity.type === a.type);
+        if (country) feed = feed.filter((m) => `${m.opportunity.hostCountry ?? ""} ${m.opportunity.title} ${m.opportunity.summary}`.toLowerCase().includes(country));
+        if (o.funded) feed = feed.filter((m) => /fully|full scholarship|full tuition|stipend|all expenses|100%/i.test(`${m.opportunity.amount} ${m.opportunity.title} ${m.opportunity.summary}`));
+        if (o.within && typeof a.withinDays === "number") feed = feed.filter((m) => m.daysLeft !== null && m.daysLeft >= 0 && m.daysLeft <= Number(a.withinDays));
+        if (o.words && words.length) {
+          const hay = (m: (typeof feed)[number]) => `${m.opportunity.title} ${m.opportunity.org} ${m.opportunity.summary} ${m.opportunity.hostCountry ?? ""} ${m.opportunity.fields.join(" ")}`.toLowerCase();
+          const scored = feed.map((m) => ({ m, hits: words.filter((w) => hay(m).includes(w)).length })).filter((x) => x.hits > 0);
+          feed = scored.sort((x, y) => y.hits - x.hits || y.m.score - x.m.score).map((x) => x.m);
+        }
+        return feed;
+      };
+      // Relax one filter at a time (never the country) instead of making the model retry blind.
+      const tries: [string, Parameters<typeof run>[0]][] = [
+        ["", { eligibleOnly: !a.includeIneligible, funded: Boolean(a.fullyFundedOnly), within: true, words: true }],
+        ["without the keyword filter", { eligibleOnly: !a.includeIneligible, funded: Boolean(a.fullyFundedOnly), within: true, words: false }],
+        ["including partly funded", { eligibleOnly: !a.includeIneligible, funded: false, within: true, words: false }],
+        ["with any deadline", { eligibleOnly: !a.includeIneligible, funded: false, within: false, words: false }],
+        ["including ones you don't qualify for yet (see blockers)", { eligibleOnly: false, funded: false, within: false, words: false }],
+      ];
+      let feed: ReturnType<typeof run> = [];
+      let relaxed = "";
+      for (const [label, o] of tries) {
+        feed = run(o);
+        if (feed.length) {
+          relaxed = label;
+          break;
+        }
       }
       const items = feed.slice(0, Math.min(Number(a.limit) || 6, 10));
       if (items.length) ctx.emit({ type: "card", kind: "opportunities", items: items.map(card) });
       await log(ctx, "search", `Searched${q ? ` “${q}”` : ""}: ${feed.length} found`);
       return {
-        detail: `${feed.length} found`,
+        detail: `${feed.length} found${relaxed ? ` (${relaxed.split(" (")[0]})` : ""}`,
         result: {
           total: feed.length,
+          ...(relaxed ? { note: `Nothing matched every filter, so these are ${relaxed}. Tell the student that honestly.` } : {}),
           results: items.map((m) => ({ id: m.opportunity.id, title: m.opportunity.title, org: m.opportunity.org, type: m.opportunity.type, fit: m.score, eligible: m.eligible, deadline: m.opportunity.deadline, daysLeft: m.daysLeft, funding: m.opportunity.amount, host: m.opportunity.hostCountry, source: m.opportunity.verified, why: m.reasons.slice(0, 2), blockers: m.blockers })),
         },
       };
