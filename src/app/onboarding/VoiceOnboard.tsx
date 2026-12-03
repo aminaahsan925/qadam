@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/friendly";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -57,13 +58,13 @@ export default function VoiceOnboard({ name }: { name: string }) {
   const [levels, setLevels] = useState<number[]>(Array(24).fill(0.08));
   /** 1 while talking, counts down to 0 during a pause; at 0 the answer is sent. */
   const [pauseLeft, setPauseLeft] = useState(1);
-  const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recorder = useRef<Recorder | null>(null);
   // Hands-free conversation: after Qadam speaks, listen again automatically.
   const [handsFree, setHandsFree] = useState(false);
-  const live = useRef({ handsFree: false, done: false, voiceOn: true });
+  const live = useRef({ handsFree: false, done: false, voiceOn: false });
   live.current = { handsFree, done, voiceOn };
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -144,6 +145,9 @@ export default function VoiceOnboard({ name }: { name: string }) {
 
   function begin(m: Mode) {
     setMode(m);
+    // Voice is off unless the student chose to talk; typing never waits on audio.
+    setVoiceOn(m === "talk");
+    live.current.voiceOn = m === "talk";
     setHandsFree(m === "talk");
     live.current.handsFree = m === "talk";
     const hello = GREETING[lang];
@@ -158,11 +162,15 @@ export default function VoiceOnboard({ name }: { name: string }) {
     const history = bubbles.filter((b) => !b.pending).map((b) => ({ role: b.role, text: b.text }));
     setBubbles((cur) => [...cur, { role: "student", text: studentText, pending: Boolean(payload.audio) }, { role: "qadam", text: "", pending: true }]);
     try {
-      const res = await fetch("/api/onboard", {
+      const call = () => fetch("/api/onboard", {
+        signal: AbortSignal.timeout(60_000),
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ history, profile, language: lang, ...payload }),
       });
+      // One quiet retry: a busy or garbled AI answer usually works the second time.
+      let res = await call().catch(() => null);
+      if (!res || res.status >= 500) res = await call();
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Something went wrong.");
       const nextLang: Lang = j.language ?? lang;
@@ -180,7 +188,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
       void say(j.reply, nextLang);
     } catch (e) {
       setBubbles((cur) => cur.slice(0, -2).concat(payload.audio ? [] : [{ role: "student", text: studentText }]));
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }
@@ -262,7 +270,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
           <div className="brand-tag">Let&apos;s get to know you</div>
         </div>
         <div className="vo-progress" aria-label={`${filled} of ${ROWS.length} details`}><motion.div animate={{ width: `${(filled / ROWS.length) * 100}%` }} transition={{ duration: 0.5, ease }} /></div>
-        <button className={`vo-voice${voiceOn ? " on" : ""}`} onClick={() => { if (voiceOn) stopSpeaking(); setVoiceOn(!voiceOn); }} aria-pressed={voiceOn} title={voiceOn ? "Mute Qadam's voice" : "Turn Qadam's voice on"}>
+        <button className={`vo-voice${voiceOn ? " on" : ""}`} onClick={() => { if (voiceOn) { stopSpeaking(); setSpeaking(false); } setVoiceOn(!voiceOn); }} aria-pressed={voiceOn} title={voiceOn ? "Mute Qadam's voice" : "Turn Qadam's voice on"}>
           <SpeakerIcon muted={!voiceOn} /> {voiceOn ? "Voice on" : "Voice off"}
         </button>
       </header>
@@ -338,7 +346,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
                   </div>
                 ) : (
                   <form className="vo-form" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (t && !busy) { setDraft(""); void send({ text: t }, t); } }}>
-                    <input dir="auto" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={busy} placeholder={busy ? "Qadam is thinking…" : speaking ? "Qadam is speaking…" : "Type in any language — Urdu, Roman, Punjabi, English"} />
+                    <input dir="auto" value={draft} onChange={(e) => { if (speaking) { stopSpeaking(); setSpeaking(false); } setDraft(e.target.value); }} placeholder="Type in any language — Urdu, Roman, Punjabi, English" />
                     <button type="button" className="vo-attach" onClick={() => fileRef.current?.click()} disabled={busy} title="Upload CV"><DocIcon /></button>
                     <button className="btn primary" disabled={busy || !draft.trim()}>Send</button>
                   </form>

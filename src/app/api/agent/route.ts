@@ -1,4 +1,5 @@
 import { currentSession } from "@/lib/auth";
+import { friendlyError } from "@/lib/friendly";
 import { currentProfile } from "@/lib/profile";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 import { allOpportunities } from "@/lib/discovery";
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
           messages,
         });
       } catch (e) {
-        emit({ type: "error", message: (e as Error).message.slice(0, 200) });
+        emit({ type: "error", message: friendlyError(e) });
       }
       controller.close();
     },

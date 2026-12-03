@@ -207,18 +207,26 @@ export async function verifyOpportunity(input: {
 
   // 4. Open the page.
   let page = "";
+  let deadLink = false;
+  let pageMatches = false;
   const target = opp.applyUrl && !onHost(host(opp.applyUrl), [...SHORTENERS, "wa.me", "chat.whatsapp.com", "t.me"]) ? opp.applyUrl : known?.applyUrl;
   if (target) {
     try {
       page = (await fetchPageText(target, input.fetchImpl)).slice(0, 6000);
       const words = [...titleTokens(opp.title)].filter((w) => w.length > 3);
       const hits = words.filter((w) => page.toLowerCase().includes(w)).length;
-      if (words.length && hits / words.length >= 0.5) signals.push({ kind: "good", text: "The linked page really describes this programme." });
+      if (words.length && hits / words.length >= 0.5) {
+        pageMatches = true;
+        signals.push({ kind: "good", text: "The linked page really describes this programme." });
+      }
       const pageFee = scanText(page).filter((s) => /pay money/.test(s.text));
       if (pageFee.length) signals.push({ kind: "bad", text: "The linked page itself asks applicants to pay." });
       step({ id: "page", label: "Opened the linked page", status: "done", detail: `${host(target)} · ${hits}/${words.length} key words found` });
     } catch (e) {
-      step({ id: "page", label: "Opened the linked page", status: "failed", detail: (e as Error).message });
+      const msg = (e as Error).message;
+      deadLink = true;
+      signals.push({ kind: "bad", text: /HTTP (404|410)/.test(msg) ? "The link is dead (page not found). Real programmes keep their pages up." : `The link doesn't open (${msg.replace(/\.$/, "")}).` });
+      step({ id: "page", label: "Opened the linked page", status: "failed", detail: msg });
     }
   } else step({ id: "page", label: "Opened the linked page", status: "skipped", detail: "No safe link to open" });
 
@@ -287,8 +295,23 @@ export async function verifyOpportunity(input: {
   const closed = Boolean(deadline && deadline < now.toISOString().slice(0, 10));
   if (closed) signals.push({ kind: "info", text: `The deadline (${deadline}) has already passed.` });
 
-  const score = scoreSignals(signals);
-  const verdict = verdictFor(score, signals);
+  // Hard gate: a positive verdict needs independent proof (a programme Qadam already verified,
+  // Google confirming it, or an official-domain page that describes it) and no broken link or
+  // warning sign. Without that, "couldn't confirm" is the honest answer, whatever the score says.
+  const officialPage = pageMatches && link.trusted;
+  const proven = Boolean(known) || (judged?.exists === "confirmed" && Boolean(search)) || officialPage;
+  const hasBad = signals.some((x) => x.kind === "bad");
+  let score = scoreSignals(signals);
+  let verdict = verdictFor(score, signals);
+  if ((verdict === "verified" || verdict === "likely_real") && (!proven || hasBad || deadLink)) {
+    verdict = "unverified";
+    score = Math.min(score, 45);
+  }
+  if (verdict === "verified" && !(known || officialPage)) verdict = "likely_real";
+  if (deadLink && !known && verdict === "unverified") {
+    verdict = "suspicious";
+    score = Math.min(score, 30);
+  }
   return {
     verdict,
     score,

@@ -5,6 +5,7 @@ import { rankFeed, matchOpportunity } from "../matcher.ts";
 import { titleTokens, sameStory } from "../extractor.ts";
 import { analyzePost, fetchPageText } from "../posts.ts";
 import { addShared, recordScam } from "../community.ts";
+import { friendlyDetail } from "../friendly.ts";
 import { makePlan } from "../prepare.ts";
 import { writeStatement } from "../writer.ts";
 import { reviewDocument, type DocType } from "../review.ts";
@@ -166,7 +167,7 @@ export const TOOLS: Tool[] = [
       const run = Math.random().toString(36).slice(2, 7);
       const check = await verifyOpportunity({
         opp, postText: str(a.postText, 4000) || undefined, lang: ctx.lang, now: ctx.now, fetchImpl: ctx.fetchImpl,
-        onStep: (s) => ctx.emit({ type: "step", id: `verify-${run}-${s.id}`, tool: "verify_opportunity", label: `   ${s.label}`, status: s.status === "failed" ? "failed" : "done", detail: s.detail }),
+        onStep: (s) => ctx.emit({ type: "step", id: `verify-${run}-${s.id}`, tool: "verify_opportunity", label: `   ${s.label}`, status: s.status === "failed" ? "failed" : "done", detail: friendlyDetail(s.detail) }),
       });
       ctx.emit({ type: "card", kind: "trust", title: opp.title, check });
       await recordScam(opp.title, check, ctx.now).catch(() => {});
@@ -317,7 +318,7 @@ export async function runTool(name: string, rawArgs: string, ctx: AgentContext, 
     return result;
   } catch (e) {
     const message = (e as Error).message.slice(0, 200);
-    ctx.emit({ type: "step", id: callId, tool: name, label, status: "failed", detail: message });
+    ctx.emit({ type: "step", id: callId, tool: name, label, status: "failed", detail: friendlyDetail(message) });
     return { error: message };
   }
 }

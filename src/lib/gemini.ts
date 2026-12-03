@@ -16,7 +16,7 @@ import { kvGet, kvSet, storageBackend } from "./kv.ts";
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
 const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
 const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
-const TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const TTS_MODELS = ["gemini-3.1-flash-tts-preview"];
 
 const base = () => (process.env.GEMINI_BASE_URL?.trim() || DEFAULT_BASE).replace(/\/$/, "");
 
@@ -69,7 +69,8 @@ function markBad(model: string) {
 }
 
 export function geminiModels(tier: Tier = "quality"): string[] {
-  const pinned = process.env.GEMINI_MODEL?.trim();
+  // Retired 1.x/2.x models fail for new keys ("no longer available"); ignore an old pin.
+  const pinned = process.env.GEMINI_MODEL?.trim().replace(/^gemini-[12](\.\d+)?-.*$/, "") || undefined;
   const st = state();
   const list = tier === "fast" ? FAST_MODELS : QUALITY_MODELS;
   const all = [...new Set([pinned, st.lastGood?.[tier], ...list].filter((m): m is string => Boolean(m)))];
@@ -493,9 +494,8 @@ export async function geminiPing(): Promise<{ ok: boolean; keySet: boolean; mode
 /** Short, human explanation of a Gemini failure for the UI. */
 export function explainGeminiError(e: unknown): string {
   const err = e as GeminiError;
-  if (err?.code === "NO_KEY") return "AI is offline (no GEMINI_API_KEY on the server).";
-  if (isKeyProblem(err)) return "The Gemini API key was rejected. Check it in your Vercel environment variables.";
-  if (err?.status === 429) return "Gemini's free-tier rate limit was hit. Try again in a minute.";
-  if (err?.status >= 500 || err?.code === "NETWORK") return "Gemini is busy right now. Try again in a moment.";
-  return `Gemini error: ${err?.message ?? String(e)}`;
+  // Operators read the details in the logs; students only ever see one calm sentence.
+  console.warn("[gemini]", err?.status, err?.code, err?.message, err?.tried);
+  if (err?.status === 429) return "Lots of students are using Qadam right now. Please try again in a minute.";
+  return "Qadam is having trouble right now. Please try again in a moment.";
 }

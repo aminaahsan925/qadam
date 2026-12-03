@@ -1,5 +1,6 @@
 "use client";
 
+import { friendlyError } from "@/lib/friendly";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -192,7 +193,7 @@ export default function FeedShell({
       setToast(j.acted?.length ? `Your agent did ${j.acted.length} thing${j.acted.length === 1 ? "" : "s"}${sent.length ? ` and messaged you on ${sent.join(" + ")}` : ""}.` : "Your agent checked everything: nothing new since its last run.");
       router.refresh();
     } catch (e) {
-      setToast((e as Error).message);
+      setToast(friendlyError(e));
     }
     setAgentBusy(false);
   }
@@ -239,7 +240,7 @@ export default function FeedShell({
         setToast(`${lead} · ${up}/${sources.length} sources responded in ${((b.ms ?? 0) / 1000).toFixed(1)}s`);
       }
       router.refresh();
-    } catch (e) { setToast(String(e)); }
+    } catch (e) { setToast(friendlyError(e)); }
     setPending(null);
     setTimeout(() => setToast(null), 4500);
   }
@@ -250,7 +251,7 @@ export default function FeedShell({
       const b = await r.json();
       setToast(b.prepared ? `Prepared ${b.prepared} new application${b.prepared === 1 ? "" : "s"}.` : "All matches are already on the queue.");
       router.refresh();
-    } catch (e) { setToast(String(e)); }
+    } catch (e) { setToast(friendlyError(e)); }
     setPending(null);
     setTimeout(() => setToast(null), 4500);
   }

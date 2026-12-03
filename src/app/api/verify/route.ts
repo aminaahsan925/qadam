@@ -1,4 +1,5 @@
 import { currentSession } from "@/lib/auth";
+import { friendlyError, friendlyDetail } from "@/lib/friendly";
 import { currentProfile } from "@/lib/profile";
 import { rateLimit, tooMany } from "@/lib/ratelimit";
 import { verifyOpportunity } from "@/lib/verify";
@@ -28,13 +29,13 @@ export async function POST(req: Request) {
         } catch {}
       };
       try {
-        const check = await verifyOpportunity({ opp, postText: String(b.postText ?? "").slice(0, 4000), lang: profile.language ?? "en", onStep: (s) => send({ type: "step", ...s }) });
+        const check = await verifyOpportunity({ opp, postText: String(b.postText ?? "").slice(0, 4000), lang: profile.language ?? "en", onStep: (s) => send({ type: "step", ...s, detail: friendlyDetail(s.detail) }) });
         await recordScam(title, check).catch(() => {});
         if (b.id) await markTrust(String(b.id), { verdict: check.verdict, score: check.score }).catch(() => {});
         await updateMemory(session.email, (m) => m.actions.push({ at: new Date().toISOString(), kind: "verify", text: `Fact-checked “${title}”: ${check.verdict.replace("_", " ")}`, oppId: b.id, by: "chat" })).catch(() => {});
         send({ type: "result", check });
       } catch (e) {
-        send({ type: "error", message: (e as Error).message.slice(0, 200) });
+        send({ type: "error", message: friendlyError(e) });
       }
       controller.close();
     },

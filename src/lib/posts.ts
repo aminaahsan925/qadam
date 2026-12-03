@@ -178,7 +178,7 @@ function slimMatch(m: MatchResult): PostVerdict["match"] {
 const FALLBACK: Record<Lang, (o: Opportunity, m: MatchResult) => string> = {
   en: (o, m) =>
     m.eligible
-      ? `Yes — you can apply to ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}You'll need: ${o.documents.join(", ")}. Tap “Prepare me” and I'll plan every step.`
+      ? `You meet the requirements for ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}I'm now checking it's genuine; don't pay anyone or send documents until it's verified.`
       : `Not yet for ${o.title}: ${m.blockers.join("; ")}. I'll keep looking for ones that fit you.`,
   roman: (o, m) =>
     m.eligible
