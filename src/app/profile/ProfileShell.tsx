@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
+import YourData from "./YourData";
 import ProfileForm from "./ProfileForm";
 import Palette from "../Palette";
 import Chat from "../Chat";
@@ -60,6 +61,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
           </p>
         </section>
         <ProfileForm initial={initial} />
+        <YourData email={session.email} />
       </motion.main>
     </>
   );

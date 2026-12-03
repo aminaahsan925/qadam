@@ -1303,3 +1303,13 @@ body::after {
 .report-btn, .report-done { font-size: 11px; }
 .risk-banner { margin: 14px 0; }
 .risk-banner ul { margin: 6px 0 6px 18px; }
+.your-data { max-width: 680px; margin: 40px 0 20px; padding-top: 24px; border-top: 1px solid var(--line); }
+.your-data h2 { font-size: 18px; margin-bottom: 6px; }
+.your-data-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.delete-confirm { margin-top: 14px; padding: 14px; border: 1px solid var(--accent-soft); border-radius: 10px; display: grid; gap: 10px; }
+.delete-confirm input { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+.danger-text { color: var(--accent); }
+.legal { max-width: 720px; margin: 40px auto 80px; padding: 0 20px; line-height: 1.6; }
+.legal h1 { font-size: 32px; margin: 12px 0 4px; }
+.legal h2 { font-size: 18px; margin: 28px 0 8px; }
+.legal ul { padding-left: 20px; display: grid; gap: 6px; }
