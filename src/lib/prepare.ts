@@ -5,7 +5,7 @@ import { daysUntil } from "./matcher.ts";
 import { kvGet, kvSet } from "./kv.ts";
 
 /**
- * "Prepare me fully": a dated plan from today to the deadline, drafted answers
+ * "Prepare me fully": a dated plan from today to the deadline, pointers for each question
  * to the application's own questions, and — for hackathons — project ideas
  * built on the student's real skills, team roles and a pitch outline.
  * Gemini writes it in the student's language; a rules-based plan is the fallback.
@@ -18,7 +18,8 @@ export interface PrepPlan {
   language: Lang;
   deadline: string | null;
   steps: PrepStep[];
-  answers: { question: string; answer: string }[];
+  /** For each application question: which of the student's facts to use. Never a written answer. */
+  guides: { question: string; points: string[] }[];
   hackathon?: { ideas: { name: string; pitch: string; why: string }[]; team: string[]; pitch: string[] };
   tips: string[];
   via: "gemini" | "rules";
@@ -51,8 +52,8 @@ const T: Record<Lang, Record<string, string>> = {
     refs: "Ask two teachers for reference letters", refsD: "Give them two weeks, your CV and this opportunity's link. Follow up politely after a week.",
     docs: "Collect your documents", docsD: "Get these ready as clear PDFs:",
     attest: "Start attestations early", attestD: "HEC degree/transcript attestation and IBCC equivalence can take 2–3 weeks. Ask your university for an English-medium (MOI) letter if English proof is needed.",
-    write: "Finish your statement", writeD: "Your draft is ready below. Read it aloud and change anything that doesn't sound like you.",
-    answers: "Answer the application questions", answersD: "Drafted answers are below — make them yours with one real example each.",
+    write: "Finish your statement", writeD: "Write it yourself from the statement plan, then read it aloud and change anything that doesn't sound like you.",
+    answers: "Answer the application questions", answersD: "Pointers for each question are below. Answer in your own words with one real example each.",
     practice: "Practise the interview", practiceD: "Answer six likely questions out loud in Qadam's rehearser.",
     cv: "Tailor your CV for this role", cvD: "Put the most relevant project first and add numbers (users, accuracy, time saved).",
     portfolio: "Polish your GitHub / portfolio", portfolioD: "Pin your best two projects with a clear README and screenshots.",
@@ -69,8 +70,8 @@ const T: Record<Lang, Record<string, string>> = {
     refs: "Do teachers se reference letters maangein", refsD: "Unhein do hafte, apni CV aur is opportunity ka link dein. Aik hafte baad tameez se yaad dilayein.",
     docs: "Documents ikatthe karein", docsD: "Yeh sab saaf PDF mein tayyar rakhein:",
     attest: "Attestation jaldi shuru karein", attestD: "HEC attestation aur IBCC equivalence mein 2–3 hafte lag sakte hain. English proof ke liye university se MOI (English-medium) letter le lein.",
-    write: "Apna statement mukammal karein", writeD: "Draft neeche tayyar hai. Ise aawaz se parhein aur jo aap jaisa na lage, badal dein.",
-    answers: "Application ke sawalon ke jawab dein", answersD: "Neeche jawab draft hain — har aik mein apni aik asli misaal daalein.",
+    write: "Apna statement mukammal karein", writeD: "Statement plan se khud likhein, phir aawaz se parhein aur jo aap jaisa na lage, badal dein.",
+    answers: "Application ke sawalon ke jawab dein", answersD: "Har sawal ke liye neeche ishaare hain. Apne alfaaz mein, aik asli misaal ke saath jawab dein.",
     practice: "Interview ki practice karein", practiceD: "Qadam ke rehearser mein chhe sawalon ke jawab bol kar dein.",
     cv: "Is role ke liye CV tayyar karein", cvD: "Sab se relevant project upar rakhein aur numbers likhein (users, waqt ki bachat).",
     portfolio: "GitHub / portfolio behtar karein", portfolioD: "Apne do behtareen projects pin karein, saaf README aur screenshots ke saath.",
@@ -87,8 +88,8 @@ const T: Record<Lang, Record<string, string>> = {
     refs: "دو اساتذہ سے ریفرنس لیٹرز مانگیں", refsD: "انہیں دو ہفتے، اپنی سی وی اور اس موقع کا لنک دیں۔",
     docs: "دستاویزات اکٹھی کریں", docsD: "یہ سب صاف پی ڈی ایف میں تیار رکھیں:",
     attest: "تصدیق جلد شروع کریں", attestD: "ایچ ای سی تصدیق اور آئی بی سی سی ایکویویلنس میں 2–3 ہفتے لگ سکتے ہیں۔",
-    write: "اپنا اسٹیٹمنٹ مکمل کریں", writeD: "ڈرافٹ نیچے تیار ہے۔ اسے بلند آواز میں پڑھیں اور ضرورت ہو تو بدلیں۔",
-    answers: "درخواست کے سوالات کے جواب دیں", answersD: "نیچے جواب تیار ہیں — ہر ایک میں اپنی ایک اصل مثال شامل کریں۔",
+    write: "اپنا اسٹیٹمنٹ مکمل کریں", writeD: "اسٹیٹمنٹ پلان سے خود لکھیں، پھر بلند آواز میں پڑھیں اور ضرورت ہو تو بدلیں۔",
+    answers: "درخواست کے سوالات کے جواب دیں", answersD: "ہر سوال کے لیے نیچے اشارے ہیں۔ اپنے الفاظ میں، ایک اصل مثال کے ساتھ جواب دیں۔",
     practice: "انٹرویو کی مشق کریں", practiceD: "قدم کے ریہرسر میں چھ سوالات کے جواب بول کر دیں۔",
     cv: "اس رول کے لیے سی وی تیار کریں", cvD: "سب سے متعلقہ پروجیکٹ اوپر رکھیں اور اعداد لکھیں۔",
     portfolio: "گٹ ہب / پورٹ فولیو بہتر کریں", portfolioD: "اپنے دو بہترین پروجیکٹس واضح README کے ساتھ پن کریں۔",
@@ -105,8 +106,8 @@ const T: Record<Lang, Record<string, string>> = {
     refs: "دو استاداں کولوں ریفرنس لیٹر منگو", refsD: "اوہناں نوں دو ہفتے، اپنی سی وی تے لنک دیو۔",
     docs: "کاغذات اکٹھے کرو", docsD: "ایہ سب صاف پی ڈی ایف وچ تیار رکھو:",
     attest: "تصدیق جلدی شروع کرو", attestD: "ایچ ای سی تصدیق تے آئی بی سی سی وچ 2–3 ہفتے لگ سکدے نیں۔",
-    write: "اپنا سٹیٹمنٹ مکمل کرو", writeD: "ڈرافٹ تھلے تیار اے۔ اونچی آواز وچ پڑھو تے لوڑ ہووے تے بدلو۔",
-    answers: "سوالاں دے جواب دیو", answersD: "تھلے جواب تیار نیں — ہر اک وچ اپنی اک اصل مثال پاؤ۔",
+    write: "اپنا سٹیٹمنٹ مکمل کرو", writeD: "سٹیٹمنٹ پلان توں آپ لکھو، فیر اونچی آواز وچ پڑھو تے لوڑ ہووے تے بدلو۔",
+    answers: "سوالاں دے جواب دیو", answersD: "ہر سوال لئی تھلے اشارے نیں۔ اپنے لفظاں وچ، اک اصل مثال نال جواب دیو۔",
     practice: "انٹرویو دی مشق کرو", practiceD: "قدم دے ریہرسر وچ چھ سوالاں دے جواب بول کے دیو۔",
     cv: "ایس رول لئی سی وی تیار کرو", cvD: "سب توں متعلقہ پروجیکٹ اتے رکھو تے نمبر لکھو۔",
     portfolio: "گِٹ ہب / پورٹ فولیو سوہنا کرو", portfolioD: "اپنے دو بہترین پروجیکٹ واضح README نال پن کرو۔",
@@ -140,6 +141,15 @@ export function hackathonIdeas(profile: Profile, opp: Opportunity) {
 }
 
 /** Deterministic plan, used when Gemini is unavailable and as the structure Gemini is asked to improve. */
+/** Offline pointers: which of the student's own facts to draw on. The student writes the answer. */
+function questionPoints(profile: Profile): string[] {
+  return [
+    "Answer the question in your first sentence.",
+    profile.achievements.trim() ? `Use your example: ${profile.achievements.trim().slice(0, 160)}` : "Use one real example: a project, job or responsibility, and what changed because of it.",
+    profile.goals.trim() ? `Link it to your goal: ${profile.goals.trim().slice(0, 120)}` : "Say what you want to do next and how this opportunity helps.",
+  ];
+}
+
 export function rulesPlan(profile: Profile, opp: Opportunity, now: Date, lang: Lang): PrepPlan {
   const t = T[lang];
   const w = planWindow(opp, now);
@@ -177,7 +187,7 @@ export function rulesPlan(profile: Profile, opp: Opportunity, now: Date, lang: L
     language: lang,
     deadline: opp.deadline,
     steps: steps.map((s, i) => ({ ...s, id: `s${i + 1}` })),
-    answers: [],
+    guides: (opp.questions ?? []).slice(0, 4).map((question) => ({ question, points: questionPoints(profile) })),
     hackathon: opp.type === "hackathon" ? { ideas: hackathonIdeas(profile, opp), team: [t.teamD], pitch: [t.demoD] } : undefined,
     tips: [t.tip1, t.tip2],
     via: "rules",
@@ -197,7 +207,7 @@ const PLAN_SCHEMA = {
         required: ["title", "detail", "due", "kind"],
       },
     },
-    answers: { type: "array", items: { type: "object", properties: { question: { type: "string" }, answer: { type: "string" } }, required: ["question", "answer"] } },
+    guides: { type: "array", items: { type: "object", properties: { question: { type: "string" }, points: { type: "array", items: { type: "string" } } }, required: ["question", "points"] } },
     hackathon: {
       type: "object",
       properties: {
@@ -216,14 +226,14 @@ const LANG_WORD: Record<Lang, string> = { en: "English", roman: "Roman Urdu", ur
 async function geminiPlan(profile: Profile, opp: Opportunity, now: Date, lang: Lang, base: PrepPlan): Promise<PrepPlan> {
   const w = planWindow(opp, now);
   const { cvText: _cv, ...facts } = profile;
-  const { data } = await geminiJson<{ headline?: string; steps?: Partial<PrepStep>[]; answers?: { question: string; answer: string }[]; hackathon?: PrepPlan["hackathon"]; tips?: string[] }>({
+  const { data } = await geminiJson<{ headline?: string; steps?: Partial<PrepStep>[]; guides?: { question: string; points: string[] }[]; hackathon?: PrepPlan["hackathon"]; tips?: string[] }>({
     system: [
       "You are Qadam, a warm, practical older-sibling counsellor for Pakistani students. You turn an opportunity into a concrete plan the student can follow.",
       replyLanguageRule(lang),
-      `Write headline, step titles, step details and tips in ${LANG_WORD[lang]}. Write drafted answers in English (applications are in English).`,
+      `Write headline, step titles, step details and tips in ${LANG_WORD[lang]}. Write the question pointers in English (applications are in English).`,
       `Today is ${iso(w.start)}. Every step's "due" must be a YYYY-MM-DD date between ${iso(w.start)} and ${iso(w.end)}, in order. 5–8 steps, each specific and doable in a day or two.`,
       "Include Pakistan-specific practical steps when relevant: HEC degree/transcript attestation, IBCC equivalence, domicile and income certificates, passport timelines, English proficiency (IELTS, or a medium-of-instruction letter from the university), asking teachers for references early.",
-      "Draft answers only for questions the opportunity actually asks (opportunity.questions), using ONLY facts from the student's profile — never invent numbers, awards or experiences. 120–180 words each.",
+      "For each question the opportunity actually asks (opportunity.questions), give 2–4 short pointers: which of the student's real facts to use and what the answer must cover. Do NOT write the answer or any sentence the student could paste; never invent numbers, awards or experiences.",
       opp.type === "hackathon"
         ? "This is a hackathon: give 3 project ideas that fit the theme and use the student's real skills, team roles (3–4), and a 5-point pitch outline."
         : "This is not a hackathon: omit the hackathon field.",
@@ -261,7 +271,7 @@ async function geminiPlan(profile: Profile, opp: Opportunity, now: Date, lang: L
     language: lang,
     deadline: opp.deadline,
     steps,
-    answers: (data.answers ?? []).filter((a) => a?.question && a.answer).slice(0, 4),
+    guides: (data.guides ?? []).filter((g) => g?.question && Array.isArray(g.points)).map((g) => ({ question: String(g.question), points: g.points.map(String).slice(0, 4) })).slice(0, 4),
     hackathon: opp.type === "hackathon" && data.hackathon?.ideas?.length ? { ideas: data.hackathon.ideas.slice(0, 3), team: (data.hackathon.team ?? []).slice(0, 5), pitch: (data.hackathon.pitch ?? []).slice(0, 6) } : base.hackathon,
     tips: (data.tips ?? base.tips).slice(0, 3),
     via: "gemini",
@@ -272,7 +282,7 @@ async function geminiPlan(profile: Profile, opp: Opportunity, now: Date, lang: L
 export async function makePlan(profile: Profile, opp: Opportunity, opts: { owner: string; refresh?: boolean; now?: Date }): Promise<PrepPlan> {
   const now = opts.now ?? new Date();
   const lang: Lang = profile.language ?? "en";
-  const key = `prep:${hash(opts.owner)}:${opp.id}:${hash(JSON.stringify(profile))}:${iso(now)}`;
+  const key = `prep2:${hash(opts.owner)}:${opp.id}:${hash(JSON.stringify(profile))}:${iso(now)}`;
   if (!opts.refresh) {
     const hit = await kvGet<PrepPlan>(key);
     if (hit?.steps?.length) return hit;
