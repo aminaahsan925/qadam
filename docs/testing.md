@@ -61,141 +61,15 @@ All accounts it creates use `@example.com`, which Qadam never messages.
 
 ## Latest results
 
-Live run against the deployed site. The one failure was the API key's **free-tier rate limit**
-("Gemini's free-tier rate limit was hit") during document review, after several back-to-back full
-runs; the same check passed in the two runs before it. See *Gemini quota* in [deploy.md](deploy.md).
+Live runs against https://qadam-five-hazel.vercel.app on 2026-12-03, after the triage fixes
+(fact-checker gate, voice, friendly errors, password sign-in, My applications, nationality filter).
 
-- **Target:** https://qadam-five-hazel.vercel.app
-- **Build:** 8e88045 · Gemini on
-- **Run:** 2026-12-03T17:06:59.622Z · 7.7 min
-- **Result:** 74 passed, 1 failed, 0 skipped
-
-### Public pages and security
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | landing page loads | Qadam · The agent that applies for you |
-| ✅ | health endpoint reports every subsystem | warn · storage:ok discovery:ok gemini:ok search:warn google:warn email:ok whatsapp:warn secret:ok cron:ok |
-| ✅ | health page renders status rows |  |
-| ✅ | installable app with Share target | share → /share-target |
-| ✅ | service worker served |  |
-| ✅ | anonymous POST /api/chat refused | HTTP 401 |
-| ✅ | anonymous POST /api/agents/run refused | HTTP 401 |
-| ✅ | anonymous GET /api/draft/chevening refused | HTTP 401 |
-| ✅ | anonymous POST /api/profile refused | HTTP 401 |
-| ✅ | anonymous POST /api/discover refused | HTTP 401 |
-| ✅ | anonymous POST /api/review refused | HTTP 401 |
-| ✅ | anonymous POST /api/reminders refused | HTTP 401 |
-| ✅ | anonymous POST /api/onboard refused | HTTP 401 |
-| ✅ | anonymous POST /api/posts refused | HTTP 401 |
-| ✅ | anonymous POST /api/agent refused | HTTP 401 |
-| ✅ | anonymous POST /api/verify refused | HTTP 401 |
-| ✅ | anonymous POST /api/agent/daily refused | HTTP 401 |
-| ✅ | forged session cookie rejected | /sign-in |
-| ✅ | bad unsubscribe link refused |  |
-| ✅ | bad email-confirmation link refused |  |
-
-### Voice onboarding
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | new student lands on voice onboarding |  |
-| ✅ | Qadam greets, then listens by itself | 8.4 s after tapping Talk |
-| ✅ | speech transcribed, turn ends on a pause (no tap) | "My name is Ali, I study computer science in Lahore and my CGPA is 3.2." |
-| ✅ | reply arrives | 8.2 s from listening start, incl. ~6 s of speech |
-| ✅ | profile card fills from speech | 4 fields |
-| ✅ | second turn happens hands-free |  |
-
-### CV and typed onboarding
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | CV PDF read into the profile | 7 fields · CGPA 3.55 / 4 |
-| ✅ | fee need is never guessed from a CV | Fees support: — |
-| ✅ | onboarding completes, reply in Roman Urdu | Fikar na karo, hum fully funded scholarships dhoondhein ge. Germany mein AI ke liye bohot |
-| ✅ | profile persisted (signed cookie + storage) | cgpa 3.55 · lang roman · need true |
-
-### Feed and agent crew
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | feed greets the student by name | Hi Ayesha, 188 opportunities match you today. |
-| ✅ | ranked feed with live-discovered listings | 188 rows, 165 live |
-| ✅ | matcher explains every score | 188 eligible |
-| ✅ | "Pull new" sweeps the sources | Found 1 new opportunity · 8/8 sources responded in 0.6s |
-| ✅ | all six agents complete, with a live trace | 6/6 agents |
-| ✅ | application packs download as a zip | 14810 bytes |
-
-### Opportunity: prepare, draft, review, apply
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | opportunity page opens | Google Summer of Code |
-| ✅ | 'Prepare me fully' gives a dated plan | 6 steps · Ayesha, GSoC ke liye apka profile zabardast hai, chalo mil kar aik sol |
-| ✅ | plan steps can be ticked off |  |
-| ✅ | statement drafted from the student's own facts |  |
-| ✅ | application pack PDF | 2610 bytes |
-| ✅ | application pack DOCX | 10561 bytes |
-| ❌ | review | threw: page.waitForSelector: Timeout 120000ms exceeded. |
-| ✅ | apply checklist knows the CV was reviewed |  |
-| ✅ | copy-ready answers for the official form | 12 fields |
-| ✅ | Copy copies the exact answer | 3.55 / 4.00 |
-| ✅ | "I submitted it" is recorded |  |
-| ✅ | interview rehearsal scores an answer |  |
-| ✅ | feed shows the Submitted badge |  |
-
-### Check a post and community feed
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | pasted post text → verdict | Aap apply kar sakte hain · Ayesha, mubarak ho, tum is scholarship ke liye eligible ho! Iski deadl |
-| ✅ | fact-checker flags a fee scam as fake/suspicious | Likely a scam · 0/100 · 5 checks |
-| ✅ | “Prepare me fully” hidden for a scam |  |
-| ✅ | official programme rated real | verified 95/100 |
-| ✅ | fact-checker searches Google (grounding, or Google News when grounding has no quota) | Google News · 6 sources · 6 report(s) · no scam warnings |
-| ✅ | Instagram screenshot read and judged | Aap apply kar sakte hain · ASBS Global Impact Scholarship · ASBS |
-| ✅ | shared posts join the community feed |  |
-
-### Advisor chat and speech
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | advisor answers from the student's real matches | gemini-flash-lite-latest · Ayesha, agar aapka pehla focus Master's in AI in Germany hai aur financial need |
-| ✅ | Qadam speaks (Gemini TTS → WAV) | 181050 bytes · store;8ms |
-
-### Qadam agent
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | agent chooses and runs tools on its own | search_opportunities, get_opportunity_details, make_plan · 4 steps · gemini-flash-lite-latest · 26s |
-| ✅ | agent prepares a plan when asked |  |
-| ✅ | console shows the agent's steps live | ✓Fact-checking: is it real?fake · 0/100 / ✓Read the post for scam patterns2 warning sign(s) / ✓Compared with programmes Qadam has verifiedNo |
-| ✅ | scam warning card in chat |  |
-| ✅ | proactive agent acts and logs on the feed | 6 entries · 22:06Found “Türkiye Scholarships” (fit 66) and prepared a 79-day plan · on its own |
-
-### Reminders
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | preview of the next email + WhatsApp | 1 items · ✉ ⏰ 1 deadline qareeb — Qadam |
-| ✅ | saving without consent is refused |  |
-| ✅ | an invalid number is refused |  |
-| ✅ | number normalised and saved | 0300 1234567 |
-| ✅ | test send reports each channel (test accounts are never messaged) | Email — skipped (test account)WhatsApp — skipped (test account) |
-
-### Phone layout
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | fits a phone screen: / | 412px / 412px |
-| ✅ | fits a phone screen: /feed | 412px / 412px |
-| ✅ | fits a phone screen: /check | 412px / 412px |
-| ✅ | fits a phone screen: /opportunity/gsoc-2027 | 412px / 412px |
-| ✅ | fits a phone screen: /reminders | 412px / 412px |
-| ✅ | fits a phone screen: /health | 412px / 412px |
-
-### Overall
-
-| | Check | Detail |
-|---|---|---|
-| ✅ | no JavaScript errors in any page |  |
+- **Sections run one at a time** on builds 5a56b78–4f9eca0: every check passed, including sign-in
+  security (7/7), quick start + My applications on a phone (11/11), CV/typed onboarding, the fact-checker
+  (fee scam → *Likely a scam*, a made-up post with a dead link → *suspicious 40/100* with the dead link
+  shown, no backend errors in the steps, an unverified shared post kept out of the feed) and the agent
+  (search → plan in 14 s).
+- **Full run** on build 765a97f: 88 passed, 6 failed. The failures were the Gemini key's **free-tier
+  daily limit** (20 requests per model per day, "Quota exceeded … retry in 13h"), used up by the runs
+  before it: document review, the screenshot post and the agent fell back to the offline advisor; one
+  more was a test locator, fixed since. Turn on billing for the key before a demo (see [deploy.md](deploy.md)).
