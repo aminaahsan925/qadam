@@ -4,7 +4,7 @@ import { OPPORTUNITIES } from "@/lib/opportunities";
 import { rankFeed } from "@/lib/matcher";
 import { allOpportunities, readDiscovery, isStale, runDiscovery } from "@/lib/discovery";
 import { SOURCES } from "@/lib/sources";
-import { readQueue, runAutoApply } from "@/lib/autoapply";
+import { readQueue, runAutoApply, isApplied } from "@/lib/autoapply";
 import { currentSession } from "@/lib/auth";
 import { profileFor } from "@/lib/profile";
 import FeedShell from "./FeedShell";
@@ -39,7 +39,7 @@ export default async function FeedPage() {
   const feed = rankFeed(profile, opportunities, now);
   const eligible = feed.filter((m) => m.eligible);
   const liveIds = new Set(discovered.map((d) => d.opportunity.id));
-  const submittedIds = new Set(queue.records.filter((r) => r.status === "submitted").map((r) => r.id));
+  const submittedIds = new Set(queue.records.filter((r) => isApplied(r.status)).map((r) => r.id));
 
   const matches = eligible.map((m) => ({
     id: m.opportunity.id,

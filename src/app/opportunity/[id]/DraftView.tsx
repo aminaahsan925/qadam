@@ -196,8 +196,9 @@ export default function DraftView({ id }: { id: string }) {
               <ApplyChecklist
                 oppId={id}
                 title={data.pack.opportunity.title}
+                org={data.pack.opportunity.org}
+                deadline={data.pack.opportunity.deadline}
                 applyUrl={data.pack.opportunity.applyUrl}
-                statement={data.pack.statement}
                 documents={data.pack.documents.map((d) => d.name)}
               />
             </div>

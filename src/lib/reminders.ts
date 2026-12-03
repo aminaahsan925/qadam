@@ -5,7 +5,7 @@ import { seal, unseal } from "./seal.ts";
 import { rankFeed } from "./matcher.ts";
 import { OPPORTUNITIES } from "./opportunities.ts";
 import { allOpportunities, readDiscovery } from "./discovery.ts";
-import { readQueue } from "./autoapply.ts";
+import { readQueue, isApplied } from "./autoapply.ts";
 import { sendEmail, sendWhatsApp, type SendResult } from "./notify.ts";
 import { log, who } from "./log.ts";
 
@@ -255,7 +255,7 @@ export async function digestFor(contact: Contact, opts: { now?: Date; origin?: s
   return buildDigest({
     profile: { ...profile, language: profile.language ?? contact.language },
     matches: rankFeed(profile, opportunities, now),
-    submittedIds: new Set(queue.records.filter((r) => r.status === "submitted").map((r) => r.id)),
+    submittedIds: new Set(queue.records.filter((r) => isApplied(r.status)).map((r) => r.id)),
     newIds,
     now,
     appUrl: base,
