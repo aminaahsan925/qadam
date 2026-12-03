@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 interface Question { prompt: string; focus: string }
-interface Score { overall: number; specificity: number; structure: number; length: number; feedback: string }
+interface Score { checks: { label: string; ok: boolean; tip: string }[]; words: number; feedback: string }
 interface AnswerRecord { text: string; score: Score }
 
 export default function RehearseView({ id, studentName }: { id: string; studentName: string }) {
@@ -87,7 +87,7 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
 
   const q = questions[idx];
   const done = history.length === questions.length && questions.length > 0;
-  const avg = history.length ? Math.round(history.reduce((a, b) => a + b.score.overall, 0) / history.length) : 0;
+  const strong = history.filter((h) => h.score.checks?.every((c) => c.ok)).length;
 
   return (
     <main className="wrap" style={{ maxWidth: 820 }}>
@@ -95,7 +95,7 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
       <section className="lead" style={{ maxWidth: 680 }}>
         <div className="kicker">Interview rehearser · {org}</div>
         <h1>Let's prepare you for <em>{title}</em>.</h1>
-        <p>Answer out loud in English or Urdu. Qadam scores each answer live and tells you the single sharpest thing to change.</p>
+        <p>Answer out loud in English or Urdu. Qadam checks each answer for a number, a name and a result, and tells you the single sharpest thing to change.</p>
       </section>
 
       <div className="reh-progress">
@@ -146,7 +146,7 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
           transition={{ duration: 0.4 }}
         >
           <div className="kicker" style={{ color: "var(--brand)" }}>Rehearsal complete</div>
-          <h2 style={{ fontFamily: "var(--serif)", fontSize: 32, marginTop: 8 }}>Average {avg} / 100</h2>
+          <h2 style={{ fontFamily: "var(--serif)", fontSize: 32, marginTop: 8 }}>{strong} of {history.length} answers hit every check</h2>
           <p style={{ marginTop: 8 }}>You answered {history.length} questions. Review them below, then go into the real interview knowing what you'd change.</p>
         </motion.section>
       )}
@@ -169,26 +169,15 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
               <div className="reh-qnum">Q{i + 1} · {questions[i]?.focus}</div>
               <div style={{ marginTop: 6, fontFamily: "var(--serif)", fontSize: 18, fontWeight: 500 }}>{questions[i]?.prompt}</div>
               <div className="reh-answer">{h.text}</div>
-              <div className="reh-metrics">
-                <Metric label="Specificity" value={h.score.specificity} />
-                <Metric label="Structure" value={h.score.structure} />
-                <Metric label="Length" value={h.score.length} />
-                <Metric label="Overall" value={h.score.overall} highlight />
-              </div>
+              <ul className="reh-checks">
+                {h.score.checks?.map((c) => <li key={c.label} className={c.ok ? "ok" : "miss"}>{c.ok ? "✓" : "○"} {c.label}</li>)}
+                <li className="muted">{h.score.words} words</li>
+              </ul>
               <p style={{ marginTop: 12, color: "var(--ink-2)" }}>{h.score.feedback}</p>
             </motion.div>
           ))}
         </section>
       )}
     </main>
-  );
-}
-
-function Metric({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <div className={`reh-metric${highlight ? " big" : ""}`}>
-      <div className="label">{label}</div>
-      <div className="value num">{value}</div>
-    </div>
   );
 }

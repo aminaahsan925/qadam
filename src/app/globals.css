@@ -1319,3 +1319,6 @@ body::after {
 .apply-status { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 .pk-papers summary { cursor: pointer; }
 .pk-papers ul { margin: 6px 0 0 18px; }
+.reh-checks { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 0; padding: 0; font-size: 14px; }
+.reh-checks .ok { color: var(--brand); }
+.reh-checks .miss { color: var(--muted); }

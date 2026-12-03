@@ -311,7 +311,7 @@ await section_("Opportunity: prepare, draft, review, apply", async () => {
     await page.waitForSelector("textarea", { timeout: 30_000 });
     await page.fill("textarea", "In 2025 I built KisanMandi, a Flutter app for wheat prices. Farmers in Multan were selling 15% below market. I interviewed 40 farmers, built the app in 6 weeks and trained volunteers. Result: 1,200 farmers use it and report better prices. That is why I want this programme: to turn it into AI tools for Pakistani agriculture.");
     await page.getByText(/Submit answer/).click();
-    await page.waitForFunction(() => /specificity/i.test(document.querySelector("main")?.textContent || ""), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /A number or date/.test(document.querySelector("main")?.textContent || ""), null, { timeout: 60_000 });
     check("interview rehearsal scores an answer", true);
     await shot(page, "10-rehearse");
   });
