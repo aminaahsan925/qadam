@@ -113,3 +113,24 @@ test("a hanging model can't stall a conversation: the next model is started in p
   assert.match(r.text ?? "", /^answer from /);
   delete process.env.GEMINI_MODEL;
 });
+
+test("a project-wide rate limit tries one other model, then backs off instead of cascading", async () => {
+  let n = 0;
+  const fake = (async () => { n += 1; return err(429, "Resource has been exhausted (e.g. check quota).", "RATE_LIMIT_EXCEEDED"); }) as unknown as typeof fetch;
+  await assert.rejects(geminiGenerate({ prompt: "x", fetchImpl: fake }), (e: GeminiError) => e.status === 429);
+  assert.equal(n, 2, "two models, not all four");
+  await assert.rejects(geminiGenerate({ prompt: "x", fetchImpl: fake }), (e: GeminiError) => e.code === "RATE_LIMITED");
+  assert.equal(n, 2, "backing off: no call made");
+});
+
+test("quality calls are not hedged: a slow model is waited for, not doubled", async () => {
+  const calls: string[] = [];
+  const fake = (async (_u: string, init: RequestInit) => {
+    calls.push(modelOf(init));
+    await new Promise((r) => setTimeout(r, 300));
+    return ok("slow but fine");
+  }) as unknown as typeof fetch;
+  const r = await geminiGenerate({ prompt: "x", fetchImpl: fake, tier: "quality", timeoutMs: 5000 });
+  assert.equal(r.text, "slow but fine");
+  assert.equal(calls.length, 1);
+});
