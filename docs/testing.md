@@ -47,7 +47,7 @@ All accounts it creates use `@example.com`, which Qadam never messages.
 | Public pages and security | Landing, `/health`, PWA share target and service worker; 9 endpoints refuse anonymous calls; a forged session cookie is rejected; forged unsubscribe/confirmation links are refused |
 | Voice onboarding | Qadam greets, **listens by itself**, detects the end of speech on a pause, transcribes, fills the profile, replies and **listens again with no taps** |
 | CV and typed onboarding | CV PDF read into the profile, fee need never guessed, Roman Urdu conversation completes, profile persisted |
-| Feed and agent crew | Personal greeting, ranked feed with live listings, reasons on every score, "Pull new" sweeps 8 sources, all six agents complete, packs download as a zip |
+| Feed and agent crew | Personal greeting, ranked feed with live listings, reasons on every score, "Pull new" sweeps 4 sources, all six agents complete, packs download as a zip |
 | Opportunity | Dated preparation plan (tickable), statement, PDF and DOCX packs, **document review** with quoted edits, apply checklist with copy-ready answers, **Copy** puts the exact value on the clipboard, "I submitted it", interview rehearsal scored, **Submitted** badge on the feed |
 | Check a post | Pasted text → verdict in Roman Urdu; Instagram screenshot read and judged; shared post appears in the community feed |
 | Advisor chat and speech | Chat answers from the student's matches; Gemini TTS returns audio |
@@ -113,7 +113,7 @@ Live run against the deployed site (one test-script step, closing the crew panel
 | ✅ | feed greets the student by name | Hi Ayesha, 158 opportunities match you today. |
 | ✅ | ranked feed with live-discovered listings | 158 rows, 135 live |
 | ✅ | matcher explains every score | 158 eligible |
-| ✅ | "Pull new" sweeps the sources | Found 1 new opportunity · 8/8 sources responded in 0.7s |
+| ✅ | "Pull new" sweeps the sources | Found 1 new opportunity · 4/4 sources responded in 0.7s |
 | ✅ | all six agents complete, with a live trace | 6/6 agents |
 | ✅ | application packs download as a zip | 14726 bytes |
 | ❌ | crew | threw: locator.click: Timeout 30000ms exceeded. |
