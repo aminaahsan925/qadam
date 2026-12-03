@@ -133,6 +133,6 @@ test("deleting an account removes its records, unsubscribes it and ends every se
 
   await deleteAccount(email);
   for (const k of [`profile:${email}`, `contact:${email}`, `queue:${email}`]) assert.equal(store.has(k), false, k);
-  assert.ok(!JSON.parse(store.get("subscribers") ?? "[]").includes(email));
+  assert.ok(!sets.get("subscribers:set")?.has(email));
   assert.equal(await validSession(session), null, "the old session no longer works");
 });

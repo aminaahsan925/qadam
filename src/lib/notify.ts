@@ -10,8 +10,13 @@ export interface SendResult { channel: "email" | "whatsapp"; status: SendStatus;
 export function emailConfigured(): boolean {
   return Boolean(process.env.BREVO_API_KEY?.trim() && process.env.REMINDER_FROM_EMAIL?.trim());
 }
+/**
+ * WhatsApp stays off unless the operator turns it on with WHATSAPP_ENABLED=1. Numbers are
+ * not verified yet (that needs an approved authentication template), so anyone could type
+ * someone else's number: enable it only for a pilot where that risk is acceptable.
+ */
 export function whatsappConfigured(): boolean {
-  return Boolean(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_ID?.trim());
+  return process.env.WHATSAPP_ENABLED === "1" && Boolean(process.env.WHATSAPP_TOKEN?.trim() && process.env.WHATSAPP_PHONE_ID?.trim());
 }
 
 async function post(url: string, headers: Record<string, string>, body: unknown, fetchImpl: typeof fetch): Promise<Response> {

@@ -3,7 +3,7 @@ import { runDiscovery } from "@/lib/discovery";
 import { runReminders } from "@/lib/reminders";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 /**
  * Daily sweep (Vercel Cron, 06:00 UTC). Pulls every source into the shared
