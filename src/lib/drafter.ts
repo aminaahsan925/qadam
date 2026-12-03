@@ -1,7 +1,7 @@
 import type { Opportunity, Profile } from "./types";
 
 export interface ApplicationPack {
-  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
+  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string; deadlineNote?: string; lastVerifiedAt?: string };
   applicant: { name: string; level: string; field: string; cgpa: string; city: string; country: string };
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
@@ -65,6 +65,8 @@ export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date,
       org: opp.org,
       deadline: opp.deadline,
       applyUrl: opp.applyUrl,
+      deadlineNote: opp.deadlineNote,
+      lastVerifiedAt: opp.lastVerifiedAt,
     },
     applicant: {
       name: profile.name,

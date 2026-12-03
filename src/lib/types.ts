@@ -18,8 +18,12 @@ export interface Opportunity {
   needBased?: boolean;
   /** Skills the opportunity values. */
   skills: string[];
-  /** ISO date (YYYY-MM-DD) or null for rolling. */
+  /** ISO date (YYYY-MM-DD), only when an official page states it; otherwise null. */
   deadline: string | null;
+  /** When there is no date: the usual window, or why there's none ("each course sets its own"). */
+  deadlineNote?: string;
+  /** Curated listings: the day the facts were last checked on the official page (YYYY-MM-DD). */
+  lastVerifiedAt?: string;
   amount: string;
   summary: string;
   /** The essay or statement prompt the application asks for. */

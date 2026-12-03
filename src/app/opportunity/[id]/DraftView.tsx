@@ -8,7 +8,7 @@ import DocReview from "./DocReview";
 import ApplyChecklist from "./ApplyChecklist";
 
 interface Pack {
-  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
+  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string; deadlineNote?: string; lastVerifiedAt?: string };
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
   checklist: string[];
@@ -70,7 +70,7 @@ export default function DraftView({ id }: { id: string }) {
     if (!data) return "";
     const subject = encodeURIComponent(`My application draft — ${data.pack.opportunity.title}`);
     const body = encodeURIComponent(
-      `I prepared this application with Qadam. Submit on: ${data.pack.opportunity.applyUrl}\n\nDeadline: ${data.pack.opportunity.deadline ?? "rolling"}\n\n--- STATEMENT ---\n\n${data.pack.statement}\n\n--- CHECKLIST ---\n${data.pack.checklist.map((c) => `• ${c}`).join("\n")}\n\nDownload the PDF: ${location.origin}/api/draft/${id}?format=pdf\n`,
+      `I prepared this application with Qadam. Submit on: ${data.pack.opportunity.applyUrl}\n\nDeadline: ${data.pack.opportunity.deadline ?? data.pack.opportunity.deadlineNote ?? "not announced"}\n\n--- STATEMENT ---\n\n${data.pack.statement}\n\n--- CHECKLIST ---\n${data.pack.checklist.map((c) => `• ${c}`).join("\n")}\n\nDownload the PDF: ${location.origin}/api/draft/${id}?format=pdf\n`,
     );
     return `https://mail.google.com/mail/?view=cm&fs=1&tf=cm&su=${subject}&body=${body}`;
   }, [data, id]);
@@ -111,10 +111,13 @@ export default function DraftView({ id }: { id: string }) {
                 {data.match.daysLeft !== null ? (
                   <span className={data.match.daysLeft <= 14 ? "tag danger" : "tag warn"}>{data.match.daysLeft} days left</span>
                 ) : (
-                  <span className="tag">Rolling deadline</span>
+                  <span className="tag">No date announced</span>
                 )}
+                {data.pack.opportunity.lastVerifiedAt && <span className="tag" title="Facts checked on the official page on this date">Checked {data.pack.opportunity.lastVerifiedAt}</span>}
                 <span className={`tag ${data.generatedBy !== "template" ? "type" : ""}`}>{MODEL_LABEL[data.generatedBy]}</span>
               </div>
+              {data.pack.opportunity.deadlineNote && <p className="deadline-note">{data.pack.opportunity.deadlineNote}</p>}
+              <p className="muted verify-note">Always confirm the deadline and eligibility on the <a href={data.pack.opportunity.applyUrl} target="_blank" rel="noreferrer">official page</a> before you apply.</p>
               {data.match.reasons.length > 0 && (
                 <ul className="reasons" style={{ marginTop: 14 }}>
                   {data.match.reasons.map((r) => <li key={r}>{r}</li>)}
