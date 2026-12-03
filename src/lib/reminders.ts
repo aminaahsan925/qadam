@@ -156,7 +156,8 @@ export function buildDigest(input: {
 }): Digest | null {
   const lang: Lang = input.profile.language ?? "en";
   const c = COPY[lang];
-  const open = input.matches.filter((m) => m.eligible && !input.submittedIds.has(m.opportunity.id));
+  // Reminders only for confirmed fits: never nudge a student toward a listing that may not take them.
+  const open = input.matches.filter((m) => m.eligible && m.confirmed && !input.submittedIds.has(m.opportunity.id));
   const toItem = (m: MatchResult, kind: DigestItem["kind"]): DigestItem => ({
     kind, title: m.opportunity.title, org: m.opportunity.org, daysLeft: m.daysLeft, deadline: m.opportunity.deadline,
     url: `${input.appUrl}/opportunity/${encodeURIComponent(m.opportunity.id)}#prepare`, score: m.score,

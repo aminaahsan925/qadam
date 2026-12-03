@@ -26,7 +26,7 @@ export interface PostVerdict {
   isOpportunity: boolean;
   reason?: string;
   opportunity?: Opportunity;
-  match?: Pick<MatchResult, "eligible" | "score" | "reasons" | "blockers" | "daysLeft" | "matchedSkills">;
+  match?: Pick<MatchResult, "eligible" | "confirmed" | "score" | "reasons" | "blockers" | "daysLeft" | "matchedSkills">;
   reply: string;
   language: Lang;
   via: "gemini" | "rules";
@@ -45,6 +45,7 @@ const POST_SCHEMA = {
     deadline: { type: "string", description: "Application deadline as YYYY-MM-DD, or empty if not stated." },
     hostCountry: { type: "string", description: "Where it takes place, or 'Online'." },
     eligibleCountries: { type: "array", items: { type: "string" }, description: "Country names whose citizens may apply, ONLY if the post restricts nationality. Empty if open to all or not stated." },
+    openToAll: { type: "boolean", description: "True ONLY if the post explicitly says any nationality / international applicants / all countries may apply. False if it doesn't say." },
     eligibleRegions: { type: "array", items: { type: "string", enum: ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Islamabad", "Gilgit-Baltistan", "Azad Kashmir"] }, description: "Pakistani provinces/regions whose domicile holders may apply, ONLY if the post restricts by domicile or province. Empty otherwise." },
     levels: { type: "array", items: { type: "string", enum: ["bachelor", "master", "phd"] }, description: "Degree levels applicants must currently be studying or have completed. Empty if any." },
     fields: { type: "array", items: { type: "string" }, description: "Fields of study it is limited to, in English. Empty if any field." },
@@ -148,6 +149,7 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
     org: String(d.org ?? "").trim().slice(0, 100) || "Shared by a student",
     type,
     countries: list(d.eligibleCountries, 250).map(normCountry),
+    openToAll: d.openToAll === true || undefined,
     levels: list(d.levels).filter((l): l is Level => ["bachelor", "master", "phd"].includes(l)),
     regions: [...new Set(list(d.eligibleRegions).map(normalizeRegion).filter((r): r is NonNullable<typeof r> => Boolean(r)))],
     fields: list(d.fields),
@@ -169,24 +171,40 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
 }
 
 function slimMatch(m: MatchResult): PostVerdict["match"] {
-  return { eligible: m.eligible, score: m.score, reasons: m.reasons, blockers: m.blockers, daysLeft: m.daysLeft, matchedSkills: m.matchedSkills };
+  return { eligible: m.eligible, confirmed: m.confirmed, score: m.score, reasons: m.reasons, blockers: m.blockers, daysLeft: m.daysLeft, matchedSkills: m.matchedSkills };
 }
+
+/** Eligible on everything the post states, but it never says who may apply. */
+const UNCONFIRMED: Record<Lang, (o: Opportunity) => string> = {
+  en: (o) => `${o.title} may fit you, but the post doesn't say who can apply. Check the eligibility section on the official page before you prepare anything.`,
+  roman: (o) => `${o.title} aap ke liye ho sakta hai, lekin post mein yeh nahi likha ke kaun apply kar sakta hai. Kuch tayyar karne se pehle official page par eligibility zaroor check karein.`,
+  ur: (o) => `${o.title} آپ کے لیے ہو سکتا ہے، مگر پوسٹ میں یہ نہیں لکھا کہ کون اپلائی کر سکتا ہے۔ تیاری سے پہلے آفیشل پیج پر اہلیت ضرور دیکھیں۔`,
+  pa: (o) => `${o.title} تہاڈے لئی ہو سکدا اے، پر پوسٹ وچ ایہ نئیں لکھیا کہ کون اپلائی کر سکدا اے۔ تیاری توں پہلاں آفیشل پیج تے اہلیت ضرور ویکھو۔`,
+};
 
 const FALLBACK: Record<Lang, (o: Opportunity, m: MatchResult) => string> = {
   en: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.en(o)
+      : m.eligible
       ? `Yes — you can apply to ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}You'll need: ${o.documents.join(", ")}. Tap “Prepare me” and I'll plan every step.`
       : `Not yet for ${o.title}: ${m.blockers.join("; ")}. I'll keep looking for ones that fit you.`,
   roman: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.roman(o)
+      : m.eligible
       ? `Haan, aap ${o.title} ke liye apply kar sakte hain (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline mein ${m.daysLeft} din baqi hain. ` : ""}Yeh cheezein chahiye: ${o.documents.join(", ")}. “Prepare me” dabayein, main har qadam plan kar deta hoon.`
       : `Abhi ${o.title} aap ke liye nahi: ${m.blockers.join("; ")}. Main aap ke liye aur dhoondta hoon.`,
   ur: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.ur(o)
+      : m.eligible
       ? `جی ہاں، آپ ${o.title} کے لیے اپلائی کر سکتے ہیں (فٹ ${m.score}/100)۔ ${m.daysLeft !== null ? `ڈیڈ لائن میں ${m.daysLeft} دن باقی ہیں۔ ` : ""}یہ چیزیں چاہییں: ${o.documents.join("، ")}۔`
       : `ابھی ${o.title} آپ کے لیے نہیں: ${m.blockers.join("؛ ")}۔`,
   pa: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.pa(o)
+      : m.eligible
       ? `ہاں جی، تسیں ${o.title} لئی اپلائی کر سکدے او (فٹ ${m.score}/100)۔ ${m.daysLeft !== null ? `ڈیڈلائن وچ ${m.daysLeft} دن رہ گئے نیں۔ ` : ""}ایہ چیزاں چاہیدیاں نیں: ${o.documents.join("، ")}۔`
       : `اجے ${o.title} تہاڈے لئی نئیں: ${m.blockers.join("؛ ")}۔`,
 };
@@ -196,6 +214,7 @@ async function explain(o: Opportunity, m: MatchResult, profile: Profile, lang: L
     title: o.title,
     org: o.org,
     eligible: m.eligible,
+    whoCanApplyStated: m.confirmed,
     fitScore: m.score,
     whyItFits: m.reasons,
     blockers: m.blockers,
@@ -211,6 +230,7 @@ async function explain(o: Opportunity, m: MatchResult, profile: Profile, lang: L
       replyLanguageRule(lang),
       `Reply in ${lang === "en" ? "English" : lang === "roman" ? "Roman Urdu" : lang === "ur" ? "Urdu script" : "Punjabi (Shahmukhi)"}.`,
       "Using ONLY the facts given, write 2–4 short sentences, no markdown, no lists, no invented details.",
+      "If eligible but whoCanApplyStated is false: say it may fit but the post does not say who can apply, and tell them to check eligibility on the official page before preparing. Do not say they can apply.",
       "If eligible: start with the verdict, then the deadline and days left if known, then what to send, then suggest tapping “Prepare me” for a full step-by-step plan.",
       "If not eligible: say so kindly with the exact reason, do not list documents, and encourage them that their feed already has opportunities that do fit.",
     ].join("\n"),

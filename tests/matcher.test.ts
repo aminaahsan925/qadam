@@ -79,3 +79,32 @@ test("the demo profile finds at least five real matches in the seed data", () =>
   const eligible = feed.filter((m) => m.eligible);
   assert.ok(eligible.length >= 5, `expected 5+ matches, got ${eligible.length}`);
 });
+
+test("a live listing that doesn't say who can apply is a fit to check, not 'open to Pakistan'", () => {
+  const live: Opportunity = { ...base, id: "live-1", verified: "live" };
+  const m = matchOpportunity(baseProfile, live, TODAY);
+  assert.equal(m.eligible, true);
+  assert.equal(m.confirmed, false);
+  assert.ok(!m.reasons.some((r) => r.startsWith("Open to students in")));
+  assert.ok(m.reasons.some((r) => /doesn't say who can apply/.test(r)));
+});
+
+test("a live listing that says it is open to all, or names Pakistan, is confirmed", () => {
+  const open = matchOpportunity(baseProfile, { ...base, verified: "live", openToAll: true }, TODAY);
+  assert.equal(open.confirmed, true);
+  assert.ok(open.reasons.includes(`Open to students in ${baseProfile.country}`));
+  const named = matchOpportunity(baseProfile, { ...base, verified: "live", countries: ["Pakistan"], pakistanMentioned: true }, TODAY);
+  assert.equal(named.confirmed, true);
+});
+
+test("a curated listing with no countries stays open to all", () => {
+  const m = matchOpportunity(baseProfile, base, TODAY);
+  assert.equal(m.confirmed, true);
+});
+
+test("confirmed fits rank above fits to check", () => {
+  const unsure: Opportunity = { ...base, id: "unsure", verified: "live", fields: ["computer science"], skills: ["python"] };
+  const sure: Opportunity = { ...base, id: "sure", verified: "live", openToAll: true };
+  const feed = rankFeed(baseProfile, [unsure, sure], TODAY);
+  assert.deepEqual(feed.map((m) => m.opportunity.id), ["sure", "unsure"]);
+});

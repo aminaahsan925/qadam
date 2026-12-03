@@ -35,8 +35,14 @@ export interface Opportunity {
   source?: string;
   /** When the source published the listing (ISO). */
   publishedAt?: string;
-  /** The listing text names Pakistan or Pakistani applicants. */
+  /** The listing names Pakistani applicants as eligible (not merely mentions Pakistan). */
   pakistanMentioned?: boolean;
+  /**
+   * The listing explicitly says any nationality may apply ("international students",
+   * "all nationalities"). Lets an empty `countries` on a live or shared listing mean
+   * "open" rather than "not stated".
+   */
+  openToAll?: boolean;
   /** Pakistani provinces/regions whose domicile holders may apply. Empty = any. */
   regions?: string[];
   /** Questions the application asks the student to answer. */
@@ -72,4 +78,10 @@ export interface MatchResult {
   blockers: string[];
   matchedSkills: string[];
   daysLeft: number | null;
+  /**
+   * True when who-can-apply is known: a hand-checked listing, or a live/shared one
+   * that names its countries or says it is open to all. False means "no blocker
+   * found, but the listing doesn't say": the student must check the official page.
+   */
+  confirmed: boolean;
 }

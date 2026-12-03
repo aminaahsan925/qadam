@@ -1,7 +1,7 @@
 import type { Opportunity } from "./types.ts";
 import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
-import { itemToOpportunity, rejectReason, titleTokens, sameStory, type Rejection } from "./extractor.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, eligibilityFromText, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
 import { readCommunity } from "./community.ts";
 
@@ -150,6 +150,17 @@ async function sweep(now: Date, opts: RunOpts): Promise<RunResult> {
 }
 
 /**
+ * Listings stored before eligibility was read from the text had `countries: []` (taken as
+ * "open to all") and flagged any mention of Pakistan. Re-derive both from the stored text so
+ * old records in storage get the same treatment as new ones.
+ */
+export function refineEligibility(o: Opportunity): Opportunity {
+  if (o.verified !== "live" || o.countries.length || o.openToAll) return o;
+  const { pakistanMentioned: _old, ...rest } = o;
+  return { ...rest, ...eligibilityFromText(o.title, o.summary, o.type) };
+}
+
+/**
  * Curated listings, then posts students shared, then everything discovered.
  * A later copy of a programme already in an earlier group is dropped.
  */
@@ -163,6 +174,6 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     return true;
   };
   const shared = community.map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
-  const discovered = state.items.filter((r) => fresh(r.opportunity.title));
+  const discovered = state.items.filter((r) => fresh(r.opportunity.title)).map((r) => ({ ...r, opportunity: refineEligibility(r.opportunity) }));
   return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
 }

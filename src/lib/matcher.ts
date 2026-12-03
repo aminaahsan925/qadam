@@ -92,14 +92,20 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     score += 5;
   }
 
-  // Location and language (15 points)
-  if (opp.countries.length === 0 || opp.countries.map(norm).includes(norm(profile.country))) {
+  // Location and language (15 points). An empty country list on a hand-checked listing means
+  // "open to all"; on a live or shared one it only means the text didn't say, so it earns nothing
+  // and the student is told to check.
+  const countryNamed = opp.countries.map(norm).includes(norm(profile.country));
+  const confirmed = countryNamed || opp.countries.length > 0 || !sparseEligibility(opp);
+  if (countryNamed || (opp.countries.length === 0 && confirmed)) {
     score += 10;
     reasons.push(`Open to students in ${profile.country}`);
+  } else if (opp.countries.length === 0) {
+    reasons.push("The listing doesn't say who can apply. Check the official page before you prepare.");
   }
   if (profile.languages.map(norm).includes("english")) score += 5;
   if (domicileNote) reasons.push(domicileNote);
-  if (opp.pakistanMentioned && norm(profile.country) === "pakistan") {
+  if (opp.pakistanMentioned && norm(profile.country) === "pakistan" && !countryNamed) {
     score += 5;
     reasons.unshift("Names Pakistani applicants explicitly");
   }
@@ -119,16 +125,23 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     blockers,
     matchedSkills,
     daysLeft,
+    confirmed: eligible && (confirmed || Boolean(opp.pakistanMentioned)),
   };
 }
 
-/** Eligible first, then by score, then by soonest deadline. Closed listings are dropped. */
+/** Live and shared listings are parsed from text; only an explicit statement makes them open to all. */
+function sparseEligibility(opp: Opportunity): boolean {
+  return (opp.verified === "live" || opp.verified === "shared") && !opp.openToAll;
+}
+
+/** Confirmed fits first, then fits to check, then the rest; by score, then soonest deadline. Closed listings are dropped. */
 export function rankFeed(profile: Profile, opps: Opportunity[], today: Date): MatchResult[] {
   return opps
     .map((o) => matchOpportunity(profile, o, today))
     .filter((m) => !m.blockers.some((b) => b.startsWith("Deadline")))
     .sort((a, b) => {
       if (a.eligible !== b.eligible) return a.eligible ? -1 : 1;
+      if (a.confirmed !== b.confirmed) return a.confirmed ? -1 : 1;
       if (b.score !== a.score) return b.score - a.score;
       return (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999);
     });
