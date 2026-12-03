@@ -1223,8 +1223,6 @@ body::after {
 .review-why-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .review-why { font-size: 13px; color: var(--ink-3); }
 .review-why.ur-text { line-height: 1.95; font-size: 14px; }
-.review-improved { margin-top: 12px; }
-.review-improved pre { white-space: pre-wrap; font-family: var(--sans); font-size: 14px; line-height: 1.6; background: var(--paper-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; max-height: 360px; overflow: auto; margin-bottom: 8px; }
 
 .apply.submitted { border-color: var(--ink); }
 .apply-head { display: flex; justify-content: space-between; gap: 14px; }

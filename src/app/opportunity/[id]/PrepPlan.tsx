@@ -9,7 +9,7 @@ import { speak, stopSpeaking } from "../../voice";
 interface Step { id: string; title: string; detail: string; due: string; kind: string; link?: string }
 interface Plan {
   headline: string; language: Lang; deadline: string | null; steps: Step[];
-  answers: { question: string; answer: string }[];
+  guides?: { question: string; points: string[] }[];
   hackathon?: { ideas: { name: string; pitch: string; why: string }[]; team: string[]; pitch: string[] };
   tips: string[]; via: "gemini" | "rules";
 }
@@ -32,7 +32,6 @@ export default function PrepPlan({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [speaking, setSpeaking] = useState(false);
-  const [copied, setCopied] = useState<number | null>(null);
   const storeKey = `qadam-prep-${id}`;
 
   async function load(refresh = false) {
@@ -142,14 +141,13 @@ export default function PrepPlan({ id }: { id: string }) {
             </div>
           )}
 
-          {plan.answers.length > 0 && (
+          {!!plan.guides?.length && (
             <div className="prep-answers">
-              <h3>Drafted answers to the application questions</h3>
-              {plan.answers.map((a, i) => (
-                <details key={a.question} className="prep-answer" open={i === 0}>
-                  <summary>{a.question}</summary>
-                  <p>{a.answer}</p>
-                  <button className="btn sm" onClick={() => { void navigator.clipboard?.writeText(a.answer); setCopied(i); setTimeout(() => setCopied(null), 1500); }}>{copied === i ? "Copied ✓" : "Copy"}</button>
+              <h3>What to cover in each application question</h3>
+              {plan.guides.map((g, i) => (
+                <details key={g.question} className="prep-answer" open={i === 0}>
+                  <summary>{g.question}</summary>
+                  <ul>{g.points.map((p) => <li key={p}>{p}</li>)}</ul>
                 </details>
               ))}
             </div>
