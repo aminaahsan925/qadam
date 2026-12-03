@@ -3,54 +3,57 @@
 **Setup before you go on stage**
 - Open https://qadam-five-hazel.vercel.app/health. Every row should say **OK** (Google sign-in may say *Not configured*; that's fine).
 - Sign in on your laptop **and** your phone (Qadam installed from Chrome → *Install app*).
-- Have a scholarship post screenshot ready on the phone (Instagram or WhatsApp).
+- Have two posts ready: a **real** scholarship screenshot, and a **scam** one. You can paste this scam text:
+  *"🎓 GLOBAL EXCELLENCE SCHOLARSHIP 2027: 100% selection guaranteed for Pakistani students! Fully funded in Canada. Pay only Rs 3,000 processing fee via JazzCash. Send CNIC copy on WhatsApp 0301-2345678. Only 50 seats, apply in 24 hours!"*
+- The day before, press **Run my agent now** on the feed, so *Your agent* already shows what it did on its own.
 - Keep a screen recording of this whole demo open in another tab, in case the venue Wi-Fi fails.
 - Laptop volume up; Qadam talks.
 
 ---
 
 ### 0:00 · The problem (20 s)
-> "Pakistani students don't find scholarships in newspapers. They see them in Instagram reels,
-> LinkedIn posts and WhatsApp forwards, in English, full of jargon, often fake or already
-> closed. Most can't afford a counsellor, and many don't think in English. Qadam fixes that."
+> "Pakistani students find scholarships in Instagram reels, LinkedIn posts and WhatsApp forwards:
+> in English, full of jargon, often closed, and often **scams that take a fee**. Most can't afford a
+> counsellor, and many don't think in English. Qadam is an AI agent that does a counsellor's job."
 
-### 0:20 · Onboarding by voice (40 s)
-Open `/onboarding` → pick **Roman Urdu** (or Urdu) → **Talk**.
+### 0:20 · Onboarding by voice (30 s)
+Open `/onboarding` → **Roman Urdu** → **Talk**.
 Say: *"Mera naam Ayesha hai, Multan se hoon, BS Software Engineering kar rahi hoon, CGPA 3.5 hai."*
-- Point at the profile card filling itself.
-- Qadam replies **out loud, in Roman Urdu**, and listens again; no buttons.
-- Drop the CV PDF with 📄: the rest of the card fills.
-> "No forms. Any language: Urdu, Punjabi, Roman Urdu, English. Gemini listens, reads the CV and speaks back."
+- The profile card fills itself; Qadam replies **out loud, in Roman Urdu**, and listens again.
+- Drop the CV PDF: the rest fills.
+> "No forms, any language. Gemini listens, reads the CV and speaks back."
 
-### 1:00 · The feed and the crew (30 s)
-Press **Find my opportunities →**, then **▶ Run the crew**.
-> "Six agents: Scout sweeps 8 live sources, Curator removes duplicates, Matcher checks eligibility
-> with *rules, not guesses*, so it never says 'you qualify' by mistake, Strategist picks today's top 5,
-> Scribe drafts with Gemini, Courier packs the PDFs."
-Point at one card's reasons: *"CGPA 3.55 clears the bar"*, *"Only for Punjab domicile"*.
+### 0:50 · Give the agent a goal (50 s)  ← the core of the demo
+On the feed, press **Ask Qadam** and type (or say):
+*"Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do."*
+- Point at the steps appearing one by one: **Searching… → Checking eligibility… → Making a plan…**
+> "This isn't a chatbot. Gemini **decides its own steps** with 14 tools: search, eligibility,
+> fact-checking, plans, drafts, document review, reminders. Eligibility comes from a rules engine,
+> so it never says 'you qualify' by mistake."
+- Click the plan card → the dated plan to the deadline.
 
-### 1:30 · Check a post from the phone (30 s)
-On the phone, open the Instagram/WhatsApp screenshot → **Share → Qadam**.
-- Verdict in Roman Urdu: *"Aap apply kar sakte hain"* + deadline, funding, documents.
-> "Every student becomes a scout: this post now appears for every other student it fits."
+### 1:40 · Catch a scam (40 s)
+Paste the scam text into the agent (or **Check a post**): *"Is this real?"*
+- Watch it investigate: **scam patterns → verified list → link → Google search → verdict**.
+- Red card: **Likely a scam · 0/100**, the warning signs, in Roman Urdu.
+> "Students lose real money to these. Qadam checks every post with **Google Search** before it ever
+> recommends it, and a scam never reaches anyone's feed."
+Then, on the phone: **Share → Qadam** on the real scholarship screenshot → *"Aap apply kar sakte hain"* + *Verified*, with Google sources.
 
-### 2:00 · Get ready to apply (40 s)
-Open the top opportunity:
-1. **Prepare me fully**: a dated plan to the deadline (HEC attestation, references…). Tick one step.
-2. **Document review**: upload the CV → score, the exact lines to change and why, an improved version.
-3. **Apply with Qadam**: copy-ready answers → **Copy** → *"she pastes these into the official portal"* → **I submitted it**.
-> "Qadam stops at the submit button on purpose: portals block bots, and the student stays in control."
+### 2:20 · It works while she sleeps (25 s)
+Back on the feed → **Your agent** panel: *"Found Google Summer of Code (fit 68) and prepared a 102-day plan · on its own"*.
+Open **Reminders** to show the WhatsApp / email message it sends.
+> "Every morning the agent looks again: new match → plan ready; deadline close → a nudge. Then one
+> message, in her language. She doesn't have to remember to check."
 
-### 2:40 · Never miss a deadline (15 s)
-Open **Reminders** → show the email + WhatsApp preview → **Send me a test now** → show the phone.
-> "7, 3 and 1 day before every deadline, in her language, with one-tap unsubscribe."
-
-### 2:55 · Close (5 s)
-> "Qadam means *step*. For millions of Pakistani students, this is the first one."
+### 2:45 · Close (15 s)
+> "Gemini plans, Google Search verifies, rules keep it honest, and it speaks Urdu and Punjabi.
+> Qadam means *step*. For millions of Pakistani students, this is the first one."
 
 ---
 
 **If something breaks**
-- Voice silent → tap 🔊 *Voice on* in the header, or type instead (same flow).
-- Gemini slow → it races a second model after a few seconds; keep talking about the architecture.
+- Agent slow → it races a second Gemini model after a few seconds; narrate the steps as they appear.
+- Gemini down → Qadam still answers from the rules advisor; say so, it's a feature.
+- Voice silent → tap 🔊 *Voice on* in the header, or type instead.
 - Wi-Fi dead → switch to the recording tab.

@@ -14,8 +14,8 @@
 import { kvGet, kvSet, storageBackend } from "./kv.ts";
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
-const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest"];
+const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
 const TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
 
 const base = () => (process.env.GEMINI_BASE_URL?.trim() || DEFAULT_BASE).replace(/\/$/, "");
@@ -292,7 +292,12 @@ export async function geminiToolTurn(input: GenerateInput): Promise<{ message: A
   return { message: { ...message, role: "assistant" }, model };
 }
 
-const SEARCH_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-2.5-flash"];
+/** The last Google Search attempt, for /health (no extra quota spent on checking). */
+export interface SearchStatus { at: string; ok: boolean; model?: string; sources?: number; error?: string }
+export const SEARCH_STATUS_KEY = "gemini:search";
+
+// Grounding has its own (small) free quota per model, so search walks through several.
+const SEARCH_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"];
 
 /**
  * Google Search grounding (native endpoint): Gemini searches the web and answers
@@ -304,10 +309,15 @@ export async function geminiSearch(question: string, opts: { fetchImpl?: typeof 
   const fetchImpl = opts.fetchImpl ?? fetch;
   const tried: string[] = [];
   let last: GeminiError | null = null;
+  const errors: string[] = [];
+  const deadline = Date.now() + (opts.timeoutMs ?? 35_000);
   for (const model of SEARCH_MODELS) {
+    if (last) errors.push(`${tried.at(-1)}: ${last.status || ""} ${last.message.slice(0, 80)}`.trim());
+    const left = deadline - Date.now();
+    if (left < 3_000) break;
     tried.push(model);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 25_000);
+    const timer = setTimeout(() => ctrl.abort(), Math.min(15_000, left));
     try {
       const res = await fetchImpl(`${base()}/models/${model}:generateContent`, {
         method: "POST",
@@ -331,6 +341,7 @@ export async function geminiSearch(question: string, opts: { fetchImpl?: typeof 
         .map((g) => ({ title: g.web?.title ?? "", url: g.web?.uri ?? "" }))
         .filter((x) => x.url)
         .slice(0, 6);
+      void kvSet(SEARCH_STATUS_KEY, { at: new Date().toISOString(), ok: true, model, sources: sources.length } satisfies SearchStatus, 7 * 86_400).catch(() => {});
       return { text, sources, queries: c?.groundingMetadata?.webSearchQueries ?? [], model };
     } catch (e) {
       if (e instanceof GeminiError) {
@@ -341,7 +352,9 @@ export async function geminiSearch(question: string, opts: { fetchImpl?: typeof 
       clearTimeout(timer);
     }
   }
-  throw last ?? new GeminiError(0, "Search is unavailable.", tried);
+  if (last && !errors.some((e) => e.startsWith(`${tried.at(-1)}:`))) errors.push(`${tried.at(-1)}: ${last.status || ""} ${last.message.slice(0, 80)}`.trim());
+  void kvSet(SEARCH_STATUS_KEY, { at: new Date().toISOString(), ok: false, error: errors.join(" | ").slice(0, 600) } satisfies SearchStatus, 7 * 86_400).catch(() => {});
+  throw new GeminiError(last?.status ?? 0, errors.length ? `Google Search unavailable · ${errors.join(" | ")}` : "Search is unavailable.", tried, last?.code);
 }
 
 /** Structured output: parses the model's JSON (schema-constrained when a schema is given). */

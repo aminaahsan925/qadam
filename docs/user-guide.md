@@ -40,7 +40,10 @@ Saw an opportunity on Instagram, LinkedIn, WhatsApp or Facebook? Open **Check a 
 
 1. Drop a **screenshot**, or paste the **link** or **text**.
 2. Qadam reads it and tells you, in your language, whether you can apply, with the deadline, funding and the documents you'll need.
-3. It's added to the community feed, so other students it fits see it too.
+3. **Is it real?** Qadam then fact-checks it while you watch: scam warning signs, its verified list, where the link goes, the official page and a Google search. You get *Verified*, *Likely real*, *Unverified*, *Suspicious* or *Likely a scam*, with the reasons and the Google sources.
+4. Real posts are added to the community feed, so other students they fit see them too. Scams are kept out.
+
+> Real scholarships **never** ask you to pay a fee, send your CNIC on WhatsApp, or promise "100% selection".
 
 **On a phone:** install Qadam (Chrome menu → *Install app* / *Add to Home screen*). Then, in Instagram or
 any app, tap **Share → Qadam** and the verdict opens directly.
@@ -74,8 +77,23 @@ fits you, and every Monday with your top 3, in your language and at most once a 
 Applications you marked as submitted stop reminding you. Every email has a one-tap
 **unsubscribe** link.
 
-## 7. Ask Qadam anything
+## 7. Ask Qadam: your agent
 
-The **Ask Qadam** button (bottom right) opens a chat that knows your profile and matches.
-Ask in any language: *"Mujhe sab se pehle kis scholarship pe apply karna chahiye?"* Press
-**Listen** to hear the answer.
+The **Ask Qadam** button (bottom right) opens the agent. Give it a goal, in any language, by typing,
+with 🎤, or by attaching 📎 a screenshot, CV or essay:
+
+- *"Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do."*
+- *"Is this real?"* + a pasted post or screenshot
+- *"Review my CV for Chevening."*
+- *"I submitted DAAD, mark it."*
+
+You'll see each step it takes (searching, checking eligibility, fact-checking, making a plan) and
+cards you can open. It remembers what you tell it (*"I can't afford IELTS"*). It asks before
+turning on reminders. If you spoke, it answers out loud.
+
+## 8. Your agent works while you're away
+
+Every morning Qadam looks again for you: when a new opportunity fits you well, it prepares your
+plan; when a deadline is close on something you started, it reminds you. If you turned on
+reminders, it sends you **one** short message in your language. Everything it did is listed
+under **Your agent** on your feed; press **Run my agent now** to run it any time.

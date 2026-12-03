@@ -84,7 +84,7 @@ console.log(`Qadam E2E · ${BASE} · build ${health?.version ?? "local"} · Gemi
 
 // ───────────────────────────────────────────────────────── 1. Public & safety
 await section_("Public pages and security", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ timezoneId: "Asia/Karachi", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage(); watch(page);
   await step("landing page loads", async () => {
     const res = await page.goto(BASE, { waitUntil: "networkidle" });
@@ -164,7 +164,7 @@ await section_("Voice onboarding", async () => {
 // ───────────────────────────────────────────────────────── 3. CV + typed onboarding
 let student; // { ctx, page } of the main signed-in student
 await section_("CV and typed onboarding", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
+  const ctx = await browser.newContext({ timezoneId: "Asia/Karachi", viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage(); watch(page); current = page;
   student = { ctx, page };
   await signUp(page, "Ayesha Khan", "ayesha");

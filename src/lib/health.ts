@@ -1,7 +1,7 @@
-import { kvProbe, storageBackend } from "./kv.ts";
+import { kvProbe, kvGet, storageBackend } from "./kv.ts";
 import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
-import { geminiPing, geminiKey } from "./gemini.ts";
+import { geminiPing, geminiKey, SEARCH_STATUS_KEY, type SearchStatus } from "./gemini.ts";
 import { usingDevSecret } from "./seal.ts";
 import { emailConfigured, whatsappConfigured } from "./notify.ts";
 
@@ -84,6 +84,18 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
     });
   }
 
+
+  if (ping) {
+    const search = await kvGet<SearchStatus>(SEARCH_STATUS_KEY).catch(() => null);
+    checks.push({
+      id: "search",
+      label: "Google Search (fact-checker)",
+      status: search?.ok ? "ok" : "warn",
+      summary: !search ? "Not used yet: runs when a post is fact-checked" : search.ok ? `Working · ${search.model} · ${search.sources} sources · ${search.at.slice(0, 16).replace("T", " ")} UTC` : `Last search failed (${search.at.slice(0, 16).replace("T", " ")} UTC); fact-checks use the other checks`,
+      detail: search && !search.ok ? search.error : undefined,
+      fix: search && !search.ok ? "Usually the free daily quota for Google Search grounding. It resets every day; enabling billing on the Gemini API key's Google Cloud project removes the limit." : undefined,
+    });
+  }
 
   const google = Boolean(process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim());
   checks.push({
