@@ -1,7 +1,7 @@
 import type { Opportunity } from "./types.ts";
 import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
-import { itemToOpportunity, rejectReason, titleTokens, sameStory, restrictedAudience, isNewsOnly, type Rejection } from "./extractor.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, restrictedAudience, isNewsOnly, tidyTitle, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
 import { readCommunity, SAFE } from "./community.ts";
 
@@ -166,9 +166,10 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
   // Listings written for another nationality are kept, but marked so the matcher files them under
   // "not for you"; news that only reports on a programme (no deadline, no call to apply) is dropped.
   const refine = (o: Opportunity): Opportunity => {
-    if (o.verified === "curated" || o.countries.length) return o;
-    const only = restrictedAudience(`${o.title}. ${o.summary}`);
-    return only.length ? { ...o, countries: only } : o;
+    if (o.verified === "curated") return o;
+    const title = tidyTitle(o.title);
+    const only = o.countries.length ? [] : restrictedAudience(`${o.title}. ${o.summary}`);
+    return only.length ? { ...o, title, countries: only } : title === o.title ? o : { ...o, title };
   };
   const shared = community.filter((r) => r.trust && SAFE.has(r.trust.verdict)).map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
   const discovered = state.items

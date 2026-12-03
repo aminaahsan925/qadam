@@ -318,7 +318,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
       {/* Footer */}
       <footer style={{ borderTop: "1px solid #d9d9d9", padding: "40px 24px", textAlign: "center", color: "#999999", fontSize: "13px" }}>
-        <p>Qadam · Built for the DevFest Builtathon to win hackathons</p>
+        <p>Qadam · Built with Google Gemini for the Google DevFest Builtathon 2026</p>
       </footer>
     </main>
   );

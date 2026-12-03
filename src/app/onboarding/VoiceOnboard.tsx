@@ -1,5 +1,6 @@
 "use client";
 
+import Progress from "@/app/Progress";
 import { friendlyError } from "@/lib/friendly";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -51,6 +52,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
   const [missing, setMissing] = useState<string[]>(["level", "field", "cgpa", "gradYear", "city", "skills", "goals", "financialNeed"]);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [cvBusy, setCvBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState("");
   const [recording, setRecording] = useState(false);
@@ -159,6 +161,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
   async function send(payload: { text?: string; audio?: { format: "wav"; data: string }; cv?: { mimeType: string; data: string } }, studentText: string) {
     setError(null);
     setBusy(true);
+    setCvBusy(Boolean(payload.cv));
     const history = bubbles.filter((b) => !b.pending).map((b) => ({ role: b.role, text: b.text }));
     setBubbles((cur) => [...cur, { role: "student", text: studentText, pending: Boolean(payload.audio) }, { role: "qadam", text: "", pending: true }]);
     try {
@@ -307,7 +310,7 @@ export default function VoiceOnboard({ name }: { name: string }) {
                   {bubbles.map((b, i) => (
                     <motion.div key={i} dir="auto" className={`bubble ${b.role === "qadam" ? "assistant" : "user"}${isRtl(b.text) ? " ur-text" : ""}${b.pending ? " pending" : ""}`}
                       initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.25, ease }}>
-                      {b.pending ? <Dots /> : b.text}
+                      {b.pending ? (b.role === "qadam" ? <Progress steps={cvBusy ? ["Reading your CV…", "Finding your degree, CGPA and skills…", "Filling your profile…"] : ["Thinking…", "Updating your profile…"]} every={4000} /> : <Dots />) : b.text}
                       {b.role === "qadam" && !b.pending && (
                         <button className="vo-replay" onClick={() => speak(b.text, lang, setSpeaking)} aria-label="Play this message"><SpeakerIcon /></button>
                       )}

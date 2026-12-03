@@ -225,7 +225,7 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
 
   return {
     id: `live-${item.sourceId}-${simpleHash(item.link || item.title)}`,
-    title: title.slice(0, 160),
+    title: clip(title, 160),
     org: publisher ?? item.sourceName,
     type,
     countries: [],
@@ -234,7 +234,7 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
     skills: SKILLS.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(all)),
     deadline: parseDeadline(body) ?? parseDeadline(title),
     amount: fundingOf(all),
-    summary: (summary || (publisher ? `Reported by ${publisher}.` : title)).slice(0, 400),
+    summary: clip(summary || (publisher ? `Reported by ${publisher}.` : title), 400),
     essayPrompt: `Why do you want to join ${title.replace(/\s*[|(].*$/, "").slice(0, 90)}, and how will it move your goals forward?`,
     documents: documents.length ? documents : ["CV", "Transcripts", "Statement of purpose"],
     applyUrl: item.link,
@@ -301,4 +301,20 @@ export function isNewsOnly(opp: { title: string; deadline: string | null; source
   if (!/google news/i.test(opp.source ?? "")) return false;
   if (opp.deadline) return false;
   return !CALL_TO_ACTION.test(opp.title) && !/\b20\d\d\b.*\b(scholarships?|fellowships?|program(?:me)?|internships?)\b|\b(scholarships?|fellowships?|program(?:me)?|internships?)\b.*\b20\d\d\b/i.test(opp.title);
+}
+
+/** Shorten at a word boundary with an ellipsis, never mid-word. */
+export function clip(text: string, max: number): string {
+  const s = text.replace(/\s+/g, " ").trim();
+  if (s.length <= max) return s;
+  const cut = s.slice(0, max - 1);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max * 0.6 ? cut.slice(0, at) : cut).replace(/[\s,;:–—-]+$/, "")}…`;
+}
+
+/** Titles saved before clip() existed were cut at exactly 160 characters, often mid-word. */
+export function tidyTitle(title: string): string {
+  if (title.length < 159 || /[.!?)…]$/.test(title)) return title;
+  const at = title.lastIndexOf(" ");
+  return `${(at > 100 ? title.slice(0, at) : title).replace(/[\s,;:–—-]+$/, "")}…`;
 }

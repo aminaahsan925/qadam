@@ -1,5 +1,6 @@
 "use client";
 
+import Progress from "@/app/Progress";
 import { friendlyError } from "@/lib/friendly";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -237,7 +238,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
       <AnimatePresence>
         {busy && (
           <motion.div className="check-reading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <span className="pulse" /> Reading the post, checking eligibility against your profile…
+            <Progress steps={["Reading the post…", "Pulling out the deadline, funding and who can apply…", "Checking eligibility against your profile…", "Almost done…"]} />
           </motion.div>
         )}
         {result && (

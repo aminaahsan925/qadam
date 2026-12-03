@@ -93,9 +93,7 @@ p { margin: 0; color: var(--ink-2); }
 /* ── Masthead ───────────────────────────────────────────── */
 .masthead {
   position: sticky; top: 0; z-index: 20;
-  background: color-mix(in srgb, var(--paper) 78%, transparent);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .masthead-top {
@@ -1515,3 +1513,4 @@ body::after {
 .apps-meta .ok { color: var(--brand); font-weight: 600; }
 .apps-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .profile-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.progress-text { display: inline-flex; align-items: center; gap: 8px; } .progress-text small { color: var(--muted); font-variant-numeric: tabular-nums; }

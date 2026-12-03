@@ -1,5 +1,6 @@
 "use client";
 
+import Progress from "@/app/Progress";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -79,7 +80,7 @@ export default function PrepPlan({ id }: { id: string }) {
           {plan ? (
             <h2 dir="auto" className={`prep-headline${rtl ? " ur-text" : ""}`}>{plan.headline}</h2>
           ) : (
-            <h2 className="prep-headline">{busy ? "Building your plan…" : "Your plan"}</h2>
+            <h2 className="prep-headline">{busy ? <Progress steps={["Reading the requirements…", "Counting back from the deadline…", "Listing documents, tests and references…", "Writing your step-by-step plan…"]} every={4000} /> : "Your plan"}</h2>
           )}
         </div>
         {plan && (

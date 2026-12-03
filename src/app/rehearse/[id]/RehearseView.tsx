@@ -1,5 +1,6 @@
 "use client";
 
+import Progress from "@/app/Progress";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
@@ -132,7 +133,7 @@ export default function RehearseView({ id, studentName }: { id: string; studentN
             style={{ marginTop: 12, minHeight: 140 }}
           />
           <div className="actions" style={{ marginTop: 14 }}>
-            <button className="btn accent" onClick={submit} disabled={busy || !transcript.trim()}>{busy ? "Scoring…" : "Submit answer →"}</button>
+            <button className="btn accent" onClick={submit} disabled={busy || !transcript.trim()}>{busy ? <Progress steps={["Listening back to your answer…", "Scoring structure, evidence and clarity…", "Writing feedback…"]} /> : "Submit answer →"}</button>
             <button className="btn ghost" onClick={() => setTranscript("")} disabled={!transcript}>Clear</button>
           </div>
         </motion.section>
