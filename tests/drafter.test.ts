@@ -1,16 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { templateStatement, buildPack } from "../src/lib/drafter.ts";
+import { statementOutline, buildPack } from "../src/lib/drafter.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
 import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 
-test("statement quotes the student's own achievement without inventing new facts", () => {
+test("the statement plan places the student's own facts and leaves the writing to them", () => {
   const opp = OPPORTUNITIES.find((o) => o.id === "chevening")!;
-  const s = templateStatement(DEMO_PROFILE, opp);
+  const s = statementOutline(DEMO_PROFILE, opp);
   assert.match(s, /donation-tracking/);
   assert.match(s, /Computer Science/);
   assert.match(s, /3\.40/);
-  assert.doesNotMatch(s, /\[.*\]/);
+  assert.match(s, /^1\. /m);
+  assert.match(s, /Write it yourself/);
+  assert.doesNotMatch(s, /\bI (am|would|have)\b/, "no ready-made first-person sentences");
 });
 
 test("buildPack flags documents as ready when the profile has the needed asset", () => {
