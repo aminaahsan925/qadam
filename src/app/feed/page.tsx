@@ -8,6 +8,8 @@ import { readQueue, runAutoApply } from "@/lib/autoapply";
 import { currentSession } from "@/lib/auth";
 import { profileFor } from "@/lib/profile";
 import FeedShell from "./FeedShell";
+import { readMemory } from "@/lib/agent/memory";
+import { runDailyAgent } from "@/lib/agent/daily";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -69,6 +71,14 @@ export default async function FeedPage() {
     discoveredCount: discovered.length,
     sources: SOURCES.length,
   };
+  // The agent works for the student when they've been away a day (no message: they're here).
+  const memory = await readMemory(session.email);
+  if (!memory.lastDailyAt || now.getTime() - Date.parse(memory.lastDailyAt) > 20 * 3_600_000) {
+    after(async () => {
+      await runDailyAgent(session.email, { opportunities, profile, send: false }).catch(() => {});
+    });
+  }
+  const agentLog = memory.actions.slice(-6).reverse().map((a) => ({ at: a.at, text: a.text, by: a.by, oppId: a.oppId }));
   const runs = discoveryState.runs.slice(0, 6).map((r) => ({ at: r.at, found: r.found, errors: r.errors.length }));
 
   return (
@@ -82,6 +92,7 @@ export default async function FeedPage() {
       queueThreshold={queue.threshold}
       queueCount={queue.records.length}
       onboarded={record.own}
+      agentLog={agentLog}
     />
   );
 }

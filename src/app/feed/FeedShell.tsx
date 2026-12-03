@@ -31,6 +31,11 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
+function formatWhen(iso: string) {
+  const d = new Date(iso);
+  return d.toDateString() === new Date().toDateString() ? formatTime(iso) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
 const easeOut = [0.22, 1, 0.36, 1] as const;
 
 function Topbar({ session }: { session: Session }) {
@@ -155,11 +160,12 @@ function IntroOverlay({ stats, onDone }: { stats: Stats; onDone: () => void }) {
 }
 
 export default function FeedShell({
-  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded,
+  session, firstName, stats, matches, ineligible, runs, queueThreshold, queueCount, onboarded, agentLog = [],
 }: {
   session: Session; firstName: string; stats: Stats; matches: Match[];
   ineligible: { id: string; title: string; blockers: string[] }[]; runs: Run[];
   queueThreshold: number; queueCount: number; onboarded: boolean;
+  agentLog?: { at: string; text: string; by: "chat" | "daily"; oppId?: string }[];
 }) {
   const router = useRouter();
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -170,6 +176,22 @@ export default function FeedShell({
   const [pending, setPending] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(false);
   const [showCrew, setShowCrew] = useState(false);
+  const [agentBusy, setAgentBusy] = useState(false);
+
+  async function runMyAgent() {
+    setAgentBusy(true);
+    try {
+      const res = await fetch("/api/agent/daily", { method: "POST" });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? "The agent couldn't run.");
+      const sent = (j.sent ?? []).filter((r: { status: string }) => r.status === "sent").map((r: { channel: string }) => r.channel);
+      setToast(j.acted?.length ? `Your agent did ${j.acted.length} thing${j.acted.length === 1 ? "" : "s"}${sent.length ? ` and messaged you on ${sent.join(" + ")}` : ""}.` : "Your agent checked everything: nothing new since its last run.");
+      router.refresh();
+    } catch (e) {
+      setToast((e as Error).message);
+    }
+    setAgentBusy(false);
+  }
 
   useEffect(() => {
     try {
@@ -423,6 +445,27 @@ export default function FeedShell({
               initial={{ opacity: 0, x: 10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.5, delay: 0.26, ease: easeOut }}
+            >
+              <h3>Your agent</h3>
+              {agentLog.length === 0 ? (
+                <p className="small muted">Every morning Qadam looks for new matches, prepares your plans and reminds you before deadlines. Ask it anything with <b>Ask Qadam</b>.</p>
+              ) : (
+                <ul className="timeline-mini agent-log">
+                  {agentLog.map((a) => (
+                    <li key={a.at + a.text}>
+                      <time suppressHydrationWarning>{formatWhen(a.at)}</time>
+                      <span>{a.oppId ? <Link href={`/opportunity/${encodeURIComponent(a.oppId)}`}>{a.text}</Link> : a.text}{a.by === "daily" && <span className="muted"> · on its own</span>}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button className="btn sm" style={{ marginTop: 10 }} onClick={runMyAgent} disabled={agentBusy}>{agentBusy ? "Agent working…" : "Run my agent now"}</button>
+            </motion.div>
+            <motion.div
+              className="panel"
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.5, delay: 0.3, ease: easeOut }}
             >
               <h3>Activity</h3>
               {runs.length === 0 ? (

@@ -104,7 +104,7 @@ await section_("Public pages and security", async () => {
     check("service worker served", (await page.request.get(`${BASE}/sw.js`)).ok());
   });
   const anon = ctx.request;
-  for (const [m, u] of [["POST", "/api/chat"], ["POST", "/api/agents/run"], ["GET", "/api/draft/chevening"], ["POST", "/api/profile"], ["POST", "/api/discover"], ["POST", "/api/review"], ["POST", "/api/reminders"], ["POST", "/api/onboard"], ["POST", "/api/posts"]]) {
+  for (const [m, u] of [["POST", "/api/chat"], ["POST", "/api/agents/run"], ["GET", "/api/draft/chevening"], ["POST", "/api/profile"], ["POST", "/api/discover"], ["POST", "/api/review"], ["POST", "/api/reminders"], ["POST", "/api/onboard"], ["POST", "/api/posts"], ["POST", "/api/agent"], ["POST", "/api/verify"], ["POST", "/api/agent/daily"]]) {
     await step(`anonymous ${m} ${u}`, async () => {
       const r = m === "GET" ? await anon.get(BASE + u) : await anon.post(BASE + u, { data: {} });
       check(`anonymous ${m} ${u} refused`, r.status() === 401, `HTTP ${r.status()}`);
@@ -320,6 +320,27 @@ await section_("Check a post and community feed", async () => {
     await page.waitForSelector(".check-result", { timeout: 90_000 });
     check("pasted post text → verdict", Boolean(await page.textContent(".check-verdict-label")), `${await page.textContent(".check-verdict-label")} · ${((await page.textContent(".check-reply")) || "").slice(0, 70)}`);
   });
+  await step("fact-check a scam post", async () => {
+    await page.goto(`${BASE}/check`, { waitUntil: "networkidle" });
+    await page.fill(".check-text textarea", "🎓 GLOBAL EXCELLENCE SCHOLARSHIP 2027 — 100% selection guaranteed for Pakistani students! Fully funded in Canada. Pay only Rs 3,000 processing fee via JazzCash. Send CNIC copy on WhatsApp 0301-2345678. Only 50 seats, apply in 24 hours! Contact globalaid.scholarship@gmail.com");
+    await page.click(".check-go");
+    await page.waitForSelector(".check-trust", { timeout: 90_000 });
+    await page.waitForSelector(".check-trust-summary", { timeout: 150_000 });
+    const head = await page.textContent(".check-trust-head b");
+    const steps = await page.locator(".check-trust-steps li.done").count();
+    check("fact-checker flags a fee scam as fake/suspicious", /fake|suspicious|scam/i.test(head || ""), `${(head || "").trim()} · ${steps} checks`);
+    check("“Prepare me fully” hidden for a scam", (await page.getByText("Prepare me fully").count()) === 0);
+    await shot(page, "10b-factcheck-scam", { fullPage: true });
+  });
+  await step("fact-check a real programme with Google", async () => {
+    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Chevening Scholarships 2027", org: "UK Government (FCDO)", applyUrl: "https://www.chevening.org/scholarships/", amount: "Fully funded" }, timeout: 150_000 });
+    const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const res = lines.find((l) => l.type === "result")?.check;
+    check("official programme rated real", ["verified", "likely_real"].includes(res?.verdict), `${res?.verdict} ${res?.score}/100`);
+    const g = res?.steps?.find((s) => s.id === "search");
+    if (!gemini) skip("Google Search grounding", "needs Gemini");
+    else check("Google Search grounding returns sources", g?.status === "done" && res.sources.length > 0, `${g?.status} · ${res?.sources?.length ?? 0} sources · ${g?.detail ?? ""}`);
+  });
   await step("screenshot post", async () => {
     if (!gemini) return skip("screenshot → verdict", "needs Gemini to read an image");
     await page.goto(`${BASE}/check`, { waitUntil: "networkidle" });
@@ -349,6 +370,43 @@ await section_("Advisor chat and speech", async () => {
     const r = await page.request.post(`${BASE}/api/tts`, { data: { text: "Shabash Ayesha, aap ka CV bohat acha hai.", lang: "roman" } });
     const buf = await r.body();
     check("Qadam speaks (Gemini TTS → WAV)", r.ok() && buf.slice(0, 4).toString() === "RIFF", `${buf.length} bytes · ${r.headers()["x-qadam-tts"] ?? ""}`);
+  });
+});
+
+// ───────────────────────────────────────────────────────── 7b. The agent
+await section_("Qadam agent", async () => {
+  const { page } = student;
+  await step("agent API", async () => {
+    if (!gemini) return skip("agent plans with tools", "needs Gemini function calling");
+    const r = await page.request.post(`${BASE}/api/agent`, { data: { messages: [{ role: "user", content: "Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do." }] }, timeout: 150_000 });
+    const ev = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const tools = [...new Set(ev.filter((e) => e.type === "step" && e.status === "done").map((e) => e.tool))];
+    const done = ev.find((e) => e.type === "done");
+    check("agent chooses and runs tools on its own", tools.includes("search_opportunities") && ev.some((e) => e.type === "reply"), `${tools.join(", ")} · ${done?.steps} steps · ${done?.model} · ${Math.round((done?.ms ?? 0) / 1000)}s`);
+    check("agent prepares a plan when asked", tools.includes("make_plan") && ev.some((e) => e.type === "card" && e.kind === "plan"));
+  });
+  await step("agent console", async () => {
+    if (!gemini) return skip("agent console", "needs Gemini");
+    await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Ask Qadam" }).click();
+    await page.fill(".chat-input input[dir=auto]", "Is this real? “Pay Rs 3,000 processing fee via JazzCash for 100% guaranteed Canada scholarship, WhatsApp 0301-2345678”");
+    await page.click(".chat-input button.btn.primary");
+    await page.waitForSelector(".agent-msg.assistant .agent-step.done", { timeout: 90_000 });
+    await page.waitForFunction(() => { const a = [...document.querySelectorAll(".agent-msg.assistant")]; return a.length >= 2 && (a.at(-1).querySelector(".agent-text")?.textContent.length ?? 0) > 30; }, null, { timeout: 180_000 });
+    const steps = await page.locator(".agent-msg.assistant .agent-step").allTextContents();
+    check("console shows the agent's steps live", steps.length >= 1, steps.slice(0, 4).join(" | ").slice(0, 140));
+    check("scam warning card in chat", (await page.locator(".trust-card.fake, .trust-card.suspicious").count()) >= 1);
+    await shot(page, "12-agent-console");
+    await page.getByRole("button", { name: "Close" }).click();
+  });
+  await step("daily agent", async () => {
+    await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Run my agent now" }).evaluate((b) => b.click()); // the floating "Ask Qadam" button can sit over it
+    await page.waitForFunction(() => !document.body.innerText.includes("Agent working…"), null, { timeout: 120_000 });
+    await page.waitForTimeout(800);
+    const log = await page.locator(".agent-log li").count();
+    check("proactive agent acts and logs on the feed", log >= 1, `${log} entries · ${((await page.locator(".agent-log li").first().textContent().catch(() => "")) || "").slice(0, 100)}`);
+    await shot(page, "13-agent-log");
   });
 });
 
