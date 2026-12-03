@@ -163,6 +163,11 @@ export default function ApplyChecklist({ oppId, title, org, deadline, applyUrl, 
         {deadline && <button className="btn" onClick={downloadIcs}>📅 Add deadline to calendar</button>}
         <a className="btn" href={share} target="_blank" rel="noreferrer">Share on WhatsApp</a>
         {!submitted && <button className="btn" onClick={() => mark("submitted")} disabled={saving}>{saving ? "Saving…" : `✓ I submitted ${title.length > 30 ? "it" : title}`}</button>}
+        {record ? (
+          <Link className="btn ghost" href="/applications">In My applications →</Link>
+        ) : (
+          <button className="btn ghost" onClick={() => mark("prepared")} disabled={saving}>＋ Add to my applications</button>
+        )}
       </div>
       {submitted && (
         <div className="apply-status" role="group" aria-label="Application status">

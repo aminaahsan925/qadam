@@ -93,7 +93,7 @@ export default function DraftView({ id }: { id: string }) {
       </ol>
 
       {error && <div className="banner danger">{error}</div>}
-      {!data && !error && <div className="empty">Agent is drafting your application…</div>}
+      {!data && !error && <div className="empty">Agent is preparing your plan…</div>}
 
       <AnimatePresence>
         {data && (

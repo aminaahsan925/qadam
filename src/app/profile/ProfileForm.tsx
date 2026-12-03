@@ -115,7 +115,7 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
         <input value={p.field} onChange={(e) => update("field", e.target.value)} placeholder="Computer Science" />
       </label>
       <label>CGPA (out of 4)
-        <input type="number" step="0.01" min={0} max={4} value={p.cgpa} onChange={(e) => update("cgpa", Number(e.target.value))} />
+        <input type="number" step="0.01" min={0} max={4} value={Math.round(p.cgpa * 100) / 100} onChange={(e) => update("cgpa", Math.round(Number(e.target.value) * 100) / 100)} />
       </label>
       <label>Graduation year
         <input type="number" min={2000} max={2040} value={p.gradYear} onChange={(e) => update("gradYear", Number(e.target.value))} />

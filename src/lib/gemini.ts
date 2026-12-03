@@ -19,9 +19,9 @@
 import { kvGet, kvSet, storageBackend } from "./kv.ts";
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
-const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest"];
-const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest"];
-const TTS_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+const QUALITY_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
+const FAST_MODELS = ["gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-3.5-flash"];
+const TTS_MODELS = ["gemini-3.1-flash-tts-preview"];
 
 const base = () => (process.env.GEMINI_BASE_URL?.trim() || DEFAULT_BASE).replace(/\/$/, "");
 
@@ -74,7 +74,8 @@ function markBad(model: string) {
 }
 
 export function geminiModels(tier: Tier = "quality"): string[] {
-  const pinned = process.env.GEMINI_MODEL?.trim();
+  // Retired 1.x/2.x models fail for new keys ("no longer available"); ignore an old pin.
+  const pinned = process.env.GEMINI_MODEL?.trim().replace(/^gemini-[12](\.\d+)?-.*$/, "") || undefined;
   const st = state();
   const list = tier === "fast" ? FAST_MODELS : QUALITY_MODELS;
   const all = [...new Set([pinned, st.lastGood?.[tier], ...list].filter((m): m is string => Boolean(m)))];
@@ -122,6 +123,12 @@ export interface GenerateInput {
   /** Start the next model in parallel if the current one hasn't answered by then. */
   hedgeMs?: number;
   fetchImpl?: typeof fetch;
+  /** Raw chat-completions messages (assistant tool calls, tool results), sent after `messages`. */
+  rawMessages?: unknown[];
+  /** Function declarations (chat-completions `tools`). */
+  tools?: unknown[];
+  /** Try exactly these models, in this order (e.g. keep one model for a whole tool loop). */
+  models?: string[];
 }
 
 function toContent(content: string | Part[]): unknown {
@@ -139,6 +146,7 @@ function buildBody(model: string, input: GenerateInput, stream: boolean) {
   const messages: unknown[] = [];
   if (input.system) messages.push({ role: "system", content: input.system });
   for (const m of input.messages ?? []) messages.push({ role: m.role, content: toContent(m.content) });
+  for (const m of input.rawMessages ?? []) messages.push(m);
   if (input.parts?.length) messages.push({ role: "user", content: toContent(input.parts) });
   else if (input.prompt !== undefined) messages.push({ role: "user", content: input.prompt });
   const body: Record<string, unknown> = { model, messages, temperature: input.temperature ?? 0.4 };
@@ -146,6 +154,10 @@ function buildBody(model: string, input: GenerateInput, stream: boolean) {
   body.max_tokens = Math.max(2048, (input.maxOutputTokens ?? 1024) * 3);
   if (input.schema) body.response_format = { type: "json_schema", json_schema: { name: "output", schema: input.schema } };
   else if (input.json) body.response_format = { type: "json_object" };
+  if (input.tools?.length) {
+    body.tools = input.tools;
+    body.tool_choice = "auto";
+  }
   if (stream) body.stream = true;
   return JSON.stringify(body);
 }
@@ -177,7 +189,7 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
 
   const tier: Tier = input.tier ?? "quality";
   const fetchImpl = input.fetchImpl ?? fetch;
-  const models = geminiModels(tier);
+  const models = input.models?.length ? input.models : geminiModels(tier);
   const timeoutMs = input.timeoutMs ?? 25_000;
   const hedgeMs = input.hedgeMs ?? (tier === "fast" ? 3_500 : Infinity);
   const tried: string[] = [];
@@ -278,6 +290,87 @@ export async function geminiGenerate(input: GenerateInput): Promise<{ text: stri
   if (Array.isArray(data)) data = data[0];
   const text = ((data as { choices?: Choice[] }).choices?.[0]?.message?.content ?? "").trim();
   return { text: text || null, model };
+}
+
+export interface ToolCall { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown }
+export interface AssistantTurn { role: "assistant"; content?: string | null; tool_calls?: ToolCall[] }
+
+/**
+ * One step of a function-calling loop. The assistant message is returned exactly
+ * as Gemini sent it: Gemini 3 attaches thought signatures to tool calls that must
+ * be sent back unchanged on the next step.
+ */
+export async function geminiToolTurn(input: GenerateInput): Promise<{ message: AssistantTurn; model: string }> {
+  const { res, model } = await request(input, false);
+  let data = (await res.json()) as unknown;
+  if (Array.isArray(data)) data = data[0];
+  const message = ((data as { choices?: { message?: AssistantTurn }[] }).choices?.[0]?.message ?? { role: "assistant", content: null }) as AssistantTurn;
+  return { message: { ...message, role: "assistant" }, model };
+}
+
+/** The last Google Search attempt, for /health (no extra quota spent on checking). */
+export interface SearchStatus { at: string; ok: boolean; model?: string; sources?: number; error?: string }
+export const SEARCH_STATUS_KEY = "gemini:search";
+
+// Grounding has its own (small) free quota per model, so search walks through several.
+const SEARCH_MODELS = ["gemini-3-flash-preview", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite"];
+
+/**
+ * Google Search grounding (native endpoint): Gemini searches the web and answers
+ * with the sources it used. Throws when search isn't available to this key.
+ */
+export async function geminiSearch(question: string, opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<{ text: string; sources: { title: string; url: string }[]; queries: string[]; model: string }> {
+  const key = geminiKey();
+  if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const tried: string[] = [];
+  let last: GeminiError | null = null;
+  const errors: string[] = [];
+  const deadline = Date.now() + (opts.timeoutMs ?? 35_000);
+  for (const model of SEARCH_MODELS) {
+    if (last) errors.push(`${tried.at(-1)}: ${last.status || ""} ${last.message.slice(0, 80)}`.trim());
+    const left = deadline - Date.now();
+    if (left < 3_000) break;
+    tried.push(model);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(15_000, left));
+    try {
+      const res = await fetchImpl(`${base()}/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: question }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        last = parseError(res.status, await res.text(), [...tried]);
+        if (isKeyProblem(last)) throw last;
+        continue;
+      }
+      type Grounded = { candidates?: { content?: { parts?: { text?: string }[] }; groundingMetadata?: { webSearchQueries?: string[]; groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
+      const c = ((await res.json()) as Grounded).candidates?.[0];
+      const text = (c?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      if (!text) {
+        last = new GeminiError(0, "Search returned nothing", [...tried], "EMPTY");
+        continue;
+      }
+      const sources = (c?.groundingMetadata?.groundingChunks ?? [])
+        .map((g) => ({ title: g.web?.title ?? "", url: g.web?.uri ?? "" }))
+        .filter((x) => x.url)
+        .slice(0, 6);
+      void kvSet(SEARCH_STATUS_KEY, { at: new Date().toISOString(), ok: true, model, sources: sources.length } satisfies SearchStatus, 7 * 86_400).catch(() => {});
+      return { text, sources, queries: c?.groundingMetadata?.webSearchQueries ?? [], model };
+    } catch (e) {
+      if (e instanceof GeminiError) {
+        if (isKeyProblem(e)) throw e;
+        last = e;
+      } else last = new GeminiError(0, (e as Error).message, [...tried], "NETWORK");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (last && !errors.some((e) => e.startsWith(`${tried.at(-1)}:`))) errors.push(`${tried.at(-1)}: ${last.status || ""} ${last.message.slice(0, 80)}`.trim());
+  void kvSet(SEARCH_STATUS_KEY, { at: new Date().toISOString(), ok: false, error: errors.join(" | ").slice(0, 600) } satisfies SearchStatus, 7 * 86_400).catch(() => {});
+  throw new GeminiError(last?.status ?? 0, errors.length ? `Google Search unavailable · ${errors.join(" | ")}` : "Search is unavailable.", tried, last?.code);
 }
 
 /** Structured output: parses the model's JSON (schema-constrained when a schema is given). */
@@ -416,9 +509,8 @@ export async function geminiPing(): Promise<{ ok: boolean; keySet: boolean; mode
 /** Short, human explanation of a Gemini failure for the UI. */
 export function explainGeminiError(e: unknown): string {
   const err = e as GeminiError;
-  if (err?.code === "NO_KEY") return "AI is offline (no GEMINI_API_KEY on the server).";
-  if (isKeyProblem(err)) return "The Gemini API key was rejected. Check it in your Vercel environment variables.";
-  if (err?.status === 429) return "Gemini's free-tier rate limit was hit. Try again in a minute.";
-  if (err?.status >= 500 || err?.code === "NETWORK") return "Gemini is busy right now. Try again in a moment.";
-  return `Gemini error: ${err?.message ?? String(e)}`;
+  // Operators read the details in the logs; students only ever see one calm sentence.
+  console.warn("[gemini]", err?.status, err?.code, err?.message, err?.tried);
+  if (err?.status === 429) return "Lots of students are using Qadam right now. Please try again in a minute.";
+  return "Qadam is having trouble right now. Please try again in a moment.";
 }

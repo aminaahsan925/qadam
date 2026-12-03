@@ -1,7 +1,7 @@
 import type { Opportunity } from "./types.ts";
 import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
-import { itemToOpportunity, rejectReason, titleTokens, sameStory, eligibilityFromText, type Rejection } from "./extractor.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, eligibilityFromText, restrictedAudience, isNewsOnly, tidyTitle, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
 import { readCommunity } from "./community.ts";
 
@@ -188,8 +188,19 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     seen.push(t);
     return true;
   };
-  const shared = community.map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
+  // Listings written for another nationality are kept, but marked so the matcher files them under
+  // "not for you"; news that only reports on a programme (no deadline, no call to apply) is dropped.
+  const refine = (o: Opportunity): Opportunity => {
+    if (o.verified === "curated") return o;
+    const title = tidyTitle(o.title);
+    const only = o.countries.length ? [] : restrictedAudience(`${o.title}. ${o.summary}`);
+    return only.length ? { ...o, title, countries: only } : title === o.title ? o : { ...o, title };
+  };
+  // readCommunity already leaves out posts no admin approved and posts the fact-checker flagged.
+  const shared = community.map((r) => refine({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
   const now = new Date();
-  const discovered = state.items.filter((r) => stillOpen(r, now) && fresh(r.opportunity.title)).map((r) => ({ ...r, opportunity: refineEligibility(r.opportunity) }));
+  const discovered = state.items
+    .filter((r) => stillOpen(r, now) && !isNewsOnly(r.opportunity) && fresh(r.opportunity.title))
+    .map((r) => ({ ...r, opportunity: refine(refineEligibility(r.opportunity)) }));
   return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
 }

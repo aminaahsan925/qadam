@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reserveForGoogle } from "@/lib/accounts";
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, makeSession, encodeSession, sessionEpoch } from "@/lib/auth";
 import { log } from "@/lib/log";
 
@@ -69,6 +70,7 @@ export async function GET(req: Request) {
     const consented = req.headers.get("cookie")?.split(/;\s*/).includes("qadam_consent=1");
     if (!consented) return fail("consent_required");
 
+    await reserveForGoogle(info.email, info.name || info.email.split("@")[0]).catch(() => {});
     const session = makeSession(info.email, info.name || info.given_name || info.email.split("@")[0], "google", {
       consentAt: new Date().toISOString(),
       ep: await sessionEpoch(info.email),

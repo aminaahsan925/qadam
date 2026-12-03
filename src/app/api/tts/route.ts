@@ -1,4 +1,5 @@
 import { currentSession } from "@/lib/auth";
+import { friendlyError } from "@/lib/friendly";
 import { geminiSpeak } from "@/lib/gemini";
 import { aiGuard } from "@/lib/ratelimit";
 import { kvGet, kvSet } from "@/lib/kv";
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
         source = "gemini";
       } catch (e) {
         log.error("tts.gemini", e);
-        return Response.json({ error: (e as Error).message, fallback: true }, { status: 502 });
+        return Response.json({ error: friendlyError(e), fallback: true }, { status: 502 });
       }
       if (wav.length < 700_000) void kvSet(key, Buffer.from(wav).toString("base64"), 30 * 86_400);
     }

@@ -1,5 +1,6 @@
 import OnboardChat from "./OnboardChat";
 import VoiceOnboard from "./VoiceOnboard";
+import QuickStart from "./QuickStart";
 import { currentSession } from "@/lib/auth";
 import { profileFor } from "@/lib/profile";
 import { geminiUsable } from "@/lib/health";
@@ -12,6 +13,7 @@ export default async function OnboardingPage() {
   if (!session) redirect("/sign-in");
   // Only a profile the student saved counts; the demo profile never skips onboarding.
   if ((await profileFor(session)).own) redirect("/feed");
-  // Voice, CV and free-language onboarding need a working Gemini; otherwise the guided step chat still works.
-  return (await geminiUsable()) ? <VoiceOnboard name={session.name} /> : <OnboardChat name={session.name} />;
+  // Default: four screens of taps. Talking or a CV is one tap away (the guided chat when Gemini is off).
+  const advanced = (await geminiUsable()) ? <VoiceOnboard name={session.name} /> : <OnboardChat name={session.name} />;
+  return <QuickStart name={session.name} email={session.email} advanced={advanced} />;
 }

@@ -49,25 +49,24 @@ async function step(name, fn) {
 const shot = (page, name, opts = {}) => page.screenshot({ path: join(OUT, `${name}.png`), ...opts }).catch(() => {});
 const email = (who) => `${who}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}@example.com`;
 
-/**
- * Email sign-in sends a one-time code. Locally (no email service) the code is shown
- * on screen; against a deployment, set E2E_LOGIN_SECRET to the same value as the
- * server's so the code is shown for @example.com test accounts.
- */
+const PASSWORD = "qadam-test-pass-2026";
 async function signUp(page, name, who) {
-  if (process.env.E2E_LOGIN_SECRET) await page.setExtraHTTPHeaders({ "x-qadam-e2e": process.env.E2E_LOGIN_SECRET });
   await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
-  await page.getByText("Continue with email").click();
+  await page.getByText("Create an account with email").click();
   await page.fill('input[placeholder="Amina Ahsan"]', name);
-  await page.fill('input[type="email"]', email(who));
+  const addr = email(who);
+  await page.fill('input[type="email"]', addr);
+  await page.fill('input[type="password"]', PASSWORD);
   await page.locator(".consent-check input").check();
-  await page.getByText("Email me a code →").click();
-  const banner = page.locator(".banner", { hasText: "your code is" });
-  await banner.waitFor({ timeout: 15_000 });
-  const code = (await banner.locator("b").innerText()).trim();
-  await page.fill('input[autocomplete="one-time-code"]', code);
-  await page.getByText("Enter Qadam →").click();
+  await page.getByRole("button", { name: "Create account →" }).click();
   await page.waitForURL("**/onboarding", { timeout: 30_000 });
+  return addr;
+}
+
+/** Onboarding opens on the 4-tap quick start; voice and CV sit one tap behind it. */
+async function toAdvanced(page) {
+  await page.waitForSelector(".qs-alt button, .vo-start, .onboard-input", { timeout: 20_000 });
+  if (await page.locator(".qs-alt button").count()) await page.locator(".qs-alt button").first().click();
 }
 
 const AYESHA = {
@@ -96,7 +95,7 @@ console.log(`Qadam E2E · ${BASE} · build ${health?.version ?? "local"} · Gemi
 
 // ───────────────────────────────────────────────────────── 1. Public & safety
 await section_("Public pages and security", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ timezoneId: "Asia/Karachi", viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage(); watch(page);
   await step("landing page loads", async () => {
     const res = await page.goto(BASE, { waitUntil: "networkidle" });
@@ -116,7 +115,7 @@ await section_("Public pages and security", async () => {
     check("service worker served", (await page.request.get(`${BASE}/sw.js`)).ok());
   });
   const anon = ctx.request;
-  for (const [m, u] of [["POST", "/api/chat"], ["POST", "/api/agents/run"], ["GET", "/api/draft/chevening"], ["POST", "/api/profile"], ["POST", "/api/discover"], ["POST", "/api/review"], ["POST", "/api/reminders"], ["POST", "/api/onboard"], ["POST", "/api/posts"]]) {
+  for (const [m, u] of [["POST", "/api/chat"], ["POST", "/api/agents/run"], ["GET", "/api/draft/chevening"], ["POST", "/api/profile"], ["POST", "/api/discover"], ["POST", "/api/review"], ["POST", "/api/reminders"], ["POST", "/api/onboard"], ["POST", "/api/posts"], ["POST", "/api/agent"], ["POST", "/api/verify"], ["POST", "/api/agent/daily"]]) {
     await step(`anonymous ${m} ${u}`, async () => {
       const r = m === "GET" ? await anon.get(BASE + u) : await anon.post(BASE + u, { data: {} });
       check(`anonymous ${m} ${u} refused`, r.status() === 401, `HTTP ${r.status()}`);
@@ -145,6 +144,75 @@ await section_("Public pages and security", async () => {
   await ctx.close();
 });
 
+// ───────────────────────────────────────────────────────── Sign-in security
+await section_("Sign-in security", async () => {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage(); watch(page); current = page;
+  const addr = await signUp(page, "Hira Saleem", "auth");
+  check("create account with a password", true, addr);
+  const api = (body) => ctx.request.post(`${BASE}/api/auth`, { data: body });
+  check("no password → refused", (await api({ action: "signin", email: addr })).status() === 401);
+  check("wrong password → refused", (await api({ action: "signin", email: addr, password: "not-the-password" })).status() === 401);
+  check("same email can't be registered twice", (await api({ action: "signup", email: addr, name: "Someone Else", password: "another-pass-123" })).status() === 409);
+  check("browser can't claim a Google sign-in", (await api({ email: "victim@example.com", name: "x", provider: "google" })).status() === 401);
+  check("right password → signed in", (await api({ action: "signin", email: addr, password: PASSWORD })).ok());
+  await api({ action: "signout" });
+  await page.goto(`${BASE}/sign-in`, { waitUntil: "networkidle" });
+  await page.getByText("Try the demo").click();
+  await page.waitForURL("**/feed", { timeout: 60_000 });
+  check("“Try the demo” opens a sample student's feed", (await page.locator(".row").count()) > 0);
+  await ctx.close();
+});
+
+// ───────────────────────────────────────────────────────── 1b. Quick start on a phone
+await section_("Quick start on a phone", async () => {
+  const ctx = await browser.newContext({ ...devices["iPhone 13"], timezoneId: "Asia/Karachi" });
+  const page = await ctx.newPage(); watch(page); current = page;
+  await signUp(page, "Sana Malik", "quick");
+  const t0 = Date.now();
+  await page.waitForSelector(".qs-chip", { timeout: 20_000 });
+  check("new student lands on the 4-tap quick start", true);
+  await page.getByRole("button", { name: "Bachelor's (BS)" }).click();
+  await page.getByRole("button", { name: "Software Engineering" }).click();
+  await page.locator(".qs-next").click();
+  await page.locator("input[type=range]").fill("3.4");
+  await page.getByRole("button", { name: "2027" }).click();
+  await page.locator(".qs-next").click();
+  await page.getByRole("button", { name: "Lahore" }).click();
+  await page.locator(".qs-next").click();
+  await page.locator(".qs-chip").first().click();
+  await page.locator(".qs-chip", { hasText: /mushkil|hard/i }).click(); // fees: "hard to pay"
+  await page.locator(".qs-next").click();
+  await page.waitForSelector(".qs-reveal", { timeout: 60_000 });
+  check("4 steps → matches revealed", true, `${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  await shot(page, "02b-quick-reveal");
+  const prof = await (await ctx.request.get(`${BASE}/api/profile`)).json();
+  check("quick start saves the profile", prof.own && prof.profile.city === "Lahore" && prof.profile.cgpa === 3.4, `${prof.profile.level} · ${prof.profile.field} · ${prof.profile.cgpa}`);
+  await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+  const [sw, iw, rows] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.querySelectorAll(".row").length]);
+  check("feed fits a phone (no sideways scroll)", sw <= iw, `${sw}px page in a ${iw}px screen`);
+  check("feed shows a short first page", rows > 0 && rows <= 20, `${rows} cards`);
+  check("phone tab bar is shown", await page.locator(".bottom-nav").isVisible());
+  check("Today strip: scam shield + agent", (await page.locator(".today-card.scam").count()) === 1 && (await page.locator(".today-card.agent").count()) === 1);
+  await page.locator(".bn-ask").click();
+  await page.waitForSelector(".chat-panel", { timeout: 10_000 });
+  check("Ask tab opens the agent", true);
+  await shot(page, "02c-phone-feed");
+  await page.goto(`${BASE}/applications`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /Add my fit/ }).click();
+  await page.waitForFunction(() => document.querySelector(".apps-note"), null, { timeout: 60_000 });
+  const ready = await page.locator(".apps-row").count();
+  check("“Add my matches” fills a real applications list", ready > 0, `${ready} ready to submit · ${(await page.textContent(".apps-note")) ?? ""}`);
+  if (ready) {
+    await page.locator(".apps-row").first().getByRole("button", { name: "✓ I submitted" }).click();
+    await page.waitForFunction(() => /Marked as submitted/.test(document.querySelector(".apps-note")?.textContent ?? ""), null, { timeout: 20_000 });
+    const q = await (await ctx.request.get(`${BASE}/api/autoapply`)).json();
+    check("“I submitted” is saved", q.records.some((r) => r.status === "submitted"));
+  }
+  await shot(page, "02d-applications");
+  await ctx.close();
+});
+
 // ───────────────────────────────────────────────────────── 2. Voice onboarding (hands-free)
 await section_("Voice onboarding", async () => {
   if (!gemini) return skip("hands-free voice conversation", "Gemini is off on this deployment (typed onboarding is used instead)");
@@ -152,8 +220,9 @@ await section_("Voice onboarding", async () => {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, permissions: ["microphone"] });
   const page = await ctx.newPage(); watch(page);
   await signUp(page, "Bilal Ahmed", "voice");
+  await toAdvanced(page);
   await page.waitForSelector(".vo-start", { timeout: 20_000 });
-  check("new student lands on voice onboarding", true);
+  check("“Rather talk?” opens voice onboarding", true);
   await page.getByRole("radio", { name: "Roman Urdu" }).click();
   await shot(page, "03-voice-start");
   const tap = Date.now();
@@ -186,10 +255,11 @@ await section_("Voice onboarding", async () => {
 // ───────────────────────────────────────────────────────── 3. CV + typed onboarding
 let student; // { ctx, page } of the main signed-in student
 await section_("CV and typed onboarding", async () => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
+  const ctx = await browser.newContext({ timezoneId: "Asia/Karachi", viewport: { width: 1280, height: 900 }, acceptDownloads: true, permissions: ["clipboard-read", "clipboard-write"] });
   const page = await ctx.newPage(); watch(page); current = page;
   student = { ctx, page };
   await signUp(page, "Ayesha Khan", "ayesha");
+  await toAdvanced(page);
   await page.waitForSelector(".vo-start, .onboard-input", { timeout: 20_000 });
   if (await page.locator(".vo-start").count()) {
     await page.getByRole("radio", { name: "Roman Urdu" }).click();
@@ -233,9 +303,9 @@ await section_("CV and typed onboarding", async () => {
   });
 });
 
-// ───────────────────────────────────────────────────────── 4. Feed and the agent crew
+// ───────────────────────────────────────────────────────── 4. Feed and refresh
 let opp; // a curated opportunity Ayesha qualifies for
-await section_("Feed and agent crew", async () => {
+await section_("Feed and refresh", async () => {
   const { page } = student;
   await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
@@ -298,7 +368,7 @@ await section_("Opportunity: prepare, draft, review, apply", async () => {
     }
     const fields = await page.locator("#apply .apply-field").count();
     check("copy-ready answers for the official form", fields >= 8, `${fields} fields`);
-    await page.locator("#apply .apply-field", { hasText: "CGPA" }).getByRole("button", { name: "Copy" }).click();
+    await page.locator("#apply .apply-field").filter({ has: page.locator(".apply-field-label", { hasText: /^CGPA$/ }) }).getByRole("button", { name: "Copy" }).click();
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     check("Copy copies the exact answer", /3\.55/.test(clip), clip);
     await page.locator("#apply").getByRole("button", { name: /I submitted/ }).click();
@@ -332,6 +402,35 @@ await section_("Check a post and community feed", async () => {
     await page.waitForSelector(".check-result", { timeout: 90_000 });
     check("pasted post text → verdict", Boolean(await page.textContent(".check-verdict-label")), `${await page.textContent(".check-verdict-label")} · ${((await page.textContent(".check-reply")) || "").slice(0, 70)}`);
   });
+  await step("fact-check a scam post", async () => {
+    await page.goto(`${BASE}/check`, { waitUntil: "networkidle" });
+    await page.fill(".check-text textarea", "🎓 GLOBAL EXCELLENCE SCHOLARSHIP 2027 — 100% selection guaranteed for Pakistani students! Fully funded in Canada. Pay only Rs 3,000 processing fee via JazzCash. Send CNIC copy on WhatsApp 0301-2345678. Only 50 seats, apply in 24 hours! Contact globalaid.scholarship@gmail.com");
+    await page.click(".check-go");
+    await page.waitForSelector(".check-trust", { timeout: 90_000 });
+    await page.waitForSelector(".check-trust-summary", { timeout: 150_000 });
+    const head = await page.textContent(".check-trust-head b");
+    const steps = await page.locator(".check-trust-steps li.done").count();
+    check("fact-checker flags a fee scam as fake/suspicious", /fake|suspicious|scam/i.test(head || ""), `${(head || "").trim()} · ${steps} checks`);
+    check("“Prepare me fully” hidden for a scam", (await page.getByText("Prepare me fully").count()) === 0);
+    await shot(page, "10b-factcheck-scam", { fullPage: true });
+  });
+  await step("made-up scholarship with a dead link is never approved", async () => {
+    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Bright Future International Scholarship 2027", org: "Bright Future Global Foundation", applyUrl: "https://www.google.com/qadam-made-up-scholarship-2027", amount: "Fully funded" }, timeout: 150_000 });
+    const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const res = lines.find((l) => l.type === "result")?.check;
+    check("fake post with a 404 link is not rated real", res && !["verified", "likely_real"].includes(res.verdict), `${res?.verdict} ${res?.score}/100`);
+    check("the dead link is shown as a warning", Boolean(res?.signals?.some((x) => x.kind === "bad" && /dead|doesn't open/i.test(x.text))));
+    const leaked = lines.some((l) => /gemini|json|model|http \d|quota/i.test(`${l.detail ?? ""} ${l.message ?? ""}`));
+    check("no backend errors shown in the investigation steps", !leaked);
+  });
+  await step("fact-check a real programme with Google", async () => {
+    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Chevening Scholarships 2027", org: "UK Government (FCDO)", applyUrl: "https://www.chevening.org/scholarships/", amount: "Fully funded" }, timeout: 150_000 });
+    const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const res = lines.find((l) => l.type === "result")?.check;
+    check("official programme rated real", ["verified", "likely_real"].includes(res?.verdict), `${res?.verdict} ${res?.score}/100`);
+    const g = res?.steps?.find((s) => s.id === "search");
+    check("fact-checker searches Google (grounding, or Google News when grounding has no quota)", g?.status === "done" && res.sources.length > 0, `${g?.label?.includes("News") ? "Google News" : "Gemini + Google Search"} · ${res?.sources?.length ?? 0} sources · ${g?.detail ?? ""}`);
+  });
   await step("screenshot post", async () => {
     if (!gemini) return skip("screenshot → verdict", "needs Gemini to read an image");
     await page.goto(`${BASE}/check`, { waitUntil: "networkidle" });
@@ -344,7 +443,8 @@ await section_("Check a post and community feed", async () => {
   });
   await step("community", async () => {
     await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
-    check("shared posts join the community feed", (await page.locator(".shared-pill").count()) >= 1);
+    // The screenshot post above couldn't be verified, so it must not reach other students.
+    check("an unverified shared post stays out of the feed", (await page.getByText("ASBS Global Impact").count()) === 0);
   });
 });
 
@@ -361,6 +461,43 @@ await section_("Advisor chat and speech", async () => {
     const r = await page.request.post(`${BASE}/api/tts`, { data: { text: "Shabash Ayesha, aap ka CV bohat acha hai.", lang: "roman" } });
     const buf = await r.body();
     check("Qadam speaks (Gemini TTS → WAV)", r.ok() && buf.slice(0, 4).toString() === "RIFF", `${buf.length} bytes · ${r.headers()["x-qadam-tts"] ?? ""}`);
+  });
+});
+
+// ───────────────────────────────────────────────────────── 7b. The agent
+await section_("Qadam agent", async () => {
+  const { page } = student;
+  await step("agent API", async () => {
+    if (!gemini) return skip("agent plans with tools", "needs Gemini function calling");
+    const r = await page.request.post(`${BASE}/api/agent`, { data: { messages: [{ role: "user", content: "Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do." }] }, timeout: 150_000 });
+    const ev = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
+    const tools = [...new Set(ev.filter((e) => e.type === "step" && e.status === "done").map((e) => e.tool))];
+    const done = ev.find((e) => e.type === "done");
+    check("agent chooses and runs tools on its own", tools.includes("search_opportunities") && ev.some((e) => e.type === "reply"), `${tools.join(", ")} · ${done?.steps} steps · ${done?.model} · ${Math.round((done?.ms ?? 0) / 1000)}s`);
+    check("agent prepares a plan when asked", tools.includes("make_plan") && ev.some((e) => e.type === "card" && e.kind === "plan"));
+  });
+  await step("agent console", async () => {
+    if (!gemini) return skip("agent console", "needs Gemini");
+    await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Ask Qadam" }).click();
+    await page.fill(".chat-input input[dir=auto]", "Is this real? “Pay Rs 3,000 processing fee via JazzCash for 100% guaranteed Canada scholarship, WhatsApp 0301-2345678”");
+    await page.click(".chat-input button.btn.primary");
+    await page.waitForSelector(".agent-msg.assistant .agent-step.done", { timeout: 90_000 });
+    await page.waitForFunction(() => { const a = [...document.querySelectorAll(".agent-msg.assistant")]; return a.length >= 2 && (a.at(-1).querySelector(".agent-text")?.textContent.length ?? 0) > 30; }, null, { timeout: 180_000 });
+    const steps = await page.locator(".agent-msg.assistant .agent-step").allTextContents();
+    check("console shows the agent's steps live", steps.length >= 1, steps.slice(0, 4).join(" | ").slice(0, 140));
+    check("scam warning card in chat", (await page.locator(".trust-card.fake, .trust-card.suspicious").count()) >= 1);
+    await shot(page, "12-agent-console");
+    await page.getByRole("button", { name: "Close" }).click();
+  });
+  await step("daily agent", async () => {
+    await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Run my agent now" }).evaluate((b) => b.click()); // the floating "Ask Qadam" button can sit over it
+    await page.waitForFunction(() => !document.body.innerText.includes("Agent working…"), null, { timeout: 120_000 });
+    await page.waitForTimeout(800);
+    const log = await page.locator(".agent-log li").count();
+    check("proactive agent acts and logs on the feed", log >= 1, `${log} entries · ${((await page.locator(".agent-log li").first().textContent().catch(() => "")) || "").slice(0, 100)}`);
+    await shot(page, "13-agent-log");
   });
 });
 

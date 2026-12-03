@@ -18,7 +18,7 @@ export default function Topbar({ session }: { session: Session }) {
   return (
     <header className="masthead">
       <div className="masthead-top">
-        <div className="masthead-top-l"><span>Vol. I · Edition 001</span><span className="muted">{today}</span></div>
+        <div className="masthead-top-l"><span>Vol. I · Edition 001</span><span className="muted" suppressHydrationWarning>{today}</span></div>
         <div className="masthead-top-r"><span className="live">Agent online</span><span className="muted">Daily sweep at 06:00 UTC</span></div>
       </div>
       <div className="masthead-bar">
@@ -33,6 +33,7 @@ export default function Topbar({ session }: { session: Session }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <nav className="nav">
             <Link href="/feed">Feed</Link>
+            <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
           <button className="topbar-user" onClick={signOut}>

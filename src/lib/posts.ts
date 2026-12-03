@@ -2,7 +2,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { Level, Opportunity, OppType, Profile, MatchResult } from "./types.ts";
 import { geminiKey, geminiJson, geminiGenerate, type Part } from "./gemini.ts";
-import { itemToOpportunity, hostCountry } from "./extractor.ts";
+import { itemToOpportunity, hostCountry, clip } from "./extractor.ts";
 import { toPlainText, decodeEntities } from "./fetcher.ts";
 import { matchOpportunity } from "./matcher.ts";
 import { replyLanguageRule, detectLang, hasForeignScript, type Lang } from "./language.ts";
@@ -32,6 +32,8 @@ export interface PostVerdict {
   reply: string;
   language: Lang;
   via: "gemini" | "rules";
+  /** The post's words (transcribed from a screenshot when needed), for the fact-checker. */
+  postText?: string;
 }
 
 const TYPES: OppType[] = ["scholarship", "fellowship", "internship", "hackathon", "grant", "program", "job"];
@@ -60,6 +62,7 @@ const POST_SCHEMA = {
     questions: { type: "array", items: { type: "string" }, description: "Essay or application questions the post mentions." },
     summary: { type: "string", description: "One or two plain English sentences describing the opportunity." },
     redFlags: { type: "array", items: { type: "string" }, description: "Short English phrases for any sign this post is a scam or fake: asks for a fee or payment, JazzCash/Easypaisa/bank transfer, guaranteed selection, short links, WhatsApp-only contact, asks for CNIC/passport by message, an agent instead of the official site. Empty if none." },
+    postText: { type: "string", description: "The post's own words transcribed verbatim (up to ~1200 characters), including any fees, phone numbers, emails or promises it mentions." },
   },
   required: ["isOpportunity", "title", "type"],
 };
@@ -144,7 +147,7 @@ const normCountry = (c: string) => {
 };
 
 function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined, now: Date): Opportunity {
-  const title = String(d.title ?? "Shared opportunity").trim().slice(0, 160);
+  const title = clip(String(d.title ?? "Shared opportunity"), 160);
   const deadline = /^\d{4}-\d{2}-\d{2}$/.test(String(d.deadline ?? "")) ? String(d.deadline) : null;
   const list = (v: unknown, max = 12) => (Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).slice(0, max) : []);
   const type = TYPES.includes(d.type as OppType) ? (d.type as OppType) : "scholarship";
@@ -166,7 +169,7 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
     skills: [],
     deadline,
     amount: String(d.amount ?? "").trim().slice(0, 80) || "See post",
-    summary: String(d.summary ?? title).trim().slice(0, 400),
+    summary: clip(String(d.summary ?? title), 400),
     essayPrompt: list(d.questions, 1)[0] ?? `Why do you want to join ${title.slice(0, 80)}, and how will it move your goals forward?`,
     documents: list(d.documents).length ? list(d.documents) : ["CV", "Statement of purpose"],
     applyUrl,
@@ -201,7 +204,7 @@ const FALLBACK: Record<Lang, (o: Opportunity, m: MatchResult) => string> = {
     m.eligible && !m.confirmed
       ? UNCONFIRMED.en(o)
       : m.eligible
-      ? `Yes — you can apply to ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}You'll need: ${o.documents.join(", ")}. Tap “Prepare me” and I'll plan every step.`
+      ? `You meet the requirements for ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}I'm now checking it's genuine; don't pay anyone or send documents until it's verified.`
       : `Not yet for ${o.title}: ${m.blockers.join("; ")}. I'll keep looking for ones that fit you.`,
   roman: (o, m) =>
     m.eligible && !m.confirmed
@@ -275,7 +278,7 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
     opp.id = `shared-${hash(`${opp.title}|`.toLowerCase())}`;
     opp.risk = scamRisk(`${text}\n${url ?? ""}`);
     const m = matchOpportunity(profile, opp, now);
-    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(FALLBACK[lang](opp, m), opp, lang), language: lang, via: "rules" };
+    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(FALLBACK[lang](opp, m), opp, lang), language: lang, via: "rules", postText: text.slice(0, 3000) };
   };
   if (!geminiKey()) return rulesVerdict();
 
@@ -293,7 +296,9 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
   }
   if (!data.isOpportunity) {
     const reason = String(data.notOpportunityReason ?? "").trim() || "This post doesn't describe something you can apply to.";
-    return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini" };
+    // Keep the words: a post Gemini calls a scam still goes to the fact-checker.
+    const postText = [String(data.title ?? "").slice(0, 160), String(data.postText ?? "").slice(0, 2000), text.slice(0, 2000)].filter(Boolean).join("\n");
+    return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini", postText: postText || undefined };
   }
   const opp = toOpportunity(data, url, now);
   const redFlags = Array.isArray(data.redFlags) ? data.redFlags.map(String) : [];
@@ -305,5 +310,6 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
   } catch {
     reply = FALLBACK[lang](opp, m);
   }
-  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(reply, opp, lang), language: lang, via: "gemini" };
+  const postText = [String(data.postText ?? "").slice(0, 2000), input.text?.slice(0, 2000)].filter(Boolean).join("\n");
+  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(reply, opp, lang), language: lang, via: "gemini", postText };
 }
