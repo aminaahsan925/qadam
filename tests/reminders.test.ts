@@ -24,7 +24,7 @@ test("Pakistani and international numbers normalise; junk is rejected", () => {
 });
 
 const chev = OPPORTUNITIES.find((o) => o.id === "chevening")!; // deadline 2026-12-31
-const digestOn = (day: string, opts: { submitted?: string[]; test?: boolean; newIds?: string[] } = {}) =>
+const digestOn = (day: string, opts: { submitted?: string[]; test?: boolean; newIds?: string[]; reminded?: Record<string, number> } = {}) =>
   buildDigest({
     profile: { ...DEMO_PROFILE, name: "Sana Tariq", language: "roman" },
     matches: rankFeed(DEMO_PROFILE, OPPORTUNITIES, new Date(`${day}T06:00:00Z`)),
@@ -34,9 +34,10 @@ const digestOn = (day: string, opts: { submitted?: string[]; test?: boolean; new
     appUrl: "https://qadam.example",
     unsubscribeUrl: "https://qadam.example/api/reminders/unsubscribe?t=x",
     test: opts.test,
+    reminded: opts.reminded,
   });
 
-test("deadline reminders fire exactly 7, 3 and 1 days out, in the student's language", () => {
+test("deadline reminders fire within 7, 3 and 1 days out, in the student's language", () => {
   for (const [day, days] of [["2026-12-24", 7], ["2026-12-28", 3], ["2026-12-30", 1]] as const) {
     const d = digestOn(day);
     const item = d?.items.find((i) => i.title === chev.title);
@@ -46,7 +47,10 @@ test("deadline reminders fire exactly 7, 3 and 1 days out, in the student's lang
     assert.match(d!.text, days === 1 ? /KAL band ho raha hai/ : new RegExp(`${days} din baqi`));
     assert.match(d!.html, /unsubscribe/);
   }
-  assert.ok(!digestOn("2026-12-26")?.items.some((i) => i.title === chev.title), "no Chevening reminder 5 days out");
+  assert.ok(!digestOn("2026-12-26", { reminded: { [chev.id]: 7 } })?.items.some((i) => i.title === chev.title), "no second reminder 5 days out");
+  assert.ok(digestOn("2026-12-26")?.items.some((i) => i.title === chev.title), "a missed 7-day reminder is caught up at 5 days");
+  assert.equal(digestOn("2026-12-26")?.reminded[chev.id], 7);
+  assert.ok(!digestOn("2026-12-30", { reminded: { [chev.id]: 1 } })?.items.some((i) => i.title === chev.title), "never twice for the same threshold");
 });
 
 test("submitted applications are never reminded", () => {
@@ -69,6 +73,7 @@ test("delivery: Brevo email and a WhatsApp template with clean parameters", asyn
   process.env.WHATSAPP_TOKEN = "wa-token";
   process.env.WHATSAPP_PHONE_ID = "123456";
   process.env.WHATSAPP_TEMPLATE = "qadam_reminder";
+  process.env.WHATSAPP_ENABLED = "1";
   const calls: { url: string; headers: Record<string, string>; body: Record<string, any> }[] = [];
   const fake = (async (url: string, init: RequestInit) => {
     calls.push({ url, headers: init.headers as Record<string, string>, body: JSON.parse(String(init.body)) });
@@ -90,7 +95,7 @@ test("delivery: Brevo email and a WhatsApp template with clean parameters", asyn
   const params = wa.body.template.components[0].parameters.map((p: { text: string }) => p.text);
   assert.equal(params[0], "Sana");
   assert.ok(params.every((t: string) => !/[\n\t]| {5}/.test(t)), "WhatsApp template params have no newlines/tabs");
-  for (const k of ["BREVO_API_KEY", "REMINDER_FROM_EMAIL", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE"]) delete process.env[k];
+  for (const k of ["BREVO_API_KEY", "REMINDER_FROM_EMAIL", "WHATSAPP_TOKEN", "WHATSAPP_PHONE_ID", "WHATSAPP_TEMPLATE", "WHATSAPP_ENABLED"]) delete process.env[k];
   const off = await deliver(contact, d, fake);
   assert.deepEqual(off.map((r) => r.status), ["not_configured", "not_configured"]);
   assert.equal(waParam("a\n\nb\t c     d"), "a • b • c d");

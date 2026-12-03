@@ -50,6 +50,7 @@ export async function POST(req: Request) {
       if (!p) return NextResponse.json({ error: "That number doesn't look right. Use a format like 0300 1234567 or +92 300 1234567." }, { status: 400 });
       phone = p;
     }
+    if (body.whatsappOn && !whatsappConfigured()) return NextResponse.json({ error: "WhatsApp reminders aren't available yet. Use email for now." }, { status: 400 });
     if (body.whatsappOn && !phone) return NextResponse.json({ error: "Add your WhatsApp number to get WhatsApp reminders." }, { status: 400 });
     const prev = await readContact(session.email);
     const now = new Date().toISOString();
