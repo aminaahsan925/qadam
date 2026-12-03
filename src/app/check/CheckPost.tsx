@@ -12,6 +12,7 @@ interface Verdict {
   reply: string;
   language: Lang;
   shares?: number;
+  shareStatus?: "pending" | "approved" | "rejected" | "hidden";
   opportunity?: {
     id: string; title: string; org: string; type: string; deadline: string | null; amount: string; hostCountry?: string;
     documents: string[]; applyUrl: string; levels: string[]; regions?: string[]; countries: string[];
@@ -226,7 +227,11 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                   <button className="btn ghost" onClick={() => { setResult(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
                 </div>
                 {!!result.shares && (
-                  <div className="check-foot">Added to the community feed — {result.shares === 1 ? "you're the first student to share this" : `${result.shares} students shared this`}. Others it fits will see it too.</div>
+                  <div className="check-foot">
+                    {result.shareStatus === "approved"
+                      ? <>On the community feed — {result.shares === 1 ? "you're the first student to share this" : `${result.shares} students shared this`}. Others it fits see it too.</>
+                      : <>Sent for review{result.shares > 1 ? ` (${result.shares} students shared this)` : ""}. Once a moderator checks it, other students it fits will see it.</>}
+                  </div>
                 )}
               </>
             )}

@@ -1293,3 +1293,11 @@ body::after {
 .check-result.maybe { border-color: #f0d9a8; }
 .check-mark.maybe { background: #fff7e6; border: 1.5px solid #f0d9a8; color: #8a5a00; }
 .check-blockers.maybe { color: #8a5a00; }
+.admin-page { max-width: 860px; margin: 32px auto; padding: 0 20px; }
+.admin-list { list-style: none; padding: 0; display: grid; gap: 14px; margin-top: 20px; }
+.admin-item { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.admin-item.pending { border-color: #f0d9a8; }
+.admin-item.rejected { opacity: 0.6; }
+.admin-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.admin-actions { display: flex; gap: 8px; margin-top: 8px; }
+.report-btn, .report-done { font-size: 11px; }

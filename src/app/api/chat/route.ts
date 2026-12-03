@@ -46,7 +46,8 @@ export async function POST(req: Request) {
   if (geminiKey()) {
     try {
       const { stream, model } = await geminiStream({
-        system: systemPrompt(profile, feed.filter((m) => m.eligible && m.confirmed)),
+        // Shared posts are text from strangers: keep them out of the model's instructions.
+        system: systemPrompt(profile, feed.filter((m) => m.eligible && m.confirmed && m.opportunity.verified !== "shared")),
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: 0.55,
         maxOutputTokens: 800,

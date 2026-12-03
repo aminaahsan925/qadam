@@ -85,3 +85,34 @@ test("rate limits are shared through Redis, so a fresh instance gets no fresh al
   assert.equal(third.ok, false);
   assert.ok(third.retryAfterSec > 0 && third.retryAfterSec <= 60);
 });
+
+test("shared posts stay hidden until approved, count each student once, and three reports hide them", async () => {
+  const { addShared, readCommunity, readAllShared, moderateShared, reportShared } = await import("../src/lib/community.ts");
+  const now = new Date("2026-12-03T00:00:00Z");
+  const opp = { ...OPPORTUNITIES[0], id: "shared-abc", title: "Test Shared Scholarship 2027", org: "Test Org", verified: "shared" as const, deadline: null, applyUrl: "https://official.example/apply" };
+  await addShared(opp, "a@x.pk", now);
+  const again = await addShared({ ...opp, applyUrl: "https://bit.ly/scam", deadline: "2027-01-01" }, "a@x.pk", now);
+  assert.equal(again.shares, 1, "the same student sharing twice counts once");
+  assert.equal(again.opportunity.applyUrl, "https://official.example/apply", "a later share never replaces the apply link");
+  assert.equal((await readCommunity(now)).length, 0, "pending posts are not shown to anyone");
+  assert.equal((await readAllShared(now))[0].status, "pending");
+
+  await moderateShared("shared-abc", "approve", "admin@x.pk", now);
+  assert.equal((await readCommunity(now)).length, 1);
+  for (const who of ["r1@x.pk", "r2@x.pk", "r2@x.pk"]) await reportShared("shared-abc", who);
+  assert.equal((await readCommunity(now)).length, 1, "two different reporters are not enough");
+  assert.equal((await reportShared("shared-abc", "r3@x.pk")).hidden, true);
+  assert.equal((await readCommunity(now)).length, 0);
+  const raw = JSON.stringify([...hashes.entries()].map(([k, v]) => [k, [...v]])) + JSON.stringify([...sets.entries()].map(([k, v]) => [k, [...v]]));
+  assert.ok(!raw.includes("a@x.pk") && !raw.includes("r1@x.pk"), "no email address is stored");
+});
+
+test("community posts saved before moderation existed come back as pending", async () => {
+  const { readCommunity, readAllShared } = await import("../src/lib/community.ts");
+  const now = new Date("2026-12-03T00:00:00Z");
+  const old = { opportunity: { ...OPPORTUNITIES[1], id: "shared-old", verified: "shared", deadline: null }, firstSharedAt: now.toISOString(), lastSharedAt: now.toISOString(), shares: 4 };
+  store.set("community", JSON.stringify([old]));
+  assert.ok(!(await readCommunity(now)).some((r) => r.opportunity.id === "shared-old"));
+  assert.equal((await readAllShared(now)).find((r) => r.opportunity.id === "shared-old")?.status, "pending");
+  assert.equal(store.has("community"), false, "the old array is migrated once");
+});
