@@ -129,6 +129,40 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
       <label>Country
         <input value={p.country} onChange={(e) => update("country", e.target.value)} />
       </label>
+      <fieldset className="full details">
+        <legend>Optional: details some programmes check <span className="hint">Leave blank if you prefer. They only unlock or rule out listings with age, gender, domicile or English rules.</span></legend>
+        <label>Birth year
+          <input type="number" min={1950} max={2015} value={p.birthYear ?? ""} onChange={(e) => update("birthYear", e.target.value ? Number(e.target.value) : undefined)} placeholder="2004" />
+        </label>
+        <label>Gender
+          <select value={p.gender ?? ""} onChange={(e) => update("gender", (e.target.value || undefined) as Profile["gender"])}>
+            <option value="">Prefer not to say</option>
+            <option value="female">Female</option>
+            <option value="male">Male</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+        <label>Domicile <span className="hint">If different from your city's province</span>
+          <select value={p.domicile ?? ""} onChange={(e) => update("domicile", e.target.value || undefined)}>
+            <option value="">Same as my city</option>
+            {["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Islamabad", "Gilgit-Baltistan", "Azad Kashmir"].map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <label>English test
+          <select value={p.englishTest?.kind ?? ""} onChange={(e) => update("englishTest", e.target.value ? { kind: e.target.value as NonNullable<Profile["englishTest"]>["kind"] } : undefined)}>
+            <option value="">None yet</option>
+            <option value="ielts">IELTS</option>
+            <option value="toefl">TOEFL iBT</option>
+            <option value="duolingo">Duolingo English Test</option>
+            <option value="moi">English-medium degree letter (MOI)</option>
+          </select>
+        </label>
+        {p.englishTest && p.englishTest.kind !== "moi" && (
+          <label>Score
+            <input type="number" step={p.englishTest.kind === "ielts" ? 0.5 : 1} min={0} value={p.englishTest.score ?? ""} onChange={(e) => update("englishTest", { kind: p.englishTest!.kind, score: e.target.value ? Number(e.target.value) : undefined })} />
+          </label>
+        )}
+      </fieldset>
       <label className="full">Skills <span className="hint">Comma-separated. The matcher reads them literally.</span>
         <input value={p.skills.join(", ")} onChange={(e) => update("skills", e.target.value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean))} placeholder="python, react, sql, research, leadership" />
       </label>
