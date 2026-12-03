@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { forgetOfflinePages } from "@/lib/offline";
 
 /** Download or delete everything Qadam keeps about the student. */
 export default function YourData({ email }: { email: string }) {
@@ -15,6 +16,7 @@ export default function YourData({ email }: { email: string }) {
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return setError(j.error ?? "That didn't work. Try again.");
+    await forgetOfflinePages();
     window.location.href = "/?deleted=1";
   }
 
