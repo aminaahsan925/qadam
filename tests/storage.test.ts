@@ -7,9 +7,25 @@ process.env.KV_REST_API_URL = "https://kv.fake";
 process.env.KV_REST_API_TOKEN = "t";
 delete process.env.GEMINI_API_KEY;
 const store = new Map<string, string>();
+const sets = new Map<string, Set<string>>();
+const hashes = new Map<string, Map<string, string>>();
 globalThis.fetch = (async (_url: string, init: RequestInit) => {
-  const [cmd, key, value] = JSON.parse(String(init.body)) as string[];
-  const result = cmd === "GET" ? (store.get(key) ?? null) : cmd === "SET" ? (store.set(key, value), "OK") : cmd === "DEL" ? (store.delete(key), 1) : null;
+  const [cmd, key, a, b] = JSON.parse(String(init.body)) as string[];
+  const set = () => sets.get(key) ?? (sets.set(key, new Set()), sets.get(key)!);
+  const hash = () => hashes.get(key) ?? (hashes.set(key, new Map()), hashes.get(key)!);
+  let result: unknown = null;
+  if (cmd === "GET") result = store.get(key) ?? null;
+  else if (cmd === "SET") result = (store.set(key, a), "OK");
+  else if (cmd === "DEL") result = (store.delete(key), sets.delete(key), hashes.delete(key), 1);
+  else if (cmd === "INCR") result = (store.set(key, String(Number(store.get(key) ?? 0) + 1)), Number(store.get(key)));
+  else if (cmd === "EXPIRE") result = 1;
+  else if (cmd === "SADD") result = (set().add(a), 1);
+  else if (cmd === "SREM") result = (set().delete(a), 1);
+  else if (cmd === "SMEMBERS") result = [...set()];
+  else if (cmd === "HSET") result = (hash().set(a, b), 1);
+  else if (cmd === "HGET") result = hash().get(a) ?? null;
+  else if (cmd === "HDEL") result = (hash().delete(a), 1);
+  else if (cmd === "HGETALL") result = [...hash()].flat();
   return new Response(JSON.stringify({ result }), { status: 200 });
 }) as unknown as typeof fetch;
 
@@ -41,4 +57,20 @@ test("contact changes from another instance are seen immediately", async () => {
   assert.equal((await readContact(c.email))?.emailVerifiedAt, undefined);
   store.set(`contact:${c.email}`, JSON.stringify({ ...c, emailVerifiedAt: "2026-12-01T00:00:00Z" })); // confirmed via a link served elsewhere
   assert.equal((await readContact(c.email))?.emailVerifiedAt, "2026-12-01T00:00:00Z");
+});
+
+test("sets and hashes are single commands, so two instances never lose each other's writes", async () => {
+  const { kvSAdd, kvSRem, kvSMembers, kvHSet, kvHGetAll, kvHDel, kvIncr } = await import("../src/lib/kv.ts");
+  await Promise.all([kvSAdd("subs-demo", "a@x.pk"), kvSAdd("subs-demo", "b@x.pk"), kvSAdd("subs-demo", "a@x.pk")]);
+  assert.deepEqual((await kvSMembers("subs-demo")).sort(), ["a@x.pk", "b@x.pk"]);
+  await kvSRem("subs-demo", "a@x.pk");
+  assert.deepEqual(await kvSMembers("subs-demo"), ["b@x.pk"]);
+
+  await Promise.all([kvHSet("h-demo", "one", { n: 1 }), kvHSet("h-demo", "two", { n: 2 })]);
+  assert.deepEqual(await kvHGetAll("h-demo"), { one: { n: 1 }, two: { n: 2 } });
+  await kvHDel("h-demo", "one");
+  assert.deepEqual(Object.keys(await kvHGetAll("h-demo")), ["two"]);
+
+  assert.equal(await kvIncr("c-demo", 60), 1);
+  assert.equal(await kvIncr("c-demo", 60), 2);
 });
