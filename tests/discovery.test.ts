@@ -138,3 +138,15 @@ test("eligibility is read from listing titles: other nationalities and local gra
   assert.equal(eligibilityFromText("Pakistan offers 500 scholarships to Bangladeshi students", "", "scholarship").pakistanMentioned, undefined);
   assert.equal(eligibilityFromText("GRIPS Scholarships for International Students", "", "scholarship").openToAll, true);
 });
+
+test("undated listings age out after 30 days; dated ones stay until their deadline", async () => {
+  const { stillOpen } = await import("../src/lib/discovery.ts");
+  const now = new Date("2026-12-03T00:00:00Z");
+  const rec = (o: Partial<import("../src/lib/types.ts").Opportunity>, discoveredAt = "2026-12-01T00:00:00Z") =>
+    ({ opportunity: { id: "x", title: "x", org: "", type: "scholarship", countries: [], levels: [], fields: [], skills: [], deadline: null, amount: "", summary: "", essayPrompt: "", documents: [], applyUrl: "", verified: "live", ...o }, discoveredAt }) as import("../src/lib/discovery.ts").DiscoveredRecord;
+  assert.equal(stillOpen(rec({}), now), true);
+  assert.equal(stillOpen(rec({ publishedAt: "2026-10-01T00:00:00Z" }), now), false);
+  assert.equal(stillOpen(rec({}, "2026-10-20T00:00:00Z"), now), false);
+  assert.equal(stillOpen(rec({ deadline: "2027-02-01", publishedAt: "2026-09-01T00:00:00Z" }), now), true);
+  assert.equal(stillOpen(rec({ deadline: "2026-12-02" }), now), false);
+});

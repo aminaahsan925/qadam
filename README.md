@@ -21,7 +21,7 @@
 | 🎙️ | **Voice-first onboarding** in Urdu, Punjabi, Roman Urdu or English (or mixed). Hands-free: Qadam listens, fills the profile live, replies with empathy **out loud**, and listens again. Or upload a CV, or type. | Gemini (speech, PDFs, images) + Gemini TTS |
 | 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + rules |
 | 👥 | **Community feed.** Every checked post reaches every other student it fits. | — |
-| 🔎 | **Live discovery** from 8 sources daily, de-duplicated and ranked by a **deterministic matcher** that explains every score. | Rules (no AI guessing) |
+| 🔎 | **Live discovery** from 4 sources daily, de-duplicated and ranked by a **deterministic matcher** that explains every score. | Rules (no AI guessing) |
 | 🤖 | **Six-agent crew** (Scout → Curator → Matcher → Strategist → Scribe → Courier), streamed live. | Gemini for drafting |
 | 🗓️ | **Prepare me fully.** A dated plan to the deadline; for hackathons, project ideas, team roles and a pitch outline. | Gemini |
 | 📝 | **Document review.** Upload a CV/SOP/essay: a score for *this* opportunity, quoted lines to change with reasons, an improved version. | Gemini |
