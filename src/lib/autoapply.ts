@@ -46,7 +46,8 @@ async function writeQueue(owner: string, q: AutoApplyQueue) {
 export async function runAutoApply(input: { owner: string; profile: Profile; now?: Date; opportunities?: Opportunity[] }): Promise<{ prepared: number; queue: AutoApplyQueue }> {
   const now = input.now ?? new Date();
   const opportunities = input.opportunities ?? (await allOpportunities(OPPORTUNITIES)).opportunities;
-  const feed = rankFeed(input.profile, opportunities, now).filter((m) => m.eligible);
+  // Only listings where who-can-apply is known get a pack prepared automatically.
+  const feed = rankFeed(input.profile, opportunities, now).filter((m) => m.eligible && m.confirmed);
   const queue = await readQueue(input.owner);
   const today = now.toISOString().slice(0, 10);
   queue.records = queue.records.filter((r) => !r.deadline || r.deadline >= today || r.status === "submitted");

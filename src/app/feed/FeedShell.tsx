@@ -12,7 +12,7 @@ import CrewTrace from "../CrewTrace";
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
-  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean;
+  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean; confirmed?: boolean;
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
@@ -337,6 +337,7 @@ export default function FeedShell({
                         <h3><Link href={`/opportunity/${m.id}`}>{m.title}</Link></h3>
                         <span className="type-pill">{m.type}</span>
                         {m.isLive && <span className="live-pill">● Live today</span>}
+                        {m.confirmed === false && <span className="live-pill check-pill" title="The listing doesn't say who can apply. Check the official page.">Check who can apply</span>}
                         {m.submitted && <span className="live-pill submitted-pill">✓ Submitted</span>}
                         {!!m.shares && <span className="live-pill shared-pill">Shared by {m.shares} student{m.shares === 1 ? "" : "s"}</span>}
                       </div>

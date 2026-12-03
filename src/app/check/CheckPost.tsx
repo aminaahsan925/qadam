@@ -16,11 +16,12 @@ interface Verdict {
     id: string; title: string; org: string; type: string; deadline: string | null; amount: string; hostCountry?: string;
     documents: string[]; applyUrl: string; levels: string[]; regions?: string[]; countries: string[];
   };
-  match?: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
+  match?: { eligible: boolean; confirmed?: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
 }
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const YES: Record<Lang, string> = { en: "You can apply", roman: "Aap apply kar sakte hain", ur: "آپ اپلائی کر سکتے ہیں", pa: "تسیں اپلائی کر سکدے او" };
+const MAYBE: Record<Lang, string> = { en: "Maybe — check who can apply", roman: "Shayad — eligibility check karein", ur: "شاید — اہلیت چیک کریں", pa: "شاید — اہلیت ویکھو" };
 const NO: Record<Lang, string> = { en: "Not for you yet", roman: "Abhi aap ke liye nahi", ur: "ابھی آپ کے لیے نہیں", pa: "اجے تہاڈے لئی نئیں" };
 const LEVEL: Record<string, string> = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
 
@@ -117,6 +118,8 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const o = result?.opportunity;
   const m = result?.match;
   const rlang = result?.language ?? lang;
+  const verdict: "yes" | "maybe" | "no" = !m?.eligible ? "no" : m.confirmed === false ? "maybe" : "yes";
+  const verdictLabel = verdict === "yes" ? YES[rlang] : verdict === "maybe" ? MAYBE[rlang] : NO[rlang];
 
   return (
     <main className="wrap check-page">
@@ -176,7 +179,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
           </motion.div>
         )}
         {result && (
-          <motion.section key={o?.id ?? "no"} className={`check-result${m?.eligible ? " yes" : " no"}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+          <motion.section key={o?.id ?? "no"} className={`check-result ${verdict}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
             {!result.isOpportunity ? (
               <>
                 <div className="check-verdict"><span className="check-mark no">—</span><div><div className="check-verdict-label">Not an opportunity</div></div></div>
@@ -185,14 +188,14 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
             ) : (
               <>
                 <div className="check-verdict">
-                  <motion.span className={`check-mark ${m?.eligible ? "yes" : "no"}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
-                    {m?.eligible ? "✓" : "✕"}
+                  <motion.span className={`check-mark ${verdict}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
+                    {verdict === "yes" ? "✓" : verdict === "maybe" ? "?" : "✕"}
                   </motion.span>
                   <div>
-                    <div dir="auto" className={`check-verdict-label${isRtl(m?.eligible ? YES[rlang] : NO[rlang]) ? " ur-text" : ""}`}>{m?.eligible ? YES[rlang] : NO[rlang]}</div>
+                    <div dir="auto" className={`check-verdict-label${isRtl(verdictLabel) ? " ur-text" : ""}`}>{verdictLabel}</div>
                     <div className="check-verdict-title">{o?.title} <span className="muted">· {o?.org}</span></div>
                   </div>
-                  {m?.eligible && <div className="check-score num">{m.score}<sup>/100</sup></div>}
+                  {verdict === "yes" && m && <div className="check-score num">{m.score}<sup>/100</sup></div>}
                 </div>
 
                 <div className="check-reply-row">
@@ -210,12 +213,15 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                 {m && !m.eligible && m.blockers.length > 0 && (
                   <ul className="check-blockers">{m.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
                 )}
-                {m?.eligible && o && (
+                {verdict === "maybe" && (
+                  <ul className="check-blockers maybe"><li>The post doesn&apos;t say who can apply. Open the official page and read the eligibility section before you prepare anything.</li></ul>
+                )}
+                {verdict === "yes" && o && (
                   <div className="check-docs"><b>You&apos;ll need</b>{o.documents.map((d) => <span key={d} className="tag">{d}</span>)}</div>
                 )}
 
                 <div className="check-actions">
-                  {m?.eligible && o && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
+                  {verdict === "yes" && o && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
                   {o?.applyUrl && <a className="btn" href={o.applyUrl} target="_blank" rel="noreferrer">Open official page</a>}
                   <button className="btn ghost" onClick={() => { setResult(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
                 </div>

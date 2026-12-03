@@ -8,7 +8,7 @@ import { titleTokens } from "./extractor.ts";
  */
 export function offlineAdvice(question: string, profile: Profile, matches: MatchResult[]): string {
   const q = question.toLowerCase();
-  const eligible = matches.filter((m) => m.eligible);
+  const eligible = matches.filter((m) => m.eligible && m.confirmed);
   const first = profile.name.split(" ")[0] || "there";
   if (eligible.length === 0) {
     return `I couldn't find an eligible match for your profile yet, ${first}. Update your profile (field, CGPA, skills) or press "Pull new" so the Scout agent sweeps the feeds again.`;

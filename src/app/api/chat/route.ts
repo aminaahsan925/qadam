@@ -46,7 +46,7 @@ export async function POST(req: Request) {
   if (geminiKey()) {
     try {
       const { stream, model } = await geminiStream({
-        system: systemPrompt(profile, feed.filter((m) => m.eligible)),
+        system: systemPrompt(profile, feed.filter((m) => m.eligible && m.confirmed)),
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: 0.55,
         maxOutputTokens: 800,
