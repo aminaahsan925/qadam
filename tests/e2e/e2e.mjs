@@ -367,7 +367,7 @@ await section_("Opportunity: prepare, draft, review, apply", async () => {
     }
     const fields = await page.locator("#apply .apply-field").count();
     check("copy-ready answers for the official form", fields >= 8, `${fields} fields`);
-    await page.locator("#apply .apply-field", { hasText: "CGPA" }).getByRole("button", { name: "Copy" }).click();
+    await page.locator("#apply .apply-field").filter({ has: page.locator(".apply-field-label", { hasText: /^CGPA$/ }) }).getByRole("button", { name: "Copy" }).click();
     const clip = await page.evaluate(() => navigator.clipboard.readText());
     check("Copy copies the exact answer", /3\.55/.test(clip), clip);
     await page.locator("#apply").getByRole("button", { name: /I submitted/ }).click();
