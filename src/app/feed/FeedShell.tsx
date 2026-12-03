@@ -164,6 +164,11 @@ export default function FeedShell({
   const router = useRouter();
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [timeFilter, setTimeFilter] = useState<"all" | "7" | "14" | "30">("all");
+  const [reported, setReported] = useState<Set<string>>(new Set());
+  async function report(id: string) {
+    const res = await fetch("/api/community/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    if (res.ok) setReported((s) => new Set(s).add(id));
+  }
   const [onlyLive, setOnlyLive] = useState(false);
   const [preview, setPreview] = useState<Match | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -360,6 +365,9 @@ export default function FeedShell({
                       <div className="score-big num">{m.score}</div>
                       <button className="btn sm" onClick={() => setPreview(m)}>Preview</button>
                       <Link href={`/opportunity/${m.id}`} className="open">Open pack →</Link>
+                      {!!m.shares && (reported.has(m.id)
+                        ? <span className="muted report-done">Reported, thank you</span>
+                        : <button className="btn sm ghost report-btn" title="Scam, wrong details or already closed" onClick={() => report(m.id)}>Report</button>)}
                     </div>
                   </motion.article>
                 ))}

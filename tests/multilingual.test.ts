@@ -8,7 +8,7 @@ import { regionOfCity, normalizeRegion } from "../src/lib/regions.ts";
 import { matchOpportunity } from "../src/lib/matcher.ts";
 import { sanitizePatch, missingFields, onboardTurn } from "../src/lib/onboard.ts";
 import { analyzePost } from "../src/lib/posts.ts";
-import { addShared, readCommunity } from "../src/lib/community.ts";
+import { addShared, readAllShared } from "../src/lib/community.ts";
 import { rulesPlan } from "../src/lib/prepare.ts";
 import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
@@ -97,12 +97,12 @@ test("Check a post: pasted text works without Gemini; with Gemini a domicile-lim
   delete process.env.GEMINI_API_KEY;
 });
 
-test("community feed: the same post shared twice is one listing with two shares", async () => {
+test("community feed: the same post shared by two students is one listing with two shares", async () => {
   const base = { ...OPPORTUNITIES[0], id: "shared-x", title: "Erasmus+ AI Summer School 2027", org: "EU", verified: "shared" as const, deadline: "2027-01-20" };
-  await addShared(base, now);
-  const second = await addShared({ ...base, id: "shared-y" }, now);
+  await addShared(base, "first@x.pk", now);
+  const second = await addShared({ ...base, id: "shared-y" }, "second@x.pk", now);
   assert.equal(second.shares, 2);
-  assert.equal((await readCommunity()).filter((r) => /Erasmus\+ AI/.test(r.opportunity.title)).length, 1);
+  assert.equal((await readAllShared(now)).filter((r) => /Erasmus\+ AI/.test(r.opportunity.title)).length, 1);
 });
 
 test("rules plan: dated steps inside the window, submit last; hackathons get ideas", () => {

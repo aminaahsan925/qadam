@@ -29,12 +29,14 @@ export async function POST(req: Request) {
   try {
     const verdict = await analyzePost({ text, url, image: image ? { mimeType: image.mimeType!, data: image.data! } : undefined }, await currentProfile());
     let shares = 0;
+    let shareStatus: string | undefined;
     if (verdict.isOpportunity && verdict.opportunity) {
-      const rec = await addShared(verdict.opportunity);
+      const rec = await addShared(verdict.opportunity, session.email);
       shares = rec.shares;
+      shareStatus = rec.status;
       verdict.opportunity = { ...verdict.opportunity, id: rec.opportunity.id, shares };
     }
-    return NextResponse.json({ ...verdict, shares });
+    return NextResponse.json({ ...verdict, shares, shareStatus });
   } catch (e) {
     const msg = e instanceof GeminiError ? explainGeminiError(e) : (e as Error).message;
     return NextResponse.json({ error: msg }, { status: e instanceof GeminiError ? 502 : 400 });
