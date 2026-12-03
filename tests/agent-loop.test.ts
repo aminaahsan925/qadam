@@ -190,3 +190,30 @@ test("Google News fallback: coverage and scam warnings that actually name the pr
   assert.equal(r.warnings.length, 1);
   assert.match(r.warnings[0].title, /fake Punjab Laptop/);
 });
+
+test("asked for a plan, the agent makes one for the best match even if the model stops after searching", async () => {
+  let n = 0;
+  const fake = (async (_u: string, init: RequestInit) => {
+    const body = String(init.body);
+    if (!body.includes('"tool_choice"') && !body.includes("prepared the plan")) return new Response('{"error":{"message":"busy"}}', { status: 500 });
+    n += 1;
+    const message = n === 1
+      ? { role: "assistant", tool_calls: [{ id: "s1", type: "function", function: { name: "search_opportunities", arguments: '{"query":"scholarship"}' } }] }
+      : { role: "assistant", content: n === 2 ? "I found some options." : "Found it and your plan is ready." };
+    return new Response(JSON.stringify({ choices: [{ message }] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const events: AgentEvent[] = [];
+  const r = await runAgent({ ctx: { session: makeSession("e@qadam-students.pk", "E", "email"), profile, lang: "en", now, origin: "", opportunities: [...OPPORTUNITIES], by: "chat", emit: (e) => events.push(e), fetchImpl: fake }, messages: [{ role: "user", content: "Find me a scholarship and make a plan for it" }] });
+  assert.ok(events.some((e) => e.type === "card" && e.kind === "plan"), "plan card");
+  assert.match(r.reply, /plan is ready/);
+});
+
+test("Gemini down + a scam question: the fact-checker answers, never a random match", async () => {
+  const fake = (async () => new Response('{"error":{"message":"down"}}', { status: 503 })) as unknown as typeof fetch;
+  const events: AgentEvent[] = [];
+  const r = await runAgent({ ctx: { session: makeSession("f@qadam-students.pk", "F", "email"), profile, lang: "en", now, origin: "", opportunities: [...OPPORTUNITIES], by: "chat", emit: (e) => events.push(e), fetchImpl: fake }, messages: [{ role: "user", content: "Is this real? Pay Rs 3,000 processing fee via JazzCash for 100% guaranteed Canada scholarship, WhatsApp 0301-2345678" }] });
+  const trust = events.find((e) => e.type === "card" && e.kind === "trust") as { check: { verdict: string } } | undefined;
+  assert.equal(r.model, "offline");
+  assert.ok(trust && ["fake", "suspicious"].includes(trust.check.verdict), trust?.check.verdict);
+  assert.doesNotMatch(r.reply, /Fit \d+\/100/);
+});
