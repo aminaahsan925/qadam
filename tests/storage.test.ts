@@ -116,3 +116,23 @@ test("community posts saved before moderation existed come back as pending", asy
   assert.equal((await readAllShared(now)).find((r) => r.opportunity.id === "shared-old")?.status, "pending");
   assert.equal(store.has("community"), false, "the old array is migrated once");
 });
+
+test("deleting an account removes its records, unsubscribes it and ends every session", async () => {
+  const { deleteAccount, exportAccount } = await import("../src/lib/account.ts");
+  const { makeSession, validSession, sessionEpoch } = await import("../src/lib/session.ts");
+  const email = "zara@qadam-students.pk";
+  const now = new Date("2026-11-29T00:00:00Z");
+  store.set(`profile:${email}`, JSON.stringify({ email, updatedAt: "x", profile: DEMO_PROFILE }));
+  await saveContact({ email, name: "Zara", emailOn: true, whatsappOn: false, language: "en", consentAt: "x", updatedAt: "x" });
+  await runAutoApply({ owner: email, profile: DEMO_PROFILE, now, opportunities: OPPORTUNITIES });
+  const session = makeSession(email, "Zara", "email", { ep: await sessionEpoch(email) });
+  assert.ok(await validSession(session));
+
+  const exported = await exportAccount(email);
+  assert.ok(exported.profile && exported.reminders && exported.applications);
+
+  await deleteAccount(email);
+  for (const k of [`profile:${email}`, `contact:${email}`, `queue:${email}`]) assert.equal(store.has(k), false, k);
+  assert.ok(!JSON.parse(store.get("subscribers") ?? "[]").includes(email));
+  assert.equal(await validSession(session), null, "the old session no longer works");
+});

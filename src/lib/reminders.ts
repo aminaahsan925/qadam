@@ -1,6 +1,6 @@
 import type { Profile, MatchResult, Opportunity } from "./types.ts";
 import type { Lang } from "./language.ts";
-import { kvGet, kvSet } from "./kv.ts";
+import { kvGet, kvSet, kvDel } from "./kv.ts";
 import { seal, unseal } from "./seal.ts";
 import { rankFeed } from "./matcher.ts";
 import { OPPORTUNITIES } from "./opportunities.ts";
@@ -55,6 +55,14 @@ export async function saveContact(c: Contact): Promise<void> {
   const has = subs.includes(c.email);
   if (on && !has) await kvSet(SUBSCRIBERS, [...subs, c.email].slice(-5000));
   if (!on && has) await kvSet(SUBSCRIBERS, subs.filter((e) => e !== c.email));
+}
+
+/** Account deletion: drop the contact record and the subscription. */
+export async function forgetContact(email: string): Promise<void> {
+  const e = email.toLowerCase();
+  await kvDel(contactKey(e));
+  const subs = (await kvGet<string[]>(SUBSCRIBERS, { fresh: true })) ?? [];
+  if (subs.includes(e)) await kvSet(SUBSCRIBERS, subs.filter((x) => x !== e));
 }
 
 export function unsubscribeToken(email: string): string {
