@@ -19,8 +19,8 @@ npm run typecheck
 | `matcher.test.ts` | Eligibility paths (degree, CGPA, country, need), Pakistani domicile rules, scores and reasons, sparse-data discount for live listings |
 | `multilingual.test.ts` | Language detection (Urdu, Punjabi, Roman Urdu, English), script-purity retry, onboarding extraction, "never guess fee need", fallbacks when Gemini is blocked |
 | `gemini.test.ts` | Model fallback on 404/429/5xx/timeouts, hedged requests, key-problem circuit breaker, TTS WAV encoding |
-| `agents.test.ts` | The six-agent crew end to end, per-agent timings, one agent failing doesn't stop the crew, preparation plans incl. hackathons |
-| `autoapply.test.ts` | Application queue, thresholds, submitted tracking, zip of packs |
+| `agents.test.ts` | The agent pipeline end to end, per-agent timings, one agent failing doesn't stop the crew, preparation plans incl. hackathons |
+| `autoapply.test.ts` | Application queue, thresholds, status tracking (submitted → interview → result) |
 | `drafter.test.ts`, `documents.test.ts` | Statements built only from the student's facts; PDF and DOCX output |
 | `reminders.test.ts` | Phone normalisation, digests at exactly 7/3/1 days, submitted items stop reminding, 4 languages, signed unsubscribe, **double opt-in email**, test accounts never messaged, Brevo + WhatsApp payloads |
 | `storage.test.ts` | Two serverless instances sharing Upstash: a queue rebuild can't undo another instance's "I submitted it"; contact changes are seen immediately |
@@ -47,7 +47,7 @@ All accounts it creates use `@example.com`, which Qadam never messages.
 | Public pages and security | Landing, `/health`, PWA share target and service worker; 9 endpoints refuse anonymous calls; a forged session cookie is rejected; forged unsubscribe/confirmation links are refused |
 | Voice onboarding | Qadam greets, **listens by itself**, detects the end of speech on a pause, transcribes, fills the profile, replies and **listens again with no taps** |
 | CV and typed onboarding | CV PDF read into the profile, fee need never guessed, Roman Urdu conversation completes, profile persisted |
-| Feed and agent crew | Personal greeting, ranked feed with live listings, reasons on every score, "Pull new" sweeps 4 sources, all six agents complete, packs download as a zip |
+| Feed and refresh | Personal greeting, ranked feed with live listings, reasons on every score, *Refresh my matches* sweeps, matches and prepares plans |
 | Opportunity | Dated preparation plan (tickable), statement, PDF and DOCX packs, **document review** with quoted edits, apply checklist with copy-ready answers, **Copy** puts the exact value on the clipboard, "I submitted it", interview rehearsal scored, **Submitted** badge on the feed |
 | Check a post | Pasted text → verdict in Roman Urdu; Instagram screenshot read and judged; shared post appears in the community feed |
 | Advisor chat and speech | Chat answers from the student's matches; Gemini TTS returns audio |
@@ -56,6 +56,9 @@ All accounts it creates use `@example.com`, which Qadam never messages.
 | Overall | No JavaScript errors on any page |
 
 ## Latest results
+
+> **Out of date.** This run is from before the `fix/launch-readiness` changes (no crew panel, zip or "Pull new" any more; new
+> checks for refresh and rehearsal). Re-run `npm run e2e` against a deployment of this branch and replace the tables below.
 
 Live run against the deployed site (one test-script step, closing the crew panel after it had already closed itself, was fixed after this run):
 

@@ -3,8 +3,8 @@
 > **Qadam** means *step* in Urdu. It's the opportunity counsellor every Pakistani student
 > deserves but can't afford: it **talks with them in their own language**, finds the
 > scholarships, internships and hackathons they actually qualify for, **checks the posts they
-> see on Instagram, LinkedIn and WhatsApp**, gets every application ready, and **reminds them
-> before deadlines**.
+> see on Instagram, LinkedIn and WhatsApp** (including scam warnings), gives each application a dated
+> plan the student follows in their own words, and **reminds them before deadlines**.
 
 **Live:** https://qadam-five-hazel.vercel.app · **Status:** [/health](https://qadam-five-hazel.vercel.app/health) · Built for the **Google DevFest Builtathon** with **Google Gemini**.
 
@@ -19,17 +19,18 @@
 | | Feature | Powered by |
 |---|---|---|
 | 🎙️ | **Voice-first onboarding** in Urdu, Punjabi, Roman Urdu or English (or mixed). Hands-free: Qadam listens, fills the profile live, replies with empathy **out loud**, and listens again. Or upload a CV, or type. | Gemini (speech, PDFs, images) + Gemini TTS |
-| 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + rules |
-| 👥 | **Community feed.** Every checked post reaches every other student it fits. | — |
-| 🔎 | **Live discovery** from 4 sources daily, de-duplicated and ranked by a **deterministic matcher** that explains every score. | Rules (no AI guessing) |
-| 🤖 | **Six-agent crew** (Scout → Curator → Matcher → Strategist → Scribe → Courier), streamed live. | Gemini for drafting |
-| 🗓️ | **Prepare me fully.** A dated plan to the deadline; for hackathons, project ideas, team roles and a pitch outline. | Gemini |
-| 📝 | **Document review.** Upload a CV/SOP/essay: a score for *this* opportunity, quoted lines to change with reasons, an improved version. | Gemini |
-| ✅ | **Apply with Qadam.** Copy-ready answers for the official form, a document checklist, and *"I submitted it"* tracking. | — |
-| 🎤 | **Interview rehearsal** and an **advisor chat** grounded in the student's real matches. | Gemini |
-| 🔔 | **Email + WhatsApp reminders** 7/3/1 days before deadlines and for new matches, in the student's language. Double opt-in, one-tap unsubscribe. | Brevo + WhatsApp Cloud API |
+| 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"*, *"not for you, because…"* or *"check the official page"* in your language, with a **scam check** (fees, agents, "guaranteed", money apps). Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + rules |
+| 👥 | **Community feed.** Checked posts reach other students once an admin approves them; students can report a listing, and three reports hide it. | — |
+| 🔎 | **Live discovery** daily, de-duplicated and ranked by a **deterministic matcher** that explains every score, checks age, gender, domicile and English rules, and marks listings that don't say who can apply as *check first*. Curated listings show the date they were last verified. | Rules (no AI guessing) |
+| 🤖 | **Agent pipeline** (Scout → Curator → Matcher → Strategist → Scribe) runs daily and from *Refresh my matches*. | Gemini for planning |
+| 🗓️ | **Prepare me fully.** A dated plan to the deadline, a **statement plan** (what each paragraph needs, from the student's real facts), and pointers for each application question. Qadam coaches; it doesn't write the essay. For hackathons: ideas, team roles and a pitch outline. | Gemini |
+| 📝 | **Document review.** Upload a CV/SOP/essay: a score for *this* opportunity, quoted lines to change with reasons, and what's missing. | Gemini |
+| ✅ | **Apply with Qadam.** Your details ready to copy into the official form, the papers Pakistani forms ask for, an **.ics calendar** file, a **WhatsApp share** link, and status tracking (submitted → interview → result). | — |
+| 🎤 | **Interview rehearsal** with questions about the student's own application, and an **advisor chat** grounded in their confirmed matches. | Gemini |
+| 🔔 | **Email reminders** 7/3/1 days before deadlines and for new matches, in the student's language. Double opt-in, one-tap unsubscribe. WhatsApp is built but **off by default** (`WHATSAPP_ENABLED=1`) until numbers are verified. | Brevo (+ WhatsApp Cloud API) |
+| 🔒 | **Your data.** Download everything Qadam keeps, or delete your account, from the profile page. [Privacy](https://qadam-five-hazel.vercel.app/privacy) and [terms](https://qadam-five-hazel.vercel.app/terms) pages. Opened pages work offline. | — |
 
-Qadam **stops at the submit button**: portals block bots, and students stay in control of their applications.
+Qadam **never submits or writes an application**: portals need the student's own account, panels look for the student's own voice, and students stay in control.
 
 ## How it's built
 
@@ -61,7 +62,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test                                    # 53 unit/integration tests
+npm test                                    # 91 unit/integration tests
 npm run typecheck
 BASE=http://localhost:3000 npm run e2e      # full browser journey (needs Playwright + Chromium)
 ```

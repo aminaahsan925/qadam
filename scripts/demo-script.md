@@ -23,26 +23,26 @@ Say: *"Mera naam Ayesha hai, Multan se hoon, BS Software Engineering kar rahi ho
 > "No forms. Any language: Urdu, Punjabi, Roman Urdu, English. Gemini listens, reads the CV and speaks back."
 
 ### 1:00 · The feed and the crew (30 s)
-Press **Find my opportunities →**, then **▶ Run the crew**.
-> "Six agents: Scout sweeps 8 live sources, Curator removes duplicates, Matcher checks eligibility
-> with *rules, not guesses*, so it never says 'you qualify' by mistake, Strategist picks today's top 5,
-> Scribe drafts with Gemini, Courier packs the PDFs."
+Press **Find my opportunities →**, then **↻ Refresh my matches**.
+> "Scout sweeps live sources, Curator removes duplicates, Matcher checks eligibility with *rules, not
+> guesses*, so it never says 'you qualify' by mistake, and a listing that doesn't say who can apply is
+> marked *check*. Strategist picks today's top 5; Scribe plans each statement with Gemini."
 Point at one card's reasons: *"CGPA 3.55 clears the bar"*, *"Only for Punjab domicile"*.
 
 ### 1:30 · Check a post from the phone (30 s)
 On the phone, open the Instagram/WhatsApp screenshot → **Share → Qadam**.
 - Verdict in Roman Urdu: *"Aap apply kar sakte hain"* + deadline, funding, documents.
-> "Every student becomes a scout: this post now appears for every other student it fits."
+> "Every student becomes a scout: once a moderator approves it, this post reaches every other student it fits. And it warns about fees, agents and 'guaranteed' offers."
 
 ### 2:00 · Get ready to apply (40 s)
 Open the top opportunity:
 1. **Prepare me fully**: a dated plan to the deadline (HEC attestation, references…). Tick one step.
-2. **Document review**: upload the CV → score, the exact lines to change and why, an improved version.
-3. **Apply with Qadam**: copy-ready answers → **Copy** → *"she pastes these into the official portal"* → **I submitted it**.
-> "Qadam stops at the submit button on purpose: portals block bots, and the student stays in control."
+2. **Document review**: upload the CV → score, the exact lines to change and why, what's missing.
+3. **Apply with Qadam**: details ready to copy, the papers to gather, **Add deadline to calendar**, **Share on WhatsApp** → **I submitted it**.
+> "Qadam coaches and never writes or submits for the student: panels want their voice, and they stay in control."
 
 ### 2:40 · Never miss a deadline (15 s)
-Open **Reminders** → show the email + WhatsApp preview → **Send me a test now** → show the phone.
+Open **Reminders** → show the email preview → **Send me a test now** → show the inbox. (WhatsApp only if `WHATSAPP_ENABLED=1` on the demo deployment.)
 > "7, 3 and 1 day before every deadline, in her language, with one-tap unsubscribe."
 
 ### 2:55 · Close (5 s)
