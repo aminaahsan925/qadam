@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
 import Chat from "../Chat";
-import CrewTrace from "../CrewTrace";
+import RefreshMatches from "./RefreshMatches";
 
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
@@ -171,10 +171,7 @@ export default function FeedShell({
   }
   const [onlyLive, setOnlyLive] = useState(false);
   const [preview, setPreview] = useState<Match | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
-  const [pending, setPending] = useState<string | null>(null);
   const [showIntro, setShowIntro] = useState(false);
-  const [showCrew, setShowCrew] = useState(false);
 
   useEffect(() => {
     try {
@@ -202,42 +199,11 @@ export default function FeedShell({
     return true;
   }), [matches, typeFilter, timeFilter, onlyLive]);
 
-  async function pullNew() {
-    setPending("pull");
-    try {
-      const r = await fetch("/api/discover", { method: "POST" });
-      const b = await r.json();
-      if (!r.ok) {
-        setToast(b.error ?? "Couldn't reach the feeds right now.");
-      } else {
-        const sources = (b.sources ?? []) as { ok: boolean }[];
-        const up = sources.filter((x) => x.ok).length;
-        const lead = b.newItems ? `Found ${b.newItems} new opportunit${b.newItems === 1 ? "y" : "ies"}` : "No new listings since the last sweep";
-        setToast(`${lead} · ${up}/${sources.length} sources responded in ${((b.ms ?? 0) / 1000).toFixed(1)}s`);
-      }
-      router.refresh();
-    } catch (e) { setToast(String(e)); }
-    setPending(null);
-    setTimeout(() => setToast(null), 4500);
-  }
-  async function prepareAll() {
-    setPending("prepare");
-    try {
-      const r = await fetch("/api/autoapply", { method: "POST" });
-      const b = await r.json();
-      setToast(b.prepared ? `Prepared ${b.prepared} new application${b.prepared === 1 ? "" : "s"}.` : "All matches are already on the queue.");
-      router.refresh();
-    } catch (e) { setToast(String(e)); }
-    setPending(null);
-    setTimeout(() => setToast(null), 4500);
-  }
-
   const types = ["all", "scholarship", "fellowship", "internship", "hackathon", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
 
   return (
     <>
       <AnimatePresence>
-        {showCrew && <CrewTrace onClose={() => setShowCrew(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -262,7 +228,7 @@ export default function FeedShell({
               </h1>
               <p>
                 The agent swept {stats.sources} feeds and {stats.totalScanned} listings, scored each against your profile,
-                and {stats.prepared > 0 ? `prepared ${stats.prepared} ready-to-submit pack${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Review, then submit on the official site.
+                and {stats.prepared > 0 ? `prepared ${stats.prepared} application plan${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Write each one yourself from its plan, then submit on the official site.
               </p>
             </section>
 
@@ -394,7 +360,7 @@ export default function FeedShell({
             <p className="disclaimer">
               Qadam pulls public RSS feeds (Scholars4Dev, Opportunity Desk, Google News and more) every day at 06:00 UTC,
               matches your profile with a rules-first engine, and auto-prepares every pack above fit {queueThreshold}.
-              Scholarship portals don't accept automated submissions, so the agent stops at ready-to-submit by design.
+              Qadam never submits for you: you apply yourself on each official site.
             </p>
           </div>
 
@@ -418,14 +384,9 @@ export default function FeedShell({
             >
               <h3>Actions</h3>
               <div className="actions">
-                <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
+                <RefreshMatches />
                 <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
-                <Link className="btn" href="/reminders">🔔 Email &amp; WhatsApp reminders</Link>
-                <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
-                <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
-                  {pending === "prepare" ? "Preparing…" : `Auto-apply to ${matches.length}`}
-                </button>
-                <a className="btn" href="/api/autoapply?format=zip">Download all PDFs</a>
+                <Link className="btn" href="/reminders">🔔 Deadline reminders</Link>
               </div>
             </motion.div>
             <motion.div
@@ -507,19 +468,6 @@ export default function FeedShell({
           )}
         </AnimatePresence>
 
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              className="toast"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              transition={{ duration: 0.2 }}
-            >
-              {toast}
-            </motion.div>
-          )}
-        </AnimatePresence>
       </motion.main>
     </>
   );

@@ -56,7 +56,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Qadam sweeps live scholarship and fellowship feeds every day, checks your eligibility with transparent rules, and drafts a ready-to-submit application for each fit. Because opportunity shouldn't require scrolling.
+          Qadam sweeps live scholarship and fellowship feeds every day, checks your eligibility with transparent rules, and gives you a dated plan for each fit, so you can write a strong application yourself. Because opportunity shouldn't require scrolling.
         </motion.p>
 
         <motion.div
@@ -107,7 +107,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             viewport={{ once: true }}
           >
             <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>5 mins</div>
-            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>From discovery to ready-to-submit</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>From discovery to a plan you can follow</div>
           </motion.div>
         </div>
       </section>

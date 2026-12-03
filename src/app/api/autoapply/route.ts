@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { runAutoApply, readQueue, buildQueueZip, markSubmitted, type AutoApplyRecord } from "@/lib/autoapply";
+import { runAutoApply, readQueue, markSubmitted, type AutoApplyRecord } from "@/lib/autoapply";
 import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
 import { allOpportunities } from "@/lib/discovery";
@@ -11,12 +11,6 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  if (new URL(req.url).searchParams.get("format") === "zip") {
-    const bytes = await buildQueueZip({ owner: session.email, profile: await currentProfile() });
-    return new NextResponse(Buffer.from(bytes), {
-      headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="qadam-applications.zip"` },
-    });
-  }
   return NextResponse.json(await readQueue(session.email));
 }
 

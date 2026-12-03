@@ -8,11 +8,11 @@ const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--fo
 const nastaliq = Noto_Nastaliq_Urdu({ subsets: ["arabic"], display: "swap", variable: "--font-urdu", weight: ["400", "700"], preload: false });
 
 export const metadata: Metadata = {
-  title: "Qadam · The agent that applies for you",
+  title: "Qadam · Find what you qualify for, and get ready to apply",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Qadam", statusBarStyle: "default" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
-  description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and prepares a ready-to-submit application for each fit.",
+  description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and gives a dated plan for each application, which the student writes and submits themselves.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#000000" };
 

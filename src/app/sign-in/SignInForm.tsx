@@ -125,11 +125,11 @@ export default function SignInForm() {
         </div>
 
         <h1 className="display">
-          The agent that <em>applies</em> for you.
+          Find what you <em>qualify</em> for.
         </h1>
         <p className="lead-copy">
           Sign in to let Qadam sweep live opportunity feeds every day, match them to your profile,
-          and have a complete, ready-to-submit application pack waiting when you wake up.
+          and have a dated plan for each one waiting when you wake up.
         </p>
 
         <AnimatePresence mode="wait" initial={false}>
