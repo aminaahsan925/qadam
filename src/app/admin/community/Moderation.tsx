@@ -39,6 +39,7 @@ export default function Moderation({ initial }: { initial: SharedRecord[] }) {
               <p>{o.summary}</p>
               <p className="muted">
                 Deadline {o.deadline ?? "not stated"} · {o.amount} · who: {o.countries.length ? o.countries.join(", ") : o.openToAll ? "all nationalities" : "not stated"}
+                {o.risk && o.risk.level !== "low" && <> · <b>risk {o.risk.level}</b>: {o.risk.flags.join("; ")}</>}
               </p>
               {o.applyUrl && <p><a href={o.applyUrl} target="_blank" rel="noreferrer noopener">{o.applyUrl}</a></p>}
               <div className="admin-actions">

@@ -16,6 +16,7 @@ interface Verdict {
   opportunity?: {
     id: string; title: string; org: string; type: string; deadline: string | null; amount: string; hostCountry?: string;
     documents: string[]; applyUrl: string; levels: string[]; regions?: string[]; countries: string[];
+    risk?: { level: "low" | "medium" | "high"; flags: string[] };
   };
   match?: { eligible: boolean; confirmed?: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
 }
@@ -119,7 +120,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const o = result?.opportunity;
   const m = result?.match;
   const rlang = result?.language ?? lang;
-  const verdict: "yes" | "maybe" | "no" = !m?.eligible ? "no" : m.confirmed === false ? "maybe" : "yes";
+  const verdict: "yes" | "maybe" | "no" = !m?.eligible ? "no" : m.confirmed === false || o?.risk?.level === "high" ? "maybe" : "yes";
   const verdictLabel = verdict === "yes" ? YES[rlang] : verdict === "maybe" ? MAYBE[rlang] : NO[rlang];
 
   return (
@@ -199,6 +200,14 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                   {verdict === "yes" && m && <div className="check-score num">{m.score}<sup>/100</sup></div>}
                 </div>
 
+                {o?.risk && o.risk.level !== "low" && (
+                  <div className={`banner ${o.risk.level === "high" ? "danger" : "warn"} risk-banner`} role="alert">
+                    <b>{o.risk.level === "high" ? "This looks like a scam." : "Check this before you trust it."}</b>
+                    <ul>{o.risk.flags.map((f) => <li key={f}>{f}</li>)}</ul>
+                    Never pay to apply. Only apply on the organisation&apos;s official website.
+                  </div>
+                )}
+
                 <div className="check-reply-row">
                   <p dir="auto" className={`check-reply${isRtl(result.reply) ? " ur-text" : ""}`}>{result.reply}</p>
                   <button className="btn sm" onClick={() => (speaking ? stopSpeaking() : speak(result.reply, rlang, setSpeaking))}>{speaking ? "■ Stop" : "▶ Listen"}</button>
@@ -214,7 +223,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                 {m && !m.eligible && m.blockers.length > 0 && (
                   <ul className="check-blockers">{m.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
                 )}
-                {verdict === "maybe" && (
+                {verdict === "maybe" && o?.risk?.level !== "high" && (
                   <ul className="check-blockers maybe"><li>The post doesn&apos;t say who can apply. Open the official page and read the eligibility section before you prepare anything.</li></ul>
                 )}
                 {verdict === "yes" && o && (

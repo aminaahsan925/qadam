@@ -1301,3 +1301,5 @@ body::after {
 .admin-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
 .admin-actions { display: flex; gap: 8px; margin-top: 8px; }
 .report-btn, .report-done { font-size: 11px; }
+.risk-banner { margin: 14px 0; }
+.risk-banner ul { margin: 6px 0 6px 18px; }
