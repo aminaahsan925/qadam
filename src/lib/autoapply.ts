@@ -1,4 +1,3 @@
-import JSZip from "jszip";
 import type { Opportunity, Profile } from "./types.ts";
 import { OPPORTUNITIES } from "./opportunities.ts";
 import { allOpportunities } from "./discovery.ts";
@@ -87,23 +86,4 @@ export async function markSubmitted(owner: string, id: string, status: AutoApply
   }
   await writeQueue(owner, q);
   return q;
-}
-
-/** Zip every prepared pack as a PDF, reusing statements already written for this student. */
-export async function buildQueueZip(input: { owner: string; profile: Profile; now?: Date }): Promise<Uint8Array> {
-  const now = input.now ?? new Date();
-  const { opportunities } = await allOpportunities(OPPORTUNITIES);
-  const queue = await readQueue(input.owner);
-  const zip = new JSZip();
-  const index: string[] = ["# Qadam auto-prepared applications", "", `Prepared: ${queue.records.length}`, ""];
-  for (const rec of queue.records) {
-    const opp = opportunities.find((o) => o.id === rec.id);
-    if (!opp) continue;
-    const written = await writeStatement(input.profile, opp, { cacheScope: input.owner, cacheOnly: true });
-    const pdf = await packToPdf(buildPack(input.profile, opp, now, written.statement, written.model));
-    zip.file(`${rec.id.replace(/[^a-z0-9-_]+/gi, "_")}.pdf`, pdf);
-    index.push(`- **${rec.title}** — ${rec.org}`, `  Deadline: ${rec.deadline ?? "see listing"} · Fit: ${rec.score}/100`, `  Submit: ${rec.applyUrl}`, "");
-  }
-  zip.file("README.md", index.join("\n"));
-  return zip.generateAsync({ type: "uint8array" });
 }

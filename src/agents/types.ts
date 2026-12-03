@@ -36,7 +36,6 @@ export interface AgentContext {
   matches: MatchResult[];
   priority: MatchResult[];
   drafts: { id: string; model: WriterModel; statement: string }[];
-  zipBytes?: Uint8Array;
   /** Skip the live network sweep (tests). */
   offline?: boolean;
   emit: (ev: Omit<TraceEvent, "at">) => void;

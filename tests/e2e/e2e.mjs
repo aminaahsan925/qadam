@@ -251,22 +251,12 @@ await section_("Feed and agent crew", async () => {
     check("matcher explains every score", eligible.every((m) => m.reasons?.length > 0), `${eligible.length} eligible`);
     opp = eligible.find((m) => m.opportunity.verified === "curated" && m.opportunity.documents.some((d) => /cv/i.test(d)))?.opportunity ?? eligible[0]?.opportunity;
   });
-  await step("pull new", async () => {
-    await page.getByText("Pull new ↓").click();
-    await page.waitForSelector(".toast", { timeout: 60_000 });
-    const toast = await page.textContent(".toast");
-    check('"Pull new" sweeps the sources', /sources responded|already|up to date|new/i.test(toast || ""), (toast || "").trim());
-  });
-  await step("crew", async () => {
-    await page.getByText("▶ Run the crew").click();
-    await page.waitForSelector("text=Crew complete.", { timeout: 120_000 });
-    const done = await page.locator(".crew-card.done").count();
-    check("all six agents complete, with a live trace", done === 6, `${done}/6 agents`);
-    const zip = await page.request.get(`${BASE}/api/agents/run`);
-    check("application packs download as a zip", zip.ok() && zip.headers()["content-type"] === "application/zip", `${(await zip.body()).length} bytes`);
-    await shot(page, "07-crew");
-    const close = page.getByRole("button", { name: "Done" });
-    if (await close.isVisible().catch(() => false)) await close.click(); // the panel may already have closed
+  await step("refresh", async () => {
+    await page.getByText("↻ Refresh my matches").click();
+    await page.locator(".refresh-line", { hasText: /matches from \d+ listings/ }).waitFor({ timeout: 120_000 });
+    const line = await page.textContent(".refresh-line");
+    check('"Refresh my matches" sweeps, matches and prepares plans', /matches from \d+ listings/.test(line || ""), (line || "").trim());
+    await shot(page, "07-refresh");
   });
 });
 
