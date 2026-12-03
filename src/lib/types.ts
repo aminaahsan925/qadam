@@ -1,4 +1,6 @@
 export type Level = "bachelor" | "master" | "phd";
+export type Gender = "female" | "male" | "other";
+export type EnglishTest = "ielts" | "toefl" | "duolingo" | "moi";
 export type OppType = "scholarship" | "fellowship" | "internship" | "job" | "grant" | "program" | "hackathon";
 
 export interface Opportunity {
@@ -51,6 +53,16 @@ export interface Opportunity {
   risk?: { level: "low" | "medium" | "high"; flags: string[] };
   /** Pakistani provinces/regions whose domicile holders may apply. Empty = any. */
   regions?: string[];
+  /** Only open to these genders (e.g. women-only programmes). Empty or missing = any. */
+  genders?: Gender[];
+  /**
+   * Age limit by the applicant's current level: they must be younger than this.
+   * `ageOn` is the date the age is measured on (YYYY-MM-DD), when the programme states one.
+   */
+  ageBelow?: Partial<Record<Level, number>>;
+  ageOn?: string;
+  /** Minimum English test scores, and whether an English-medium degree can replace them. */
+  english?: { ielts?: number; toefl?: number; duolingo?: number; moiAccepted?: boolean };
   /** Questions the application asks the student to answer. */
   questions?: string[];
   /** Number of students who shared this post with Qadam. */
@@ -72,6 +84,13 @@ export interface Profile {
   financialNeed: boolean;
   goals: string;
   cvText?: string;
+  /** Optional eligibility details. Asked for only because some programmes depend on them. */
+  birthYear?: number;
+  gender?: Gender;
+  /** Province of domicile, when it differs from the city's province. */
+  domicile?: string;
+  /** Best English test so far. "moi" = English-medium degree letter. */
+  englishTest?: { kind: EnglishTest; score?: number };
   /** Language the student prefers Qadam to speak: en | ur | roman | pa. */
   language?: "en" | "ur" | "roman" | "pa";
 }

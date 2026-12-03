@@ -1,5 +1,5 @@
 import type { Opportunity, Profile, MatchResult } from "./types";
-import { regionOfCity } from "./regions.ts";
+import { regionOfCity, normalizeRegion } from "./regions.ts";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
@@ -41,7 +41,7 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   }
   const domicileNote = (() => {
     if (!opp.regions?.length) return null;
-    const region = regionOfCity(profile.city);
+    const region = (profile.domicile && normalizeRegion(profile.domicile)) || regionOfCity(profile.city);
     if (!region) return `Check your domicile: only for ${opp.regions.join(" or ")}`;
     if (!opp.regions.includes(region)) {
       blockers.push(`Only for ${opp.regions.join(" or ")} domicile (you're in ${region})`);
@@ -49,6 +49,8 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     }
     return `Your ${region} domicile qualifies`;
   })();
+
+  const notes = personalRules(profile, opp, today, blockers);
 
   // Live listings are parsed from feeds: a field the text doesn't state is unknown, not "open to all",
   // so missing data earns less than a confirmed fit.
@@ -105,6 +107,7 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   }
   if (profile.languages.map(norm).includes("english")) score += 5;
   if (domicileNote) reasons.push(domicileNote);
+  reasons.push(...notes);
   if (opp.pakistanMentioned && norm(profile.country) === "pakistan" && !countryNamed) {
     score += 5;
     reasons.unshift("Names Pakistani applicants explicitly");
@@ -127,6 +130,54 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
     daysLeft,
     confirmed: eligible && (confirmed || Boolean(opp.pakistanMentioned)),
   };
+}
+
+const GENDER_WORD = { female: "women", male: "men", other: "other genders" } as const;
+const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL iBT", duolingo: "Duolingo English Test" } as const;
+
+/**
+ * Gender, age and English rules. A hard limit the student clearly misses becomes a blocker;
+ * anything that depends on a detail they haven't given (or can still change, like a test
+ * score) becomes a note telling them what to check.
+ */
+function personalRules(profile: Profile, opp: Opportunity, today: Date, blockers: string[]): string[] {
+  const notes: string[] = [];
+
+  if (opp.genders?.length) {
+    const only = opp.genders.map((g) => GENDER_WORD[g]).join(" or ");
+    if (!profile.gender) notes.push(`Only for ${only}: add your gender to your profile to confirm`);
+    else if (!opp.genders.includes(profile.gender)) blockers.push(`Only for ${only}`);
+    else notes.push(`Open to ${only}, which includes you`);
+  }
+
+  const limit = opp.ageBelow?.[profile.level];
+  if (limit) {
+    if (!profile.birthYear) {
+      notes.push(`Age limit: under ${limit}. Add your birth year to check`);
+    } else {
+      // With only a birth year, age on the reference date is one of two values.
+      const on = opp.ageOn ? Number(opp.ageOn.slice(0, 4)) : today.getUTCFullYear();
+      const youngest = on - profile.birthYear - 1;
+      const oldest = on - profile.birthYear;
+      if (youngest >= limit) blockers.push(`Age limit: under ${limit}${opp.ageOn ? ` on ${opp.ageOn}` : ""}`);
+      else if (oldest >= limit) notes.push(`Age limit: under ${limit}${opp.ageOn ? ` on ${opp.ageOn}` : ""}. Check your exact date of birth`);
+    }
+  }
+
+  const eng = opp.english;
+  if (eng && (eng.ielts || eng.toefl || eng.duolingo)) {
+    const needs = (["ielts", "toefl", "duolingo"] as const).filter((k) => eng[k]).map((k) => `${TEST_NAME[k]} ${eng[k]}`).join(" / ");
+    const t = profile.englishTest;
+    if (t?.kind === "moi") {
+      notes.push(eng.moiAccepted ? "Your English-medium degree letter may replace the English test" : `Needs ${needs}; an English-medium letter isn't listed as enough`);
+    } else if (t && eng[t.kind] && typeof t.score === "number") {
+      const min = eng[t.kind]!;
+      notes.push(t.score >= min ? `Your ${TEST_NAME[t.kind]} ${t.score} meets the ${min} needed` : `Needs ${TEST_NAME[t.kind]} ${min} (you have ${t.score}): retake before the deadline`);
+    } else {
+      notes.push(`English test needed: ${needs}${eng.moiAccepted ? ", or an English-medium degree letter" : ""}`);
+    }
+  }
+  return notes;
 }
 
 /** Live and shared listings are parsed from text; only an explicit statement makes them open to all. */

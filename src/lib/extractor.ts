@@ -131,6 +131,16 @@ export function eligibilityFromText(title: string, body: string, type: OppType):
   return { countries: [] };
 }
 
+/**
+ * A programme restricted to women says so plainly ("for women", "female students only",
+ * "women in STEM scholarship"). Mentions like "women are encouraged to apply" don't restrict.
+ */
+const WOMEN_ONLY = /\b(?:(?:only|exclusively) (?:for |open to )?(?:women|female|girls)|(?:women|female|girls)(?: students| applicants| candidates)?[- ]only|for (?:young )?(?:women|female (?:students|applicants|candidates|researchers|scientists|engineers)|girls))\b|\bwomen in (?:stem|tech|ai|science|engineering|computing)\b/i;
+const WOMEN_ENCOURAGED = /\b(?:women|female)[\w ]{0,30}(?:encouraged|especially welcome)\b/i;
+export function womenOnly(text: string): boolean {
+  return WOMEN_ONLY.test(text) && !WOMEN_ENCOURAGED.test(text);
+}
+
 /** Nationalities a listing is reserved for, when that is explicit in the title. */
 const OTHER_NATIONALITY = /\bfor (?:young |aspiring |emerging )?(indian|nigerian|kenyan|ghanaian|african|bangladeshi|nepali|nepalese|sri lankan|egyptian|filipino|indonesian|vietnamese|american|u\.?s\.?|eu|european|british|canadian|australian|south african|ugandan|zambian|zimbabwean|ethiopian|rwandan|tanzanian|malaysian|chinese)s?\b|\byoung (nigerians|africans|kenyans|ghanaians|indians)\b/i;
 
@@ -280,6 +290,8 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
     org: publisher ?? item.sourceName,
     type,
     ...eligibilityFromText(title, body, type),
+    ...(womenOnly(`${title}
+${body}`) ? { genders: ["female" as const] } : {}),
     levels: levels.length === 3 ? [] : levels,
     fields: field ? [field] : [],
     skills: SKILLS.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(all)),

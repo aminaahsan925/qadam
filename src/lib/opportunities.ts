@@ -314,6 +314,9 @@ export const OPPORTUNITIES: Opportunity[] = [
     applyUrl: "https://www.schwarzmanscholars.org/admissions/application-instructions/",
     verified: "curated",
     deadlineNote: "The next round opens April 2027 and closes in September 2027 (last round closed 9 September 2026). Age 18–28.",
+    ageBelow: { bachelor: 29, master: 29 },
+    ageOn: "2028-08-01",
+    english: { ielts: 7, toefl: 100, duolingo: 130, moiAccepted: true }, // waived after 2+ years of English-medium study
     lastVerifiedAt: "2026-12-03"
   },
   {
@@ -432,6 +435,7 @@ export const OPPORTUNITIES: Opportunity[] = [
     applyUrl: "https://www.hec.gov.pk/english/scholarshipsgrants/lao/CGSP/Pages/How-to-Apply.aspx",
     verified: "curated",
     deadlineNote: "HEC portal closes 5 January 2027, 4 PM. You also need a USAT or HAT score of 50+ and the CSC portal form (agency 5861).",
+    ageBelow: { bachelor: 35, master: 40 }, // HEC route: under 35 for a master's, under 40 for a PhD
     lastVerifiedAt: "2026-12-03"
   },
   {
