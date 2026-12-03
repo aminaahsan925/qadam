@@ -1,6 +1,6 @@
 import { currentSession } from "@/lib/auth";
 import { geminiSpeak } from "@/lib/gemini";
-import { rateLimit } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 import { kvGet, kvSet } from "@/lib/kv";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,8 @@ const cache: Map<string, Uint8Array> = (g.__qadamTts ??= new Map());
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in first." }, { status: 401 });
-  if (!rateLimit(`tts:${session.email}`, 30, 60_000).ok) return Response.json({ error: "Too many requests" }, { status: 429 });
+  const blocked = await aiGuard(session.email, "tts", 30, 60_000);
+  if (blocked) return blocked;
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
   const clean = String(text ?? "").replace(/[*_#>`]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
   if (!clean) return Response.json({ error: "Nothing to say." }, { status: 400 });

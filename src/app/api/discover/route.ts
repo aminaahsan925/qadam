@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   const session = cron ? null : await currentSession();
   if (!cron && !session) return NextResponse.json({ error: "Unauthorised" }, { status: 401 });
   if (session) {
-    const limit = rateLimit(`discover:${session.email}`, 4, 60_000);
+    const limit = await rateLimit(`discover:${session.email}`, 4, 60_000);
     if (!limit.ok) return tooMany(limit.retryAfterSec);
   }
   const r = await runDiscovery(new Date(), { trigger: cron ? "cron" : "manual" });

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/auth";
 import { geminiKey, explainGeminiError } from "@/lib/gemini";
 import { onboardTurn, profileFromCv, sanitizePatch, type Turn } from "@/lib/onboard";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 import type { Lang } from "@/lib/language";
 
 export const dynamic = "force-dynamic";
@@ -17,8 +17,8 @@ export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!geminiKey()) return NextResponse.json({ error: "Voice onboarding needs Gemini.", fallback: true }, { status: 503 });
-  const limit = rateLimit(`onboard:${session.email}`, 40, 5 * 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "onboard", 40, 5 * 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => null)) as {
     history?: Turn[];

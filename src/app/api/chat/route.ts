@@ -6,7 +6,7 @@ import { rankFeed } from "@/lib/matcher";
 import { systemPrompt, type ChatMessage } from "@/lib/chat";
 import { geminiKey, geminiStream, explainGeminiError } from "@/lib/gemini";
 import { offlineAdvice } from "@/lib/advisor";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,8 +30,8 @@ const textResponse = (text: string, model: string) =>
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in to chat with Qadam." }, { status: 401 });
-  const limit = rateLimit(`chat:${session.email}`, 20, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "chat", 20, 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => ({}))) as { messages?: unknown };
   const messages = cleanMessages(body.messages);
