@@ -69,8 +69,10 @@ and plans.
 - **Guardrails in code, not just the prompt:** eligibility only from the rules engine; a message
   that looks like a post to check (*"is this real?"*, fee/guarantee/WhatsApp patterns) is
   **always fact-checked**, even if the model tries to answer straight away; `set_reminders`
-  refuses unless the student agreed; tool errors go back to the model instead of crashing.
-- **Offline:** no key, or Gemini down on the first step → the rules advisor answers.
+  refuses unless the student agreed; asked for a plan, it makes one for the best eligible match even
+  if the model stops after searching; tool errors go back to the model instead of crashing.
+- **Offline:** no key, or Gemini down on the first step → the rules advisor answers; a post to check
+  still gets the full fact-check (rules + Google News need no Gemini).
 
 **Tools (`tools.ts`)**: `search_opportunities`, `check_eligibility`, `get_opportunity_details`,
 `read_post`, `verify_opportunity`, `make_plan`, `draft_statement`, `review_document`,

@@ -62,14 +62,22 @@ export async function runAgent(input: { ctx: AgentContext; messages: ChatTurn[] 
   const t0 = Date.now();
   const question = input.messages[input.messages.length - 1]?.content ?? "";
 
-  const offline = (note?: string) => {
+  const offline = async (note?: string) => {
+    if (needsFactCheck(question) && !ctx.attachment) {
+      // The fact-checker works without Gemini (rules + Google News); never answer a scam question with a random match.
+      const r = (await runTool("verify_opportunity", JSON.stringify({ title: question.replace(/\s+/g, " ").slice(0, 160), postText: question, url: question.match(/https?:\/\/\S+/)?.[0] }), ctx, "offline-verify")) as { verdict?: string; summary?: string };
+      const reply = r?.summary ?? "I couldn't check this post right now. Don't pay anyone or share your CNIC; confirm it on the official website first.";
+      ctx.emit({ type: "reply", text: reply });
+      ctx.emit({ type: "done", model: "offline", steps: 1, ms: Date.now() - t0 });
+      return { reply, model: "offline", steps: 1 };
+    }
     const answer = offlineAdvice(question, ctx.profile, rankFeed(ctx.profile, ctx.opportunities, ctx.now));
     const reply = note ? `${answer}\n\n— ${note} I answered from your matches instead.` : answer;
     ctx.emit({ type: "reply", text: reply });
     ctx.emit({ type: "done", model: "offline", steps: 0, ms: Date.now() - t0 });
     return { reply, model: "offline", steps: 0 };
   };
-  if (!geminiKey()) return offline();
+  if (!geminiKey()) return await offline();
 
   const memory = memoryForPrompt(await readMemory(ctx.session.email));
   const system = agentSystemPrompt(ctx.profile, memory, ctx.now, Boolean(ctx.attachment));
@@ -85,6 +93,9 @@ export async function runAgent(input: { ctx: AgentContext; messages: ChatTurn[] 
   let model = "";
   let toolSteps = 0;
   let verified = false;
+  let planned = false;
+  let bestMatch: string | undefined;
+  const wantsPlan = /\bplan\b|tayyari|tayari|تیاری|منصوبہ|پلان/i.test(last.content);
   const mustVerify = needsFactCheck(last.content) && !ctx.attachment;
   for (let step = 0; step < MAX_STEPS; step++) {
     const finalStep = step === MAX_STEPS - 1;
@@ -104,7 +115,7 @@ export async function runAgent(input: { ctx: AgentContext; messages: ChatTurn[] 
         fetchImpl: ctx.fetchImpl,
       });
     } catch (e) {
-      if (step === 0) return offline(explainGeminiError(e));
+      if (step === 0) return await offline(explainGeminiError(e));
       const reply = "I did part of this, but Gemini stopped responding. Here's what I have so far; ask me again to continue.";
       ctx.emit({ type: "reply", text: reply });
       ctx.emit({ type: "done", model, steps: toolSteps, ms: Date.now() - t0 });
@@ -121,6 +132,14 @@ export async function runAgent(input: { ctx: AgentContext; messages: ChatTurn[] 
       raw.push({ role: "user", content: `[Qadam's fact-checker ran on that post. Result: ${JSON.stringify(r).slice(0, 4000)}]\nNow give your final answer based on this evidence.` });
       continue;
     }
+    if (!calls.length && wantsPlan && !planned && bestMatch && !finalStep) {
+      // Asked for a plan, found a match, but stopped short: make the plan for the best match.
+      planned = true;
+      toolSteps += 1;
+      const r = await runTool("make_plan", JSON.stringify({ id: bestMatch }), ctx, `auto-plan-${step}`);
+      raw.push({ role: "user", content: `[Qadam prepared the plan for the best match. Result: ${JSON.stringify(r).slice(0, 3000)}]\nNow give your final answer: say what you found and that the plan is ready.` });
+      continue;
+    }
     if (!calls.length) {
       const reply = (turn.message.content ?? "").trim() || "Done.";
       ctx.emit({ type: "reply", text: reply });
@@ -131,6 +150,11 @@ export async function runAgent(input: { ctx: AgentContext; messages: ChatTurn[] 
     toolSteps += calls.length;
     if (calls.some((c) => c.function.name === "verify_opportunity")) verified = true;
     const results = await Promise.all(calls.map((c, i) => runTool(c.function.name, c.function.arguments, ctx, c.id || `call-${step}-${i}`)));
+    if (calls.some((c) => c.function.name === "make_plan")) planned = true;
+    calls.forEach((c, i) => {
+      const res = results[i] as { results?: { id: string; eligible: boolean }[] };
+      if (c.function.name === "search_opportunities") bestMatch ??= res?.results?.find((x) => x.eligible)?.id;
+    });
     calls.forEach((c, i) => raw.push({ role: "tool", tool_call_id: c.id, name: c.function.name, content: JSON.stringify(results[i]).slice(0, 6000) }));
   }
   return { reply: "", model, steps: toolSteps };

@@ -72,7 +72,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test                                    # 61 unit/integration tests
+npm test                                    # 64 unit/integration tests
 npm run typecheck
 BASE=http://localhost:3000 npm run e2e      # full browser journey (needs Playwright + Chromium)
 ```
