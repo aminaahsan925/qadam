@@ -414,7 +414,7 @@ await section_("Check a post and community feed", async () => {
     await shot(page, "10b-factcheck-scam", { fullPage: true });
   });
   await step("made-up scholarship with a dead link is never approved", async () => {
-    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Bright Future International Scholarship 2027", org: "Bright Future Global Foundation", applyUrl: "https://www.chevening.org/this-scholarship-does-not-exist-2027", amount: "Fully funded" }, timeout: 150_000 });
+    const r = await page.request.post(`${BASE}/api/verify`, { data: { title: "Bright Future International Scholarship 2027", org: "Bright Future Global Foundation", applyUrl: "https://www.google.com/qadam-made-up-scholarship-2027", amount: "Fully funded" }, timeout: 150_000 });
     const lines = (await r.text()).trim().split("\n").map((l) => JSON.parse(l));
     const res = lines.find((l) => l.type === "result")?.check;
     check("fake post with a 404 link is not rated real", res && !["verified", "likely_real"].includes(res.verdict), `${res?.verdict} ${res?.score}/100`);
@@ -442,7 +442,8 @@ await section_("Check a post and community feed", async () => {
   });
   await step("community", async () => {
     await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
-    check("shared posts join the community feed", (await page.locator(".shared-pill").count()) >= 1);
+    // The screenshot post above couldn't be verified, so it must not reach other students.
+    check("an unverified shared post stays out of the feed", (await page.getByText("ASBS Global Impact").count()) === 0);
   });
 });
 

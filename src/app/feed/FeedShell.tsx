@@ -316,7 +316,7 @@ export default function FeedShell({
               <div className="today-card ask">
                 <div className="today-k">💬 Ask in your language</div>
                 <div className="today-v">“Germany mein fully funded masters dhoondo aur plan bana do”</div>
-                <button className="today-a" onClick={() => window.dispatchEvent(new CustomEvent("qadam:ask"))}>Ask Qadam →</button>
+                <button className="today-a" onClick={() => window.dispatchEvent(new CustomEvent("qadam:ask"))}>Ask now →</button>
               </div>
             </section>
 
