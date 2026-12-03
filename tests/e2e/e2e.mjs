@@ -338,8 +338,7 @@ await section_("Check a post and community feed", async () => {
     const res = lines.find((l) => l.type === "result")?.check;
     check("official programme rated real", ["verified", "likely_real"].includes(res?.verdict), `${res?.verdict} ${res?.score}/100`);
     const g = res?.steps?.find((s) => s.id === "search");
-    if (!gemini) skip("Google Search grounding", "needs Gemini");
-    else check("Google Search grounding returns sources", g?.status === "done" && res.sources.length > 0, `${g?.status} · ${res?.sources?.length ?? 0} sources · ${g?.detail ?? ""}`);
+    check("fact-checker searches Google (grounding, or Google News when grounding has no quota)", g?.status === "done" && res.sources.length > 0, `${g?.label?.includes("News") ? "Google News" : "Gemini + Google Search"} · ${res?.sources?.length ?? 0} sources · ${g?.detail ?? ""}`);
   });
   await step("screenshot post", async () => {
     if (!gemini) return skip("screenshot → verdict", "needs Gemini to read an image");

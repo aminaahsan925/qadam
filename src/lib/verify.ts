@@ -4,6 +4,35 @@ import { titleTokens, sameStory } from "./extractor.ts";
 import { fetchPageText } from "./posts.ts";
 import { geminiKey, geminiSearch, geminiJson } from "./gemini.ts";
 import { LANG_NAME, type Lang } from "./language.ts";
+import { parseFeed } from "./fetcher.ts";
+
+/**
+ * Free fallback when Gemini's Google Search grounding is unavailable (it has no
+ * free quota on some keys): Google News search, the same public feed the Scout reads.
+ * Returns coverage of the programme and any scam warnings that name it.
+ */
+export async function newsSearch(title: string, opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<{ query: string; articles: { title: string; url: string }[]; warnings: { title: string; url: string }[] }> {
+  const words = [...titleTokens(title)].filter((w) => w.length > 2 && !/^(20\d\d|scholarship|scholarships|program|programme|apply|now|fully|funded|for|the|and)$/.test(w)).slice(0, 6);
+  if (!words.length || (words.length === 1 && words[0].length < 5)) throw new Error("Not enough to search for");
+  const query = words.join(" ");
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const get = async (q: string) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 8_000);
+    try {
+      const res = await fetchImpl(`https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-PK&gl=PK&ceid=PK:en`, { signal: ctrl.signal, headers: { "user-agent": "Mozilla/5.0 (compatible; QadamBot/1.0)" } });
+      if (!res.ok) throw new Error(`Google News HTTP ${res.status}`);
+      return parseFeed(await res.text(), { id: "verify", name: "Google News" }, 15);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const [coverage, scams] = await Promise.all([get(query), get(`${query} scam OR fraud OR fake`).catch(() => [])]);
+  const about = (t: string) => words.filter((w) => t.toLowerCase().includes(w)).length >= Math.max(Math.min(2, words.length), Math.ceil(words.length * 0.8));
+  const articles = coverage.filter((i) => about(i.title)).slice(0, 6).map((i) => ({ title: i.title, url: i.link }));
+  const warnings = scams.filter((i) => about(i.title) && /scam|fraud|fake|beware|warn|dhok/i.test(i.title)).slice(0, 4).map((i) => ({ title: i.title, url: i.link }));
+  return { query, articles, warnings };
+}
 
 /**
  * The fact-checker. Fake scholarships that ask for a "processing fee" are a real
@@ -195,6 +224,7 @@ export async function verifyOpportunity(input: {
 
   // 5 + 6. Search Google and weigh the evidence.
   let search: Awaited<ReturnType<typeof geminiSearch>> | null = null;
+  let news: Awaited<ReturnType<typeof newsSearch>> | null = null;
   type Judged = { exists: string; officialUrl?: string; officialDeadline?: string; chargesFee?: boolean; contradictions: string[]; summary: string };
   let judged: Judged | null = null;
   if (geminiKey() && input.search !== false) {
@@ -205,10 +235,22 @@ export async function verifyOpportunity(input: {
       );
       step({ id: "search", label: "Searched Google for the official programme", status: "done", detail: search.sources.length ? `${search.sources.length} sources · ${search.sources.slice(0, 3).map((s) => s.title).join(", ")}` : "No sources" });
     } catch (e) {
-      const status = (e as { status?: number }).status;
-      console.warn("[verify] Google Search failed:", (e as Error).message);
-      step({ id: "search", label: "Searched Google for the official programme", status: "failed", detail: status === 429 ? "Google Search is at its daily limit; judged on the other checks" : "Google Search didn't answer; judged on the other checks" });
+      console.warn("[verify] Google Search grounding failed; using Google News:", (e as Error).message);
     }
+  }
+  if (!search && input.search !== false) {
+    try {
+      news = await newsSearch(opp.title, { fetchImpl: input.fetchImpl });
+      // Real programmes get impersonated: for one already verified, a scam headline is advice, not a red flag.
+      const trusted = signals.some((x) => x.kind === "good" && /already verified|official domain/.test(x.text));
+      if (news.warnings.length) signals.push(trusted ? { kind: "info", text: `Scammers impersonate this programme (“${news.warnings[0].title}”). Apply only on the official site, and never pay anyone.` } : { kind: "bad", text: `News reports warn about scams using this name: “${news.warnings[0].title}”.` });
+      else if (news.articles.length >= 2) signals.push({ kind: "info", text: `Google News has ${news.articles.length} reports about it.` });
+      step({ id: "search", label: "Searched Google News for the programme", status: "done", detail: `${news.articles.length} report(s)${news.warnings.length ? ` · ${news.warnings.length} scam warning(s)` : " · no scam warnings"}` });
+    } catch (e) {
+      step({ id: "search", label: "Searched Google News for the programme", status: "failed", detail: (e as Error).message.slice(0, 100) });
+    }
+  }
+  if (geminiKey()) {
     try {
       ({ data: judged } = await geminiJson<Judged>({
         system: `You are a careful fact-checker protecting students from fake scholarships. Judge only from the evidence given. Write "summary" in ${LANG_NAME[lang]}, warm and plain, 2-3 sentences, no markdown.`,
@@ -218,6 +260,7 @@ export async function verifyOpportunity(input: {
           goodSigns: signals.filter((s) => s.kind === "good").map((s) => s.text),
           linkedPageExcerpt: page.slice(0, 2500),
           googleSearch: search ? { answer: search.text.slice(0, 3000), sources: search.sources.map((s) => s.title) } : "not available",
+          googleNews: news ? { headlinesAboutIt: news.articles.map((a) => a.title), scamWarningHeadlines: news.warnings.map((a) => a.title) } : "not available",
         }),
         schema: JUDGE_SCHEMA,
         temperature: 0.1,
@@ -254,7 +297,7 @@ export async function verifyOpportunity(input: {
     steps,
     officialUrl: judged?.officialUrl?.startsWith("http") ? judged.officialUrl : known?.applyUrl ?? (link.trusted ? opp.applyUrl : undefined),
     officialDeadline,
-    sources: search?.sources ?? [],
+    sources: search?.sources ?? [...(news?.warnings ?? []), ...(news?.articles ?? [])].slice(0, 6),
     closed,
     via: judged ? "gemini" : "rules",
   };

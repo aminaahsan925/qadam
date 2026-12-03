@@ -19,7 +19,7 @@
 | | What the agent does | How |
 |---|---|---|
 | 🧠 | **Decides its own steps.** *"Find me a fully funded master's in Germany and plan it"* → it searches, checks eligibility, fact-checks, makes the plan, and remembers what matters, choosing among **14 tools** step by step. Every step streams live in the agent console. | Gemini function calling (multi-step loop, parallel tool calls) |
-| 🛡️ | **Fact-checks before it recommends.** Scam patterns (fees, "100% guaranteed", WhatsApp-only, CNIC requests), Qadam's verified list, where the link really goes, the official page, **Google Search** for the official programme and deadline, then a Gemini judge. Scams never reach the feed. | Gemini + Google Search grounding + rules |
+| 🛡️ | **Fact-checks before it recommends.** Scam patterns (fees, "100% guaranteed", WhatsApp-only, CNIC requests), Qadam's verified list, where the link really goes, the official page, **Google Search** for the official programme and deadline (Google News when Search grounding has no quota), then a Gemini judge. Scams never reach the feed. | Gemini + Google Search grounding + rules |
 | ⏰ | **Acts on its own every day.** For each student: new strong matches → plan prepared; started-but-not-submitted with a deadline close → a nudge; then **one message in their language** by email/WhatsApp. Everything it did is logged on their feed. | Vercel cron + Gemini |
 | 📒 | **Remembers.** Notes about the student (worries, preferences) and every action, used in later conversations and daily runs. | Per-student memory in Redis |
 
@@ -72,7 +72,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test                                    # 60 unit/integration tests
+npm test                                    # 61 unit/integration tests
 npm run typecheck
 BASE=http://localhost:3000 npm run e2e      # full browser journey (needs Playwright + Chromium)
 ```

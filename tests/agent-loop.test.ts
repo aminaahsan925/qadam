@@ -12,7 +12,7 @@ globalThis.fetch = (async () => new Response('{"error":{"message":"busy"}}', { s
 
 const { runAgent } = await import("../src/lib/agent/loop.ts");
 const { readMemory } = await import("../src/lib/agent/memory.ts");
-const { scanText, linkSignals, knownProgramme, verifyOpportunity } = await import("../src/lib/verify.ts");
+const { scanText, linkSignals, knownProgramme, verifyOpportunity, newsSearch } = await import("../src/lib/verify.ts");
 const { runDailyAgent } = await import("../src/lib/agent/daily.ts");
 const { saveContact } = await import("../src/lib/reminders.ts");
 const { kvSet } = await import("../src/lib/kv.ts");
@@ -174,4 +174,19 @@ test("a post to check is always fact-checked, even if the model tries to answer 
   assert.ok(["fake", "suspicious"].includes(trust!.check.verdict), trust!.check.verdict);
   assert.match(bodies[1], /fact-checker ran/);
   assert.match(r.reply, /scam/);
+});
+
+test("Google News fallback: coverage and scam warnings that actually name the programme", async () => {
+  const rss = (titles: string[]) => `<?xml version="1.0"?><rss><channel>${titles.map((t, i) => `<item><title>${t}</title><link>https://news.example/${i}</link></item>`).join("")}</channel></rss>`;
+  const fake = (async (url: string) => {
+    const q = decodeURIComponent(new URL(url).searchParams.get("q") ?? "");
+    const titles = q.includes("scam")
+      ? ["Beware: fake Punjab Laptop Scheme scam asks students for fees - Dawn", "Crypto scam busted - Geo"]
+      : ["Punjab Laptop Scheme phase 3 announced - Dawn", "Cricket: Pakistan win - Geo"];
+    return new Response(rss(titles), { status: 200 });
+  }) as unknown as typeof fetch;
+  const r = await newsSearch("Punjab Laptop Scheme 2027", { fetchImpl: fake });
+  assert.equal(r.articles.length, 1);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0].title, /fake Punjab Laptop/);
 });

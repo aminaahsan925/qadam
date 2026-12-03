@@ -82,7 +82,7 @@ and plans.
 2. Compare with programmes Qadam has verified.
 3. Check where the link goes (official `.gov`/`.edu`/`.ac` and known funders vs. shorteners and free blog hosts).
 4. Open the page (SSRF-safe) and read it.
-5. **Google Search grounding** (Gemini's native endpoint with `google_search`) for the official programme, deadline and scam warnings, with sources.
+5. **Google Search grounding** (Gemini's native endpoint with `google_search`) for the official programme, deadline and scam warnings, with sources. Grounding has its own quota, and free-tier keys often get none (`429`); then Qadam searches **Google News** instead (free, no key): coverage of the programme plus any scam-warning headlines that name it. A warning about scammers *impersonating* a verified programme is shown as advice, not as a red flag. `/health` shows which one is working.
 6. A Gemini judge weighs the evidence (structured JSON; it can't overrule hard rule signals).
 7. Verdict: *verified · likely real · unverified · suspicious · fake*, with a score and a summary in the student's language.
 
