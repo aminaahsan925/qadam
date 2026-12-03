@@ -7,6 +7,7 @@ import { OPPORTUNITIES } from "./opportunities.ts";
 import { allOpportunities, readDiscovery } from "./discovery.ts";
 import { readQueue } from "./autoapply.ts";
 import { sendEmail, sendWhatsApp, type SendResult } from "./notify.ts";
+import { log, who } from "./log.ts";
 
 /**
  * Opt-in reminders by email and WhatsApp: deadlines within 7, 3 and 1 days, new
@@ -315,6 +316,7 @@ export async function runReminders(opts: { now?: Date; origin?: string; concurre
       const reminded = Object.fromEntries(Object.entries({ ...contact.reminded, ...digest.reminded }).filter(([id]) => opportunities.some((o) => o.id === id && (!o.deadline || o.deadline >= day))));
       await saveContact({ ...contact, lastSentAt: now.toISOString(), reminded });
     }
+    for (const r of results) if (r.status === "error") log.warn("reminders.send_failed", { channel: r.channel, who: who(email), detail: r.detail?.slice(0, 200) });
     if (results.some((r) => r.status === "error")) errors += 1;
   }
 

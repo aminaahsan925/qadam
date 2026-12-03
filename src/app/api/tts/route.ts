@@ -2,6 +2,7 @@ import { currentSession } from "@/lib/auth";
 import { geminiSpeak } from "@/lib/gemini";
 import { aiGuard } from "@/lib/ratelimit";
 import { kvGet, kvSet } from "@/lib/kv";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -40,6 +41,7 @@ export async function POST(req: Request) {
         wav = await geminiSpeak(clean, { timeoutMs: 12_000 });
         source = "gemini";
       } catch (e) {
+        log.error("tts.gemini", e);
         return Response.json({ error: (e as Error).message, fallback: true }, { status: 502 });
       }
       if (wav.length < 700_000) void kvSet(key, Buffer.from(wav).toString("base64"), 30 * 86_400);

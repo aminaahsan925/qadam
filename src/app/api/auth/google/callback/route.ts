@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS, makeSession, encodeSession, sessionEpoch } from "@/lib/auth";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,8 @@ export async function GET(req: Request) {
     res.cookies.set("qadam_oauth_state", "", { path: "/", maxAge: 0 });
     res.cookies.set("qadam_consent", "", { path: "/", maxAge: 0 });
     return res;
-  } catch {
+  } catch (e) {
+    log.error("auth.google_exchange", e);
     return fail("google_exchange");
   }
 }

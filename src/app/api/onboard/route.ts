@@ -4,6 +4,7 @@ import { geminiKey, explainGeminiError } from "@/lib/gemini";
 import { onboardTurn, profileFromCv, sanitizePatch, type Turn } from "@/lib/onboard";
 import { aiGuard } from "@/lib/ratelimit";
 import type { Lang } from "@/lib/language";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
     if (!text) return NextResponse.json({ error: "Say or type something first." }, { status: 400 });
     return NextResponse.json(await onboardTurn({ history, profile, language, text }));
   } catch (e) {
+    log.error("onboard.gemini", e);
     return NextResponse.json({ error: explainGeminiError(e) }, { status: 502 });
   }
 }
