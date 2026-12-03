@@ -172,6 +172,9 @@ export default function FeedShell({
     if (res.ok) setReported((s) => new Set(s).add(id));
   }
   const [onlyLive, setOnlyLive] = useState(false);
+  const [confirmedOnly, setConfirmedOnly] = useState(false);
+  const [hideApplied, setHideApplied] = useState(false);
+  const [query, setQuery] = useState("");
   const [preview, setPreview] = useState<Match | null>(null);
   const [showIntro, setShowIntro] = useState(false);
 
@@ -193,13 +196,17 @@ export default function FeedShell({
   const filtered = useMemo(() => matches.filter((m) => {
     if (typeFilter !== "all" && m.type !== typeFilter) return false;
     if (onlyLive && !m.isLive) return false;
+    if (confirmedOnly && !m.confirmed) return false;
+    if (hideApplied && m.submitted) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${m.title} ${m.org} ${m.summary} ${m.country}`.toLowerCase().includes(q)) return false;
     if (timeFilter !== "all") {
       const cap = Number(timeFilter);
       if (m.daysLeft === null) return false;
       if (m.daysLeft > cap) return false;
     }
     return true;
-  }), [matches, typeFilter, timeFilter, onlyLive]);
+  }), [matches, typeFilter, timeFilter, onlyLive, confirmedOnly, hideApplied, query]);
 
   const types = ["all", "scholarship", "fellowship", "internship", "hackathon", "program", "grant"].filter((t) => typeCounts[t] || t === "all");
 
@@ -274,7 +281,10 @@ export default function FeedShell({
               {([["all", "any"], ["30", "30 days"], ["14", "14 days"], ["7", "7 days"]] as const).map(([v, l]) => (
                 <button key={v} className={`chip ${timeFilter === v ? "active" : ""}`} onClick={() => setTimeFilter(v)}>{l}</button>
               ))}
-              <button className={`chip ${onlyLive ? "active" : ""}`} onClick={() => setOnlyLive((v) => !v)}>Live today</button>
+              <button className={`chip ${onlyLive ? "active" : ""}`} aria-pressed={onlyLive} onClick={() => setOnlyLive((v) => !v)}>Live today</button>
+              <button className={`chip ${confirmedOnly ? "active" : ""}`} aria-pressed={confirmedOnly} onClick={() => setConfirmedOnly((v) => !v)}>Confirmed fits only</button>
+              <button className={`chip ${hideApplied ? "active" : ""}`} aria-pressed={hideApplied} onClick={() => setHideApplied((v) => !v)}>Hide applied</button>
+              <input className="feed-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: country, field, organisation" aria-label="Search the feed" />
               <div className="right">{filtered.length} showing · press <kbd style={{ padding: "1px 5px", border: "1px solid var(--line)", borderRadius: 4, background: "var(--paper-2)" }}>⌘ K</kbd></div>
             </div>
 

@@ -1322,3 +1322,4 @@ body::after {
 .reh-checks { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 12px 0 0; padding: 0; font-size: 14px; }
 .reh-checks .ok { color: var(--brand); }
 .reh-checks .miss { color: var(--muted); }
+.feed-search { flex: 1 1 200px; min-width: 160px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font: inherit; font-size: 14px; background: var(--paper); }
