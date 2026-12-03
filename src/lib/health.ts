@@ -1,4 +1,4 @@
-import { kvProbe, storageBackend } from "./kv.ts";
+import { kvGet, kvProbe, kvSet, storageBackend } from "./kv.ts";
 import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
 import { geminiPing, geminiKey } from "./gemini.ts";
@@ -32,10 +32,20 @@ export async function geminiUsable(): Promise<boolean> {
   return (await cachedPing(false)).ok;
 }
 
-async function cachedPing(force: boolean) {
-  if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < 5 * 60_000) return g.__qadamPing.value;
+type Ping = { at: number; value: Awaited<ReturnType<typeof geminiPing>> };
+const PING_KEY = "health:gemini-ping";
+
+/**
+ * A real Gemini call, shared by every instance through storage: at most one
+ * every 5 minutes, and a forced re-check at most once a minute, whoever asks.
+ */
+export async function cachedPing(force: boolean) {
+  const now = Date.now();
+  const shared = (await kvGet<Ping>(PING_KEY)) ?? g.__qadamPing ?? null;
+  if (shared && now - shared.at < (force ? 60_000 : 5 * 60_000)) return shared.value;
   const value = await geminiPing();
-  g.__qadamPing = { at: Date.now(), value };
+  g.__qadamPing = { at: now, value };
+  await kvSet(PING_KEY, g.__qadamPing, 5 * 60);
   return value;
 }
 
