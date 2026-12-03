@@ -47,7 +47,7 @@ export async function packToPdf(pack: ApplicationPack): Promise<Uint8Array> {
 
   line("Application pack - ready to submit", 9, font, rgb(0.4, 0.4, 0.45), 6);
   line(pack.opportunity.title, 20, bold, rgb(0.05, 0.1, 0.25), 8);
-  line(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Rolling deadline"}`, 10, font, rgb(0.35, 0.35, 0.4), 14);
+  line(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Deadline not announced: check the official page"}`, 10, font, rgb(0.35, 0.35, 0.4), 14);
 
   line("Applicant", 13, bold, rgb(0.05, 0.1, 0.25), 6);
   const a = pack.applicant;
@@ -96,7 +96,7 @@ export async function packToDocx(pack: ApplicationPack): Promise<Buffer> {
       {
         children: [
           new Paragraph({ text: pack.opportunity.title, heading: HeadingLevel.HEADING_1 }),
-          para(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Rolling deadline"}`),
+          para(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Deadline not announced: check the official page"}`),
           heading("Applicant"),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },

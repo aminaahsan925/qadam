@@ -108,3 +108,12 @@ test("confirmed fits rank above fits to check", () => {
   const feed = rankFeed(baseProfile, [unsure, sure], TODAY);
   assert.deepEqual(feed.map((m) => m.opportunity.id), ["sure", "unsure"]);
 });
+
+test("every curated listing says when it was checked, and none is closed to Pakistani students", () => {
+  for (const o of OPPORTUNITIES) {
+    assert.match(o.lastVerifiedAt ?? "", /^\d{4}-\d{2}-\d{2}$/, `${o.id} has no lastVerifiedAt`);
+    assert.match(o.applyUrl, /^https:\/\//, `${o.id} apply link`);
+    assert.ok(o.countries.length === 0 || o.countries.includes("Pakistan"), `${o.id} excludes Pakistan`);
+    assert.ok(o.deadline || o.deadlineNote, `${o.id} has neither a deadline nor a note explaining why not`);
+  }
+});

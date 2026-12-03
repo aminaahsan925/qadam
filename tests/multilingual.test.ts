@@ -106,7 +106,7 @@ test("community feed: the same post shared by two students is one listing with t
 });
 
 test("rules plan: dated steps inside the window, submit last; hackathons get ideas", () => {
-  const chev = OPPORTUNITIES.find((o) => o.id === "chevening")!;
+  const chev = { ...OPPORTUNITIES.find((o) => o.id === "chevening")!, deadline: "2026-12-31" };
   const p = rulesPlan({ ...DEMO_PROFILE, language: "roman" }, chev, now, "roman");
   assert.ok(p.steps.length >= 4);
   assert.ok(p.steps.every((s) => s.due >= "2026-11-30" && s.due <= chev.deadline!));

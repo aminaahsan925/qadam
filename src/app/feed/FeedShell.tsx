@@ -12,7 +12,7 @@ import CrewTrace from "../CrewTrace";
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
-  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean; confirmed?: boolean;
+  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean; confirmed?: boolean; deadlineNote?: string; lastVerifiedAt?: string;
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
@@ -348,6 +348,7 @@ export default function FeedShell({
                       </div>
                       <div className="org-line"><span>{m.org}</span> · {m.country} · {m.amount}</div>
                       <p className="summary">{m.summary}</p>
+                      {m.daysLeft === null && m.deadlineNote && <p className="deadline-note">{m.deadlineNote}</p>}
                       <div className="why">
                         {m.reasons.map((r) => <span key={r}>{r}</span>)}
                       </div>
@@ -356,7 +357,7 @@ export default function FeedShell({
                         {m.daysLeft !== null ? (
                           <span>Deadline <b className={m.daysLeft <= 14 ? "danger" : m.daysLeft <= 30 ? "warn" : ""}>{m.daysLeft} days</b></span>
                         ) : (
-                          <span>Deadline <b>{m.isLive ? "See listing" : "Rolling"}</b></span>
+                          <span title={m.deadlineNote}>Deadline <b>{m.isLive ? "See listing" : m.deadlineNote ? "Not announced" : "Check official page"}</b></span>
                         )}
                         {m.matchedSkills.length > 0 && <span>Skills <b className="brand num">{m.matchedSkills.length} match{m.matchedSkills.length === 1 ? "" : "es"}</b></span>}
                       </div>

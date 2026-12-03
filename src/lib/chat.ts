@@ -9,7 +9,7 @@ export interface ChatMessage {
 
 export function systemPrompt(profile: Profile | null, topMatches: MatchResult[]): string {
   const name = profile?.name ?? "the student";
-  const topList = topMatches.slice(0, 8).map((m) => `- ${m.opportunity.title} (${m.opportunity.org}) · fit ${m.score}/100 · deadline ${m.opportunity.deadline ?? "rolling"} · ${m.opportunity.applyUrl}`).join("\n");
+  const topList = topMatches.slice(0, 8).map((m) => `- ${m.opportunity.title} (${m.opportunity.org}) · fit ${m.score}/100 · deadline ${m.opportunity.deadline ?? m.opportunity.deadlineNote ?? "not stated"} · ${m.opportunity.applyUrl}`).join("\n");
   const profileBlock = profile
     ? `
 Student profile (ground truth, do not contradict):

@@ -23,11 +23,13 @@ test("Pakistani and international numbers normalise; junk is rejected", () => {
   assert.equal(normalizePhone("+92 42 1234567"), null, "landlines can't receive WhatsApp reminders");
 });
 
-const chev = OPPORTUNITIES.find((o) => o.id === "chevening")!; // deadline 2026-12-31
+// A fixed deadline, so the test doesn't depend on the real programme's current cycle.
+const chev = { ...OPPORTUNITIES.find((o) => o.id === "chevening")!, deadline: "2026-12-31" };
+const LISTINGS = [chev, ...OPPORTUNITIES.filter((o) => o.id !== chev.id)];
 const digestOn = (day: string, opts: { submitted?: string[]; test?: boolean; newIds?: string[]; reminded?: Record<string, number> } = {}) =>
   buildDigest({
     profile: { ...DEMO_PROFILE, name: "Sana Tariq", language: "roman" },
-    matches: rankFeed(DEMO_PROFILE, OPPORTUNITIES, new Date(`${day}T06:00:00Z`)),
+    matches: rankFeed(DEMO_PROFILE, LISTINGS, new Date(`${day}T06:00:00Z`)),
     submittedIds: new Set(opts.submitted ?? []),
     newIds: new Set(opts.newIds ?? []),
     now: new Date(`${day}T06:00:00Z`),

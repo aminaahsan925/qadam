@@ -58,6 +58,8 @@ export default async function FeedPage() {
     shares: m.opportunity.verified === "shared" ? m.opportunity.shares ?? 1 : undefined,
     submitted: submittedIds.has(m.opportunity.id),
     confirmed: m.confirmed,
+    deadlineNote: m.opportunity.deadlineNote,
+    lastVerifiedAt: m.opportunity.lastVerifiedAt,
   }));
   const ineligible = feed.filter((m) => !m.eligible).map((m) => ({ id: m.opportunity.id, title: m.opportunity.title, blockers: m.blockers }));
 
