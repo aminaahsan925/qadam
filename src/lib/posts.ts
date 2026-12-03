@@ -7,6 +7,7 @@ import { toPlainText, decodeEntities } from "./fetcher.ts";
 import { matchOpportunity } from "./matcher.ts";
 import { replyLanguageRule, detectLang, hasForeignScript, type Lang } from "./language.ts";
 import { normalizeRegion } from "./regions.ts";
+import { isPublicAddress, blockedHostname } from "./netguard.ts";
 import { scamRisk, RISK_WARNING } from "./scam.ts";
 
 /**
@@ -68,32 +69,35 @@ function hash(s: string): string {
   return (h >>> 0).toString(36);
 }
 
-const PRIVATE_V4 = /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
-function privateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) return PRIVATE_V4.test(ip);
-  const v = ip.toLowerCase();
-  return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:127.") || v === "::";
-}
-
-/** Reject links that point at the server's own network (SSRF). */
-export async function assertPublicUrl(raw: string): Promise<URL> {
+/**
+ * Reject links that point at the server's own network (SSRF): private, loopback,
+ * link-local, metadata, NAT64 and other non-public ranges, checked on the literal host
+ * and on every address it resolves to. fetchPageText calls this again on each redirect.
+ */
+export async function assertPublicUrl(raw: string, resolve: typeof lookup = lookup): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     throw new Error("That doesn't look like a link.");
   }
+  const refuse = () => new Error("That link can't be opened.");
   if (!/^https?:$/.test(url.protocol) || (url.port && !["80", "443"].includes(url.port))) throw new Error("Only normal web links can be checked.");
+  if (url.username || url.password) throw refuse();
+  // The URL parser already turns 0x7f.1, 2130706433 and similar into dotted form.
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (/^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$/i.test(host)) throw new Error("That link can't be opened.");
-  if (isIP(host) && privateAddress(host)) throw new Error("That link can't be opened.");
-  try {
-    const addrs = await lookup(host, { all: true });
-    if (addrs.some((a) => privateAddress(a.address))) throw new Error("That link can't be opened.");
-  } catch (e) {
-    if ((e as Error).message === "That link can't be opened.") throw e;
-    // DNS unavailable here: the fetch itself will fail if the host doesn't exist.
+  if (blockedHostname(host)) throw refuse();
+  if (isIP(host)) {
+    if (!isPublicAddress(host)) throw refuse();
+    return url;
   }
+  let addrs: { address: string }[];
+  try {
+    addrs = await resolve(host, { all: true });
+  } catch {
+    throw new Error("That website couldn't be found.");
+  }
+  if (!addrs.length || addrs.some((a) => !isPublicAddress(a.address))) throw refuse();
   return url;
 }
 
