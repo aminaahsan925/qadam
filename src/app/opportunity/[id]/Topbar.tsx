@@ -31,6 +31,7 @@ export default function Topbar({ session }: { session: Session }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
           <nav className="nav">
             <Link href="/feed">Feed</Link>
+            <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
           <button className="topbar-user" onClick={signOut}>

@@ -126,6 +126,11 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
         ) : (
           <button className="btn" onClick={() => mark("submitted")} disabled={saving}>{saving ? "Saving…" : `✓ I submitted ${title.length > 30 ? "it" : title}`}</button>
         )}
+        {record ? (
+          <Link className="btn ghost" href="/applications">In My applications →</Link>
+        ) : (
+          <button className="btn ghost" onClick={() => mark("prepared")} disabled={saving}>＋ Add to my applications</button>
+        )}
       </div>
     </section>
   );

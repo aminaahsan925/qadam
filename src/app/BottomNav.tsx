@@ -8,7 +8,7 @@ const TABS = [
   { href: "/feed", icon: "🏠", label: "Feed" },
   { href: "/check", icon: "🛡️", label: "Check post" },
   { href: "#ask", icon: "💬", label: "Ask" },
-  { href: "/reminders", icon: "🔔", label: "Alerts" },
+  { href: "/applications", icon: "📋", label: "Applied" },
   { href: "/profile", icon: "👤", label: "Me" },
 ];
 

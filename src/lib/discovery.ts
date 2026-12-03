@@ -1,7 +1,7 @@
 import type { Opportunity } from "./types.ts";
 import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
-import { itemToOpportunity, rejectReason, titleTokens, sameStory, type Rejection } from "./extractor.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, restrictedAudience, isNewsOnly, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
 import { readCommunity, SAFE } from "./community.ts";
 
@@ -163,7 +163,17 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     return true;
   };
   // Posts the fact-checker flagged as suspicious or fake never reach other students.
+  // Listings written for another nationality are kept, but marked so the matcher files them under
+  // "not for you"; news that only reports on a programme (no deadline, no call to apply) is dropped.
+  const refine = (o: Opportunity): Opportunity => {
+    if (o.verified === "curated" || o.countries.length) return o;
+    const only = restrictedAudience(`${o.title}. ${o.summary}`);
+    return only.length ? { ...o, countries: only } : o;
+  };
   const shared = community.filter((r) => r.trust && SAFE.has(r.trust.verdict)).map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
-  const discovered = state.items.filter((r) => fresh(r.opportunity.title));
-  return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
+  const discovered = state.items
+    .filter((r) => !isNewsOnly(r.opportunity) && fresh(r.opportunity.title))
+    .map((r) => ({ ...r, opportunity: refine(r.opportunity) }));
+  const sharedRefined = shared.map(refine);
+  return { opportunities: [...curated, ...sharedRefined, ...discovered.map((r) => r.opportunity)], discovered, shared: sharedRefined, lastRun: state.runs[0] };
 }

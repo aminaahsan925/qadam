@@ -35,6 +35,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <nav className="nav">
               <Link href="/feed">Feed</Link>
+            <Link href="/applications">Applications</Link>
               <Link href="/profile">Profile</Link>
             </nav>
             <button className="topbar-user" onClick={signOut} title="Sign out">
@@ -51,6 +52,11 @@ export default function ProfileShell({ session, initial }: { session: Session; i
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
       >
+        <div className="profile-links">
+          <Link className="btn sm" href="/reminders">🔔 WhatsApp &amp; email alerts</Link>
+          <Link className="btn sm" href="/applications">📋 My applications</Link>
+          <button className="btn sm ghost" onClick={signOut}>Sign out</button>
+        </div>
         <section className="lead" style={{ maxWidth: 680, marginBottom: 20 }}>
           <div className="kicker">Step 01 · Your profile</div>
           <h1>Tell the agent <em>about you.</em></h1>

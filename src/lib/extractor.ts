@@ -251,3 +251,54 @@ function simpleHash(s: string): string {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
   return (h >>> 0).toString(36);
 }
+
+/* ── Who can apply: listings written for another nationality or region ─────────────── */
+const DEMONYMS: [RegExp, string][] = [
+  [/southern africans?/, "Southern Africa"], [/south africans?/, "South Africa"], [/(?:sub-saharan |west |east )?africans?/, "Africa"],
+  [/indians?/, "India"], [/nigerians?/, "Nigeria"], [/kenyans?/, "Kenya"], [/ghanaians?/, "Ghana"], [/bangladeshis?/, "Bangladesh"],
+  [/nepal[ie]s[e]?|nepalis?/, "Nepal"], [/sri lankans?/, "Sri Lanka"], [/egyptians?/, "Egypt"], [/filipinos?|filipinas?/, "Philippines"],
+  [/indonesians?/, "Indonesia"], [/vietnamese/, "Vietnam"], [/cambodians?/, "Cambodia"], [/thais?/, "Thailand"], [/laotians?|lao/, "Laos"],
+  [/burmese|myanmar/, "Myanmar"], [/malaysians?/, "Malaysia"], [/chinese/, "China"], [/japanese/, "Japan"], [/koreans?/, "Korea"],
+  [/mongolians?/, "Mongolia"], [/afghans?|afghanistan/, "Afghanistan"], [/iranians?/, "Iran"], [/turkish/, "Turkey"], [/arabs?/, "Arab states"],
+  [/palestinians?/, "Palestine"], [/syrians?/, "Syria"], [/ukrainians?/, "Ukraine"], [/sudanese/, "Sudan"], [/somalis?/, "Somalia"],
+  [/ugandans?/, "Uganda"], [/zambians?/, "Zambia"], [/zimbabweans?/, "Zimbabwe"], [/ethiopians?/, "Ethiopia"], [/rwandans?/, "Rwanda"],
+  [/tanzanians?/, "Tanzania"], [/cameroonians?/, "Cameroon"], [/senegalese/, "Senegal"], [/latin americans?/, "Latin America"],
+  [/caribbeans?/, "Caribbean"], [/mexicans?/, "Mexico"], [/brazilians?/, "Brazil"], [/americans?|u\.?s\.?/, "USA"], [/canadians?/, "Canada"],
+  [/british|uk/, "UK"], [/europeans?|eu/, "EU"], [/australians?/, "Australia"], [/asean/, "ASEAN"], [/central asians?/, "Central Asia"],
+];
+const WHO = "(?:students?|undergraduates?|graduates?|scholars?|researchers?|nationals?|citizens?|residents?|youths?|leaders?|women|girls|journalists?|professionals?|entrepreneurs?|startups?|developers?|applicants?|people)";
+const INDIAN_STATES = /\b(tamil nadu|kerala|karnataka|maharashtra|telangana|andhra pradesh|west bengal|uttar pradesh|bihar|gujarat|rajasthan|odisha|assam|punjab government of india|delhi government)\b/i;
+const COUNTRY_NAMES = /\b(?:in|from) (nigeria|kenya|ghana|india|bangladesh|nepal|sri lanka|egypt|the philippines|indonesia|vietnam|cambodia|uganda|zambia|zimbabwe|ethiopia|rwanda|tanzania|south africa|africa|afghanistan)\b/i;
+
+/**
+ * Countries or regions a listing is written for, when it's clearly not open to everyone
+ * ("for Cambodian students", "Southern Africans", "Tamil Nadu plans…"). Empty when open or
+ * when Pakistan is named as eligible.
+ */
+export function restrictedAudience(text: string): string[] {
+  const t = ` ${text.toLowerCase().replace(/\s+/g, " ")} `;
+  if (/\bpakistan(i|is)?\b/.test(t) && !/\bpakistan (offers|announces|grants|gives)\b[^.]*\bto\b/.test(t)) return [];
+  if (/\b(worldwide|all nationalities|all countries|any nationality|international students from all|global south|developing countries)\b/.test(t)) return [];
+  const out = new Set<string>();
+  for (const [re, name] of DEMONYMS) {
+    const d = re.source;
+    const forWho = new RegExp(`\\b(?:for|to|among) (?:young |early[- ]career |emerging |aspiring |talented |outstanding )?(?:${d})(?: ${WHO})?\\b`);
+    const whoOf = new RegExp(`\\b(?:${d}) ${WHO}\\b`);
+    if (forWho.test(t) || whoOf.test(t)) out.add(name);
+  }
+  if (INDIAN_STATES.test(t)) out.add("India");
+  const inCountry = /\bfor [^.]{0,60}\b(?:in|from) ([a-z ]+?)\b(?=[ ,.(]|$)/.exec(t) && COUNTRY_NAMES.exec(t);
+  if (inCountry) {
+    const c = inCountry[1].replace(/^the /, "");
+    out.add(c.replace(/\b\w/g, (m) => m.toUpperCase()));
+  }
+  // Host countries ("…in the UK", "study in Germany") are where you go, not who may apply.
+  return [...out];
+}
+
+/** News that reports on a programme rather than inviting applications: no deadline, no call to action. */
+export function isNewsOnly(opp: { title: string; deadline: string | null; source?: string }): boolean {
+  if (!/google news/i.test(opp.source ?? "")) return false;
+  if (opp.deadline) return false;
+  return !CALL_TO_ACTION.test(opp.title) && !/\b20\d\d\b.*\b(scholarships?|fellowships?|program(?:me)?|internships?)\b|\b(scholarships?|fellowships?|program(?:me)?|internships?)\b.*\b20\d\d\b/i.test(opp.title);
+}
