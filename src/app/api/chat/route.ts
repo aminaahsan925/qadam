@@ -7,6 +7,7 @@ import { systemPrompt, type ChatMessage } from "@/lib/chat";
 import { geminiKey, geminiStream, explainGeminiError } from "@/lib/gemini";
 import { offlineAdvice } from "@/lib/advisor";
 import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
       });
       return new Response(stream, { headers: { "content-type": "text/plain; charset=utf-8", "x-qadam-model": model, "cache-control": "no-store" } });
     } catch (e) {
+      log.error("chat.gemini", e);
       note = explainGeminiError(e);
     }
   }

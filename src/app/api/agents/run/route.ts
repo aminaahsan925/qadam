@@ -7,6 +7,7 @@ import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
 import { kvGet, kvSet } from "@/lib/kv";
 import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -59,6 +60,7 @@ export async function POST() {
           transcript,
         });
       } catch (e) {
+        log.error("agents.run", e);
         send({ type: "error", error: (e as Error).message });
       } finally {
         if (open) {

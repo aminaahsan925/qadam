@@ -5,6 +5,7 @@ import { analyzePost } from "@/lib/posts";
 import { addShared } from "@/lib/community";
 import { explainGeminiError, GeminiError } from "@/lib/gemini";
 import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     }
     return NextResponse.json({ ...verdict, shares, shareStatus });
   } catch (e) {
+    if (e instanceof GeminiError) log.error("posts.gemini", e);
     const msg = e instanceof GeminiError ? explainGeminiError(e) : (e as Error).message;
     return NextResponse.json({ error: msg }, { status: e instanceof GeminiError ? 502 : 400 });
   }

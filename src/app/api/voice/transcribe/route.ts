@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/auth";
 import { geminiKey, geminiGenerate, explainGeminiError } from "@/lib/gemini";
 import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ text: text ?? "" });
   } catch (e) {
+    log.error("voice.transcribe", e);
     return NextResponse.json({ error: explainGeminiError(e) }, { status: 502 });
   }
 }
