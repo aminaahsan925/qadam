@@ -25,13 +25,13 @@ type Step = "discover" | "match" | "draft" | "ready";
 const STEPS: { key: Step; label: string; desc: string }[] = [
   { key: "discover", label: "Discover", desc: "Opportunity found" },
   { key: "match", label: "Match", desc: "Eligibility checked" },
-  { key: "draft", label: "Draft", desc: "Statement written" },
+  { key: "draft", label: "Plan", desc: "Statement planned" },
   { key: "ready", label: "Ready", desc: "Review and submit" },
 ];
 
 const MODEL_LABEL: Record<Response["generatedBy"], string> = {
-  gemini: "Written by Google Gemini",
-  template: "Offline template draft",
+  gemini: "Plan by Google Gemini",
+  template: "Plan from your profile",
 };
 
 const easeOut = [0.22, 1, 0.36, 1] as const;
@@ -70,7 +70,7 @@ export default function DraftView({ id }: { id: string }) {
     if (!data) return "";
     const subject = encodeURIComponent(`My application draft — ${data.pack.opportunity.title}`);
     const body = encodeURIComponent(
-      `I prepared this application with Qadam. Submit on: ${data.pack.opportunity.applyUrl}\n\nDeadline: ${data.pack.opportunity.deadline ?? data.pack.opportunity.deadlineNote ?? "not announced"}\n\n--- STATEMENT ---\n\n${data.pack.statement}\n\n--- CHECKLIST ---\n${data.pack.checklist.map((c) => `• ${c}`).join("\n")}\n\nDownload the PDF: ${location.origin}/api/draft/${id}?format=pdf\n`,
+      `I prepared this application with Qadam. Submit on: ${data.pack.opportunity.applyUrl}\n\nDeadline: ${data.pack.opportunity.deadline ?? data.pack.opportunity.deadlineNote ?? "not announced"}\n\n--- STATEMENT PLAN ---\n\n${data.pack.statement}\n\n--- CHECKLIST ---\n${data.pack.checklist.map((c) => `• ${c}`).join("\n")}\n\nDownload the PDF: ${location.origin}/api/draft/${id}?format=pdf\n`,
     );
     return `https://mail.google.com/mail/?view=cm&fs=1&tf=cm&su=${subject}&body=${body}`;
   }, [data, id]);
@@ -127,11 +127,11 @@ export default function DraftView({ id }: { id: string }) {
 
             {data.aiError && (
               <div className="banner warn" style={{ marginTop: 14 }}>
-                Live drafting fell back to the template — {data.aiError}. Add a GEMINI_API_KEY in production to enable live AI.
+                The AI coach was unavailable, so this plan comes straight from your profile — {data.aiError}.
               </div>
             )}
             <div className="banner ok" style={{ marginTop: 14 }}>
-              <b>Ready to submit.</b>&nbsp; Review the statement, attach the documents, then submit on the official site yourself.
+              <b>Your plan is ready.</b>&nbsp; Write the statement yourself from it, attach the documents, then submit on the official site.
             </div>
 
             <div style={{ marginTop: 20 }}><PrepPlan id={id} /></div>
@@ -139,7 +139,7 @@ export default function DraftView({ id }: { id: string }) {
             <div className="split" style={{ marginTop: 20 }}>
               <section className="panel" id="statement">
                 <div className="sec" style={{ marginTop: 0, marginBottom: 14 }}>
-                  <h2>Your statement</h2>
+                  <h2>Your statement plan</h2>
                   <div className="ruled" />
                   <button
                     className="btn ghost"
@@ -149,7 +149,7 @@ export default function DraftView({ id }: { id: string }) {
                       setTimeout(() => setCopied(false), 1500);
                     }}
                   >
-                    {copied ? "✓ Copied" : "Copy text"}
+                    {copied ? "✓ Copied" : "Copy plan"}
                   </button>
                 </div>
                 <div className="small muted" style={{ marginBottom: 10 }}>Prompt: {data.pack.opportunity.title} application</div>
@@ -157,7 +157,7 @@ export default function DraftView({ id }: { id: string }) {
                 <div className="actions" style={{ marginTop: 20 }}>
                   <a className="btn primary" href={`/api/draft/${id}?format=pdf`}>Download PDF</a>
                   <a className="btn" href={`/api/draft/${id}?format=docx`}>Download DOCX</a>
-                  <a className="btn" href={gmailHref} target="_blank" rel="noreferrer" title="Opens Gmail compose with the statement pre-filled">
+                  <a className="btn" href={gmailHref} target="_blank" rel="noreferrer" title="Emails the plan and checklist to yourself">
                     ✉ Send to Gmail
                   </a>
                   <a className="btn ghost" href={data.pack.opportunity.applyUrl} target="_blank" rel="noreferrer">Open official site ↗</a>
