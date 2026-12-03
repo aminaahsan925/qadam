@@ -18,6 +18,8 @@ export interface SharedRecord {
   firstSharedAt: string;
   lastSharedAt: string;
   shares: number;
+  /** The fact-checker's verdict; suspicious or fake posts are kept out of everyone's feed. */
+  trust?: { verdict: string; score: number; at: string };
 }
 
 export async function readCommunity(opts: { fresh?: boolean } = {}): Promise<SharedRecord[]> {
@@ -48,3 +50,14 @@ export async function addShared(opp: Opportunity, now = new Date()): Promise<Sha
   await kvSet(KEY, kept);
   return rec;
 }
+
+/** Record the fact-checker's verdict on a shared post. */
+export async function markTrust(id: string, trust: { verdict: string; score: number }, now = new Date()): Promise<void> {
+  const items = await readCommunity({ fresh: true });
+  const rec = items.find((r) => r.opportunity.id === id);
+  if (!rec) return;
+  rec.trust = { ...trust, at: now.toISOString() };
+  await kvSet(KEY, items);
+}
+
+export const UNSAFE = new Set(["suspicious", "fake"]);

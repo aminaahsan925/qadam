@@ -117,6 +117,12 @@ export interface GenerateInput {
   /** Start the next model in parallel if the current one hasn't answered by then. */
   hedgeMs?: number;
   fetchImpl?: typeof fetch;
+  /** Raw chat-completions messages (assistant tool calls, tool results), sent after `messages`. */
+  rawMessages?: unknown[];
+  /** Function declarations (chat-completions `tools`). */
+  tools?: unknown[];
+  /** Try exactly these models, in this order (e.g. keep one model for a whole tool loop). */
+  models?: string[];
 }
 
 function toContent(content: string | Part[]): unknown {
@@ -134,6 +140,7 @@ function buildBody(model: string, input: GenerateInput, stream: boolean) {
   const messages: unknown[] = [];
   if (input.system) messages.push({ role: "system", content: input.system });
   for (const m of input.messages ?? []) messages.push({ role: m.role, content: toContent(m.content) });
+  for (const m of input.rawMessages ?? []) messages.push(m);
   if (input.parts?.length) messages.push({ role: "user", content: toContent(input.parts) });
   else if (input.prompt !== undefined) messages.push({ role: "user", content: input.prompt });
   const body: Record<string, unknown> = { model, messages, temperature: input.temperature ?? 0.4 };
@@ -141,6 +148,10 @@ function buildBody(model: string, input: GenerateInput, stream: boolean) {
   body.max_tokens = Math.max(2048, (input.maxOutputTokens ?? 1024) * 3);
   if (input.schema) body.response_format = { type: "json_schema", json_schema: { name: "output", schema: input.schema } };
   else if (input.json) body.response_format = { type: "json_object" };
+  if (input.tools?.length) {
+    body.tools = input.tools;
+    body.tool_choice = "auto";
+  }
   if (stream) body.stream = true;
   return JSON.stringify(body);
 }
@@ -169,7 +180,7 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
 
   const tier: Tier = input.tier ?? "quality";
   const fetchImpl = input.fetchImpl ?? fetch;
-  const models = geminiModels(tier);
+  const models = input.models?.length ? input.models : geminiModels(tier);
   const timeoutMs = input.timeoutMs ?? 25_000;
   const hedgeMs = input.hedgeMs ?? (tier === "fast" ? 3_500 : 8_000);
   const tried: string[] = [];
@@ -263,6 +274,74 @@ export async function geminiGenerate(input: GenerateInput): Promise<{ text: stri
   if (Array.isArray(data)) data = data[0];
   const text = ((data as { choices?: Choice[] }).choices?.[0]?.message?.content ?? "").trim();
   return { text: text || null, model };
+}
+
+export interface ToolCall { id: string; type: "function"; function: { name: string; arguments: string }; extra_content?: unknown }
+export interface AssistantTurn { role: "assistant"; content?: string | null; tool_calls?: ToolCall[] }
+
+/**
+ * One step of a function-calling loop. The assistant message is returned exactly
+ * as Gemini sent it: Gemini 3 attaches thought signatures to tool calls that must
+ * be sent back unchanged on the next step.
+ */
+export async function geminiToolTurn(input: GenerateInput): Promise<{ message: AssistantTurn; model: string }> {
+  const { res, model } = await request(input, false);
+  let data = (await res.json()) as unknown;
+  if (Array.isArray(data)) data = data[0];
+  const message = ((data as { choices?: { message?: AssistantTurn }[] }).choices?.[0]?.message ?? { role: "assistant", content: null }) as AssistantTurn;
+  return { message: { ...message, role: "assistant" }, model };
+}
+
+const SEARCH_MODELS = ["gemini-3-flash-preview", "gemini-flash-latest", "gemini-2.5-flash"];
+
+/**
+ * Google Search grounding (native endpoint): Gemini searches the web and answers
+ * with the sources it used. Throws when search isn't available to this key.
+ */
+export async function geminiSearch(question: string, opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {}): Promise<{ text: string; sources: { title: string; url: string }[]; queries: string[]; model: string }> {
+  const key = geminiKey();
+  if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const tried: string[] = [];
+  let last: GeminiError | null = null;
+  for (const model of SEARCH_MODELS) {
+    tried.push(model);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs ?? 25_000);
+    try {
+      const res = await fetchImpl(`${base()}/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: question }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2 } }),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        last = parseError(res.status, await res.text(), [...tried]);
+        if (isKeyProblem(last)) throw last;
+        continue;
+      }
+      type Grounded = { candidates?: { content?: { parts?: { text?: string }[] }; groundingMetadata?: { webSearchQueries?: string[]; groundingChunks?: { web?: { uri?: string; title?: string } }[] } }[] };
+      const c = ((await res.json()) as Grounded).candidates?.[0];
+      const text = (c?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      if (!text) {
+        last = new GeminiError(0, "Search returned nothing", [...tried], "EMPTY");
+        continue;
+      }
+      const sources = (c?.groundingMetadata?.groundingChunks ?? [])
+        .map((g) => ({ title: g.web?.title ?? "", url: g.web?.uri ?? "" }))
+        .filter((x) => x.url)
+        .slice(0, 6);
+      return { text, sources, queries: c?.groundingMetadata?.webSearchQueries ?? [], model };
+    } catch (e) {
+      if (e instanceof GeminiError) {
+        if (isKeyProblem(e)) throw e;
+        last = e;
+      } else last = new GeminiError(0, (e as Error).message, [...tried], "NETWORK");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw last ?? new GeminiError(0, "Search is unavailable.", tried);
 }
 
 /** Structured output: parses the model's JSON (schema-constrained when a schema is given). */

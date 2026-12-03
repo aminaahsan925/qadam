@@ -33,7 +33,8 @@ export async function geminiUsable(): Promise<boolean> {
 }
 
 async function cachedPing(force: boolean) {
-  if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < 5 * 60_000) return g.__qadamPing.value;
+  // A good answer is trusted for 5 minutes; a failure only for 30 s, so one blip doesn't switch Gemini off.
+  if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < (g.__qadamPing.value.ok ? 5 * 60_000 : 30_000)) return g.__qadamPing.value;
   const value = await geminiPing();
   g.__qadamPing = { at: Date.now(), value };
   return value;

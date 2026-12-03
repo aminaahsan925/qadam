@@ -30,6 +30,8 @@ export interface PostVerdict {
   reply: string;
   language: Lang;
   via: "gemini" | "rules";
+  /** The post's words (transcribed from a screenshot when needed), for the fact-checker. */
+  postText?: string;
 }
 
 const TYPES: OppType[] = ["scholarship", "fellowship", "internship", "hackathon", "grant", "program", "job"];
@@ -55,6 +57,7 @@ const POST_SCHEMA = {
     applyUrl: { type: "string" },
     questions: { type: "array", items: { type: "string" }, description: "Essay or application questions the post mentions." },
     summary: { type: "string", description: "One or two plain English sentences describing the opportunity." },
+    postText: { type: "string", description: "The post's own words transcribed verbatim (up to ~1200 characters), including any fees, phone numbers, emails or promises it mentions." },
   },
   required: ["isOpportunity", "title", "type"],
 };
@@ -240,7 +243,7 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
     const opp = { ...itemToOpportunity({ title: first.slice(0, 160), link: url ?? "", description: rest.join(" ").slice(0, 600), content: text, pubDate: "", categories: [], sourceId: "shared", sourceName: "Shared by a student" }), verified: "shared" as const, source: "Shared by a student" };
     opp.id = `shared-${hash(`${opp.title}|`.toLowerCase())}`;
     const m = matchOpportunity(profile, opp, now);
-    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: FALLBACK[lang](opp, m), language: lang, via: "rules" };
+    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: FALLBACK[lang](opp, m), language: lang, via: "rules", postText: text.slice(0, 3000) };
   };
   if (!geminiKey()) return rulesVerdict();
 
@@ -268,5 +271,6 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
   } catch {
     reply = FALLBACK[lang](opp, m);
   }
-  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply, language: lang, via: "gemini" };
+  const postText = [String(data.postText ?? "").slice(0, 2000), input.text?.slice(0, 2000)].filter(Boolean).join("\n");
+  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply, language: lang, via: "gemini", postText };
 }
