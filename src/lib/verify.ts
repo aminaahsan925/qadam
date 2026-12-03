@@ -205,7 +205,9 @@ export async function verifyOpportunity(input: {
       );
       step({ id: "search", label: "Searched Google for the official programme", status: "done", detail: search.sources.length ? `${search.sources.length} sources · ${search.sources.slice(0, 3).map((s) => s.title).join(", ")}` : "No sources" });
     } catch (e) {
-      step({ id: "search", label: "Searched Google for the official programme", status: "failed", detail: (e as Error).message.slice(0, 120) });
+      const status = (e as { status?: number }).status;
+      console.warn("[verify] Google Search failed:", (e as Error).message);
+      step({ id: "search", label: "Searched Google for the official programme", status: "failed", detail: status === 429 ? "Google Search is at its daily limit; judged on the other checks" : "Google Search didn't answer; judged on the other checks" });
     }
     try {
       ({ data: judged } = await geminiJson<Judged>({

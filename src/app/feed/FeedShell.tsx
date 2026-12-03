@@ -56,7 +56,7 @@ function Topbar({ session }: { session: Session }) {
       <div className="masthead-top">
         <div className="masthead-top-l">
           <span>Vol. I · Edition 001</span>
-          <span className="muted">{today}</span>
+          <span className="muted" suppressHydrationWarning>{today}</span>
         </div>
         <div className="masthead-top-r">
           <span className="live">Agent online</span>
@@ -330,7 +330,7 @@ export default function FeedShell({
             <div className="sec">
               <h2>The Feed <span className="mono">· RANKED BY FIT</span></h2>
               <div className="ruled" />
-              <div className="right">Updated {timeAgo(runs[0]?.at)}</div>
+              <div className="right" suppressHydrationWarning>Updated {timeAgo(runs[0]?.at)}</div>
             </div>
 
             {filtered.length === 0 ? (
@@ -474,7 +474,7 @@ export default function FeedShell({
                 <ul className="timeline-mini">
                   {runs.map((r) => (
                     <li key={r.at}>
-                      <time>{formatTime(r.at)}</time>
+                      <time suppressHydrationWarning>{formatTime(r.at)}</time>
                       <span>
                         {r.found > 0 ? `Discovered ${r.found} new opportunit${r.found === 1 ? "y" : "ies"}` : "Sweep completed, no new items"}
                         {r.errors > 0 && <span className="muted"> · {r.errors} source(s) unreachable</span>}

@@ -1,10 +1,10 @@
 # Qadam · قدم
 
-> **Qadam** means *step* in Urdu. It's the opportunity counsellor every Pakistani student
-> deserves but can't afford: it **talks with them in their own language**, finds the
-> scholarships, internships and hackathons they actually qualify for, **checks the posts they
-> see on Instagram, LinkedIn and WhatsApp**, gets every application ready, and **reminds them
-> before deadlines**.
+> **Qadam** means *step* in Urdu. It's an **AI agent** that works for Pakistani students like the
+> counsellor they can't afford: it **talks with them in their own language**, finds the
+> scholarships, internships and hackathons they actually qualify for, **fact-checks the posts they
+> see on Instagram, LinkedIn and WhatsApp (catching scams)**, gets every application ready, and
+> **keeps working while they're away**, messaging them when it finds something or a deadline is close.
 
 **Live:** https://qadam-five-hazel.vercel.app · **Status:** [/health](https://qadam-five-hazel.vercel.app/health) · Built for the **Google DevFest Builtathon** with **Google Gemini**.
 
@@ -14,19 +14,29 @@
 - Eligibility is confusing (CGPA bars, degree level, **provincial domicile** quotas), so students skip what they'd win or waste weeks on what they can't.
 - A counsellor costs money most families don't have, and many students **think in Urdu or Punjabi**, not English.
 
+## Why it's an agent, not a chatbot
+
+| | What the agent does | How |
+|---|---|---|
+| 🧠 | **Decides its own steps.** *"Find me a fully funded master's in Germany and plan it"* → it searches, checks eligibility, fact-checks, makes the plan, and remembers what matters, choosing among **14 tools** step by step. Every step streams live in the agent console. | Gemini function calling (multi-step loop, parallel tool calls) |
+| 🛡️ | **Fact-checks before it recommends.** Scam patterns (fees, "100% guaranteed", WhatsApp-only, CNIC requests), Qadam's verified list, where the link really goes, the official page, **Google Search** for the official programme and deadline, then a Gemini judge. Scams never reach the feed. | Gemini + Google Search grounding + rules |
+| ⏰ | **Acts on its own every day.** For each student: new strong matches → plan prepared; started-but-not-submitted with a deadline close → a nudge; then **one message in their language** by email/WhatsApp. Everything it did is logged on their feed. | Vercel cron + Gemini |
+| 📒 | **Remembers.** Notes about the student (worries, preferences) and every action, used in later conversations and daily runs. | Per-student memory in Redis |
+
 ## What Qadam does
 
 | | Feature | Powered by |
 |---|---|---|
 | 🎙️ | **Voice-first onboarding** in Urdu, Punjabi, Roman Urdu or English (or mixed). Hands-free: Qadam listens, fills the profile live, replies with empathy **out loud**, and listens again. Or upload a CV, or type. | Gemini (speech, PDFs, images) + Gemini TTS |
-| 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + rules |
+| 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language, **plus a live fact-check: real, suspicious or fake, with Google sources**. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + Google Search + rules |
 | 👥 | **Community feed.** Every checked post reaches every other student it fits. | — |
 | 🔎 | **Live discovery** from 8 sources daily, de-duplicated and ranked by a **deterministic matcher** that explains every score. | Rules (no AI guessing) |
 | 🤖 | **Six-agent crew** (Scout → Curator → Matcher → Strategist → Scribe → Courier), streamed live. | Gemini for drafting |
 | 🗓️ | **Prepare me fully.** A dated plan to the deadline; for hackathons, project ideas, team roles and a pitch outline. | Gemini |
 | 📝 | **Document review.** Upload a CV/SOP/essay: a score for *this* opportunity, quoted lines to change with reasons, an improved version. | Gemini |
 | ✅ | **Apply with Qadam.** Copy-ready answers for the official form, a document checklist, and *"I submitted it"* tracking. | — |
-| 🎤 | **Interview rehearsal** and an **advisor chat** grounded in the student's real matches. | Gemini |
+| 💬 | **Ask Qadam**: the agent console. Type, speak or attach a screenshot/CV; watch each step it takes. | Gemini function calling |
+| 🎤 | **Interview rehearsal** grounded in the student's real matches. | Gemini |
 | 🔔 | **Email + WhatsApp reminders** 7/3/1 days before deadlines and for new matches, in the student's language. Double opt-in, one-tap unsubscribe. | Brevo + WhatsApp Cloud API |
 
 Qadam **stops at the submit button**: portals block bots, and students stay in control of their applications.
@@ -35,7 +45,8 @@ Qadam **stops at the submit button**: portals block bots, and students stay in c
 
 Next.js 16 · React 19 · TypeScript · Gemini 3 Flash / Flash-Lite + Gemini TTS · Upstash Redis · Vercel (cron, serverless).
 
-- **Rules decide eligibility, Gemini handles language.** A "you qualify" is never a hallucination.
+- **An agent with guardrails.** Gemini plans and calls tools; rules decide eligibility, so a "you qualify" is never a hallucination. Posts a student asks about are always fact-checked, even if the model would skip it. Reminders need the student's yes.
+- **Rules decide eligibility, Gemini handles language.**
 - **Never stalls:** hedged Gemini requests race a second model when one is slow, model health is shared across instances, and every AI feature has a non-AI fallback.
 - **Safe by default:** HMAC-signed sessions, auth + rate limits on every endpoint, SSRF-safe link reading, consent + email confirmation before any message.
 
@@ -61,7 +72,7 @@ npm run dev                  # http://localhost:3000
 ```
 
 ```bash
-npm test                                    # 53 unit/integration tests
+npm test                                    # 60 unit/integration tests
 npm run typecheck
 BASE=http://localhost:3000 npm run e2e      # full browser journey (needs Playwright + Chromium)
 ```
