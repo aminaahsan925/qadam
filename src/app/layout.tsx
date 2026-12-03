@@ -8,7 +8,7 @@ const fraunces = Fraunces({ subsets: ["latin"], display: "swap", variable: "--fo
 const nastaliq = Noto_Nastaliq_Urdu({ subsets: ["arabic"], display: "swap", variable: "--font-urdu", weight: ["400", "700"], preload: false });
 
 export const metadata: Metadata = {
-  title: "Qadam · The agent that applies for you",
+  title: "Qadam · Your scholarship agent for Pakistan",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Qadam", statusBarStyle: "default" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },

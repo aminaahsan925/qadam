@@ -7,8 +7,15 @@ Live app: **https://qadam-five-hazel.vercel.app**
 
 ## 1. Sign in
 
-Open the app → **Sign in** → **Continue with email** (or Google, if enabled).
-New students go straight to onboarding.
+Open the app → **Sign in**, then pick one:
+
+- **Create an account with email**: your name, email and a password (at least 8 characters).
+  Passwords are stored only as a salted hash.
+- **I already have an account**: email and password.
+- **Continue with Google**, if enabled on the server.
+- **✨ Try the demo**: a fresh sample student, no sign-up. Good for a quick look.
+
+New accounts go straight to onboarding.
 
 ## 2. Tell Qadam about yourself (4 taps, about 30 seconds)
 
@@ -76,7 +83,14 @@ Each opportunity page has everything for that one application:
 | **Practice with Qadam** | *Start rehearsal →* asks interview questions for this programme; type an answer and get a score with feedback. |
 
 Qadam does **not** submit for you. Official portals block bots, and you should stay in control
-of your own application.
+of your own application. Press **＋ Add to my applications** to track it.
+
+## My applications
+
+**Applications** (header) or **Applied** (phone tab bar) lists everything you're working on:
+**Ready to submit**, **Submitted** and **Snoozed**, sorted by the closest deadline, with days left.
+Each row has **Open pack**, **Official site ↗** and **✓ I submitted**. **＋ Add my fit 60+ matches**
+adds every strong match you qualify for in one go.
 
 ## 6. Reminders by email and WhatsApp
 
