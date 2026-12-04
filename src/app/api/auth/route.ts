@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { signIn, signOut } from "@/lib/auth";
 import { checkPassword, createAccount, passwordProblem } from "@/lib/accounts";
 import { clientIp, rateLimit, tooMany } from "@/lib/ratelimit";
+import { DEMO_PROFILE } from "@/lib/store";
+import { persistProfile } from "@/lib/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +17,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Creating an account needs consent to the privacy policy and terms; the time is kept on the session.
  */
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => ({}))) as { action?: string; email?: string; name?: string; password?: string; consent?: boolean };
+  const body = (await req.json().catch(() => ({}))) as { action?: string; email?: string; name?: string; password?: string; consent?: boolean; withSample?: boolean };
   const action = body.action ?? "signin";
   if (action === "signout") {
     await signOut();
@@ -28,6 +30,8 @@ export async function POST(req: Request) {
     if (!limit.ok) return tooMany(limit.retryAfterSec);
     const email = `demo-${randomBytes(5).toString("hex")}@demo.qadam.app`;
     const session = await signIn(email, "Demo Student", "email");
+    // One round trip instead of two: the sample profile is saved with the account.
+    if (body.withSample === true) await persistProfile(session, { ...DEMO_PROFILE, name: session.name || DEMO_PROFILE.name }).catch(() => null);
     return NextResponse.json({ ok: true, session, demo: true });
   }
 

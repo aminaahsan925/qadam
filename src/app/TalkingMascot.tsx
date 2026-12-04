@@ -13,6 +13,8 @@ export default function TalkingMascot() {
   const [shown, setShown] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const top = useRef<HTMLSpanElement>(null);
+  const jaw = useRef<HTMLImageElement>(null);
+  const body = useRef<HTMLSpanElement>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -39,11 +41,18 @@ export default function TalkingMascot() {
     if (!shown) return;
     let raf = 0;
     let open = 0;
+    let bob = 0;
     const tick = (now: number) => {
-      const target = mouthLevel(now);
-      // Open quickly, close a little slower: reads as speech, not flicker.
-      open += (target - open) * (target > open ? 0.55 : 0.3);
-      if (top.current) top.current.style.transform = `rotate(${(open - 1) * 12}deg)`;
+      // Exaggerate quiet syllables a little: puppets flap, they don't murmur.
+      const target = Math.pow(Math.min(1, mouthLevel(now) * 1.15), 0.7);
+      // Snap open, snap shut: a hand inside a sock, not a slow fade.
+      open += (target - open) * (target > open ? 0.75 : 0.5);
+      bob += (open - bob) * 0.18;
+      // Head flips back past the photo's own open mouth (−13° shut … +6° wide).
+      if (top.current) top.current.style.transform = `rotate(${-13 + open * 19}deg)`;
+      if (jaw.current) jaw.current.style.transform = `translateY(${open * 3.5}%) rotate(${open * 2}deg)`;
+      // The whole puppet bounces and leans into each word.
+      if (body.current) body.current.style.transform = `translateY(${-bob * 7}%) rotate(${Math.sin(now / 260) * 3 * bob - 2 * bob}deg) scale(${1 + bob * 0.04}, ${1 - bob * 0.03 + open * 0.05})`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -54,9 +63,10 @@ export default function TalkingMascot() {
   return (
     <button type="button" className={`talker${leaving ? " out" : ""}`} onClick={stopSpeaking} aria-label="Qadam is speaking. Tap to stop.">
       <span className="talker-glow" aria-hidden />
-      <span className="talker-puppet" aria-hidden>
+      <span className="talker-puppet" aria-hidden ref={body}>
+        <span className="talker-mouth" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="talker-jaw" src="/qadmi-bust.webp" alt="" draggable={false} />
+        <img className="talker-jaw" ref={jaw} src="/qadmi-bust.webp" alt="" draggable={false} />
         <span className="talker-head" ref={top}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/qadmi-bust.webp" alt="" draggable={false} />

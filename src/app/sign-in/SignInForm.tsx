@@ -79,9 +79,8 @@ export default function SignInForm() {
   async function tryDemo() {
     setBusy(true);
     setError(null);
-    const res = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "demo" }) });
+    const res = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "demo", withSample: true }) });
     if (res.ok) {
-      await fetch("/api/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "sample" }) });
       router.push("/feed");
     } else {
       setBusy(false);

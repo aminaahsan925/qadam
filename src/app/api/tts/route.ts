@@ -32,7 +32,8 @@ export async function POST(req: Request) {
   let wav = cache.get(clean);
   if (!wav) {
     // Repeated lines (greetings, common questions) are shared across students and instances.
-    const key = `tts:${hash(clean)}:${clean.length}`;
+    // "v2": the energetic voice; old warm clips in the store are not reused.
+    const key = `tts:v2:${hash(clean)}:${clean.length}`;
     const stored = await kvGet<string>(key);
     if (stored) {
       wav = Uint8Array.from(Buffer.from(stored, "base64"));

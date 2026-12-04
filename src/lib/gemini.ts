@@ -462,8 +462,8 @@ export async function geminiSpeak(text: string, opts: { voice?: string; fetchImp
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: `Say warmly and naturally, like a caring older sibling: ${text}` }] }],
-          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice ?? "Kore" } } } },
+          contents: [{ parts: [{ text: `Say this with big, bright energy — upbeat, cheerful and excited, a lively, friendly young woman cheering a student on, with a quick bouncy pace and a smile in the voice: ${text}` }] }],
+          generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: opts.voice || process.env.GEMINI_TTS_VOICE?.trim() || "Zephyr" } } } },
         }),
         signal: ctrl.signal,
       });

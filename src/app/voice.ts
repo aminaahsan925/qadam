@@ -166,7 +166,14 @@ function browserSpeak(text: string, lang: Lang): Promise<void> {
   const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
   if (!synth) return Promise.resolve();
   const voices = synth.getVoices();
-  const voice = VOICE_TAGS[lang].map((tag) => voices.find((v) => v.lang.toLowerCase().startsWith(tag.toLowerCase()))).find(Boolean);
+  // Qadam has one voice: a young woman's. Prefer a female system voice in the right language.
+  const FEMALE = /female|woman|zira|samantha|karen|moira|tessa|veena|heera|kalpana|aria|jenny|neerja|swara|uzma|lekha|google uk english female|victoria|fiona|serena|susan|hazel/i;
+  const voice = VOICE_TAGS[lang]
+    .map((tag) => {
+      const inLang = voices.filter((v) => v.lang.toLowerCase().startsWith(tag.toLowerCase()));
+      return inLang.find((v) => FEMALE.test(v.name)) ?? inLang[0];
+    })
+    .find(Boolean);
   // An English voice reading Urdu script is gibberish; stay silent instead.
   if (isRtl(text) && !voice) return Promise.resolve();
   return new Promise((resolve) => {
@@ -175,7 +182,9 @@ function browserSpeak(text: string, lang: Lang): Promise<void> {
       u.voice = voice;
       u.lang = voice.lang;
     }
-    u.rate = 0.98;
+    // Upbeat, puppet-like delivery for the fallback voice too.
+    u.rate = 1.08;
+    u.pitch = 1.15;
     // Some browsers never fire onend; don't let that freeze the conversation.
     const guard = setTimeout(resolve, 1500 + text.length * 90);
     u.onend = u.onerror = () => {
@@ -266,7 +275,8 @@ export async function speak(text: string, lang: Lang, onState?: (speaking: boole
   try {
     const pending = parts.map((p) => withTimeout(fetchClip(p, lang)));
     for (let i = 0; i < parts.length; i++) {
-      const blob = await pending[i];
+      // One voice all the way: a sentence that failed gets one more try before the browser voice steps in.
+      const blob = (await pending[i]) ?? (await withTimeout(fetchClip(parts[i], lang)));
       if (token !== speakToken) return;
       if (!blob) {
         await browserSpeak(parts.slice(i).join(" "), lang);
