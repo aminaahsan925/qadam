@@ -1,5 +1,5 @@
 /* Landing page (friendly mascot style) */
-.ql{--ink:#111418;--ink2:#3E5049;--mut:#5B6B63;--sand:#FAF8F4;--line:#E7DFCE;--em:#2F5FD0;--em2:#1D3A6E;--mint:#E4EDFC;--gold:#F3C98B;--red:#8E1F18;
+.ql{--ink:#111418;--ink2:#3E5049;--mut:#5B6B63;--sand:#F8F7F3;--line:#E7DFCE;--em:#2F5FD0;--em2:#1D3A6E;--mint:#E4EDFC;--gold:#F3C98B;--red:#8E1F18;
   font-family:var(--sans,Inter,system-ui,sans-serif);color:var(--ink);background:var(--sand);overflow:hidden;position:relative;z-index:2}
 .ql *{box-sizing:border-box}
 .ql a{text-decoration:none}
