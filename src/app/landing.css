@@ -14,15 +14,15 @@
 @keyframes qldots{0%,100%{opacity:.3}50%{opacity:1}}
 @keyframes qlpulse{0%,100%{box-shadow:0 0 0 0 rgba(31,138,91,.5)}50%{box-shadow:0 0 0 7px rgba(31,138,91,0)}}
 @keyframes qlgrow{from{width:0}}
-.ql .fu{animation:qlfu .9s cubic-bezier(.22,1,.36,1) both}
-.ql .fl{animation:qlfl 7s ease-in-out infinite}
-.ql .cyc{animation:qlcyc 7s ease-in-out infinite}
-.ql .typ{animation:qltyp 7s ease-in-out infinite}
+.ql .fu{animation:none}
+.ql .fl{animation:none}
+.ql .cyc{animation:none}
+.ql .typ{animation:none}
 .ql .dot{animation:qldots 1.2s ease-in-out infinite}
-.ql .pulse{animation:qlpulse 2.4s ease-in-out infinite}
-.ql .grow{animation:qlgrow 1.6s .4s cubic-bezier(.22,1,.36,1) both}
-.ql .lift{transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s}
-.ql .lift:hover{transform:translateY(-4px);box-shadow:0 30px 50px -30px rgba(18,33,26,.35)}
+.ql .pulse{animation:none}
+.ql .grow{animation:none}
+.ql .lift{transition:none}
+
 
 /* Nav */
 .ql-nav{position:relative;z-index:3;max-width:1180px;margin:0 auto;padding:20px 20px 4px;display:flex;align-items:center;gap:18px}
