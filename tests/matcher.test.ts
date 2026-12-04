@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { matchOpportunity, rankFeed, daysUntil } from "../src/lib/matcher.ts";
+import { matchOpportunity, rankFeed, daysUntil, needsFinishedBachelor } from "../src/lib/matcher.ts";
 import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
 import { optionalDetails } from "../src/lib/details.ts";
@@ -167,4 +167,33 @@ test("women-only wording is detected; 'women encouraged' is not a restriction", 
 test("optional profile details are cleaned, never rejected", () => {
   assert.deepEqual(optionalDetails({ birthYear: "2003", gender: "female", domicile: "KPK", englishTest: { kind: "ielts", score: "6.5" } }), { birthYear: 2003, gender: "female", domicile: "Khyber Pakhtunkhwa", englishTest: { kind: "ielts", score: 6.5 } });
   assert.deepEqual(optionalDetails({ birthYear: 1800, gender: "x", englishTest: { kind: "ielts", score: 40 } }), { englishTest: { kind: "ielts" } });
+});
+
+test("a third-year BS student is never matched to master's-only programmes", () => {
+  const third = { ...DEMO_PROFILE, level: "bachelor" as const, field: "Computer Science", cgpa: 3.4, gradYear: 2028, city: "Lahore", financialNeed: true, experienceYears: 0 };
+  const today = new Date("2026-12-04");
+  for (const name of ["Chevening", "PEEF Master", "Erasmus Mundus", "DAAD EPOS", "Fulbright"]) {
+    const opp = OPPORTUNITIES.find((o) => o.title.startsWith(name));
+    assert.ok(opp, name);
+    const m = matchOpportunity(third, opp!, today);
+    assert.equal(m.eligible, false, `${opp!.title} should not match`);
+    assert.ok(m.blockers.some((b) => /finished bachelor's/.test(b)), opp!.title);
+  }
+  const hec = OPPORTUNITIES.find((o) => o.title === "HEC Need-Based Scholarship")!;
+  assert.equal(matchOpportunity(third, hec, today).eligible, true);
+});
+
+test("a final-year student can still apply for a master's starting after graduation", () => {
+  const final = { ...DEMO_PROFILE, level: "bachelor" as const, cgpa: 3.6, gradYear: 2027, financialNeed: true };
+  const erasmus = OPPORTUNITIES.find((o) => o.title.startsWith("Erasmus Mundus"))!;
+  const m = matchOpportunity(final, erasmus, new Date("2026-12-04"));
+  assert.ok(!m.blockers.some((b) => /finished bachelor's/.test(b)));
+});
+
+test("live listings: a master's in the title needs a finished degree; undergraduate ones don't", () => {
+  const base = { type: "scholarship" as const, levels: [], summary: "" };
+  assert.equal(needsFinishedBachelor({ ...base, title: "Fully Funded Master's Scholarships in Germany 2027" }), true);
+  assert.equal(needsFinishedBachelor({ ...base, title: "PhD Positions at TU Delft" }), true);
+  assert.equal(needsFinishedBachelor({ ...base, title: "Undergraduate Scholarships in Turkey 2027" }), false);
+  assert.equal(needsFinishedBachelor({ ...base, type: "internship" as const, title: "Master's students summer internship" }), false);
 });

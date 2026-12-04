@@ -51,6 +51,9 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
   })();
 
   const notes = personalRules(profile, opp, today, blockers);
+  const degree = degreeRule(profile, opp, today);
+  if (degree?.block) blockers.push(degree.text);
+  else if (degree) notes.push(degree.text);
 
   // Live listings are parsed from feeds: a field the text doesn't state is unknown, not "open to all",
   // so missing data earns less than a confirmed fit.
@@ -140,6 +143,37 @@ const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL iBT", duolingo: "Duolingo Engl
  * anything that depends on a detail they haven't given (or can still change, like a test
  * score) becomes a note telling them what to check.
  */
+const POSTGRAD = /\b(master'?s|masters|msc|m\.sc|mphil|m\.phil|mba|ph\.?d|doctoral|doctorate|post-?graduate|graduate (study|studies|school|programme|program|degree|scholarships?))\b/i;
+const UNDERGRAD = /\b(undergraduate|bachelor'?s (degree )?(programme|program|study|studies|students?)|bs (programme|program|students?)|intermediate|matric|a-levels?|high school)\b/i;
+const STUDY_TYPES = new Set(["scholarship", "fellowship", "grant", "program"]);
+
+/** True when the opportunity funds master's or PhD study, so applicants need a finished bachelor's first. */
+export function needsFinishedBachelor(opp: Pick<Opportunity, "type" | "levels" | "title" | "summary" | "forGraduates">): boolean {
+  if (opp.forGraduates !== undefined) return opp.forGraduates;
+  if (!STUDY_TYPES.has(opp.type)) return false;
+  if (opp.levels.length && !opp.levels.includes("bachelor")) return false; // bachelor students are already blocked
+  if (POSTGRAD.test(opp.title)) return !UNDERGRAD.test(opp.title);
+  const text = `${opp.title} ${opp.summary ?? ""}`;
+  return POSTGRAD.test(text) && !UNDERGRAD.test(text);
+}
+
+/** The year a programme applied for now would start: the next autumn intake after the deadline (or today). */
+export function intakeYear(opp: Pick<Opportunity, "deadline">, today: Date): number {
+  const base = opp.deadline ? new Date(`${opp.deadline}T00:00:00Z`) : today;
+  return base.getUTCFullYear() + (base.getUTCMonth() >= 6 ? 1 : 0);
+}
+
+/** A BS student still years from graduating can't start a master's: that's a blocker, not a match. */
+function degreeRule(profile: Profile, opp: Opportunity, today: Date): { block: boolean; text: string } | null {
+  if (profile.level !== "bachelor" || !needsFinishedBachelor(opp)) return null;
+  const grad = Number(profile.gradYear);
+  if (!grad) return { block: false, text: "Needs a finished bachelor's degree before it starts" };
+  const start = intakeYear(opp, today);
+  if (grad > start) return { block: true, text: `Needs a finished bachelor's degree (you graduate in ${grad}; this starts in ${start})` };
+  if (grad === start && grad > today.getUTCFullYear()) return { block: false, text: `Final-year students can apply, but your bachelor's must be finished before it starts in ${start}` };
+  return null;
+}
+
 function personalRules(profile: Profile, opp: Opportunity, today: Date, blockers: string[]): string[] {
   const notes: string[] = [];
 

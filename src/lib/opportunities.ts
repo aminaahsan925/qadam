@@ -73,6 +73,7 @@ export const OPPORTUNITIES: Opportunity[] = [
   {
     id: "fulbright-pakistan",
     title: "Fulbright Scholarship (Pakistan)",
+    forGraduates: true,
     org: "United States Educational Foundation in Pakistan (USEFP)",
     type: "scholarship",
     countries: [
@@ -256,6 +257,7 @@ export const OPPORTUNITIES: Opportunity[] = [
   {
     id: "gates-cambridge",
     title: "Gates Cambridge Scholarship",
+    forGraduates: true,
     org: "Gates Cambridge Trust",
     type: "scholarship",
     countries: [],

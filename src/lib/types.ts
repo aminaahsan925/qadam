@@ -12,6 +12,8 @@ export interface Opportunity {
   countries: string[];
   /** Degree levels the applicant must hold or be pursuing. Empty = any. */
   levels: Level[];
+  /** Funds master's/PhD study: a bachelor's must be finished before it starts. Inferred from the text when unset. */
+  forGraduates?: boolean;
   /** Fields that fit. Empty = any field. */
   fields: string[];
   /** Minimum CGPA on a 4.0 scale. */
