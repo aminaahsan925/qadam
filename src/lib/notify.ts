@@ -98,3 +98,21 @@ export async function sendWhatsApp(
     return { channel: "whatsapp", status: "error", detail: (e as Error).message };
   }
 }
+
+/** A plain WhatsApp text reply. Only delivered inside the 24 h window after the student messaged Qadam. */
+export async function sendWhatsAppText(to: string, text: string, fetchImpl: typeof fetch = fetch): Promise<SendResult> {
+  if (!whatsappConfigured()) return { channel: "whatsapp", status: "not_configured" };
+  const version = process.env.WHATSAPP_API_VERSION?.trim() || "v23.0";
+  try {
+    const res = await post(
+      `${process.env.WHATSAPP_API_BASE?.trim() || "https://graph.facebook.com"}/${version}/${process.env.WHATSAPP_PHONE_ID!.trim()}/messages`,
+      { authorization: `Bearer ${process.env.WHATSAPP_TOKEN!.trim()}` },
+      { messaging_product: "whatsapp", to, type: "text", text: { preview_url: false, body: text.slice(0, 4000) } },
+      fetchImpl,
+    );
+    if (res.ok) return { channel: "whatsapp", status: "sent" };
+    return { channel: "whatsapp", status: "error", detail: `WhatsApp HTTP ${res.status}: ${(await res.text()).slice(0, 200)}` };
+  } catch (e) {
+    return { channel: "whatsapp", status: "error", detail: (e as Error).message };
+  }
+}
