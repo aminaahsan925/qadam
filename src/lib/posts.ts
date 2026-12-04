@@ -106,8 +106,8 @@ export async function assertPublicUrl(raw: string, resolve: typeof lookup = look
 }
 
 /** Fetch a public page's title, description and text (follows up to 3 checked redirects). */
-export async function fetchPageText(raw: string, fetchImpl: typeof fetch = fetch): Promise<string> {
-  let url = await assertPublicUrl(raw);
+export async function fetchPageText(raw: string, fetchImpl: typeof fetch = fetch, resolve: typeof lookup = lookup): Promise<string> {
+  let url = await assertPublicUrl(raw, resolve);
   for (let hop = 0; hop < 4; hop++) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 7000);
@@ -118,7 +118,7 @@ export async function fetchPageText(raw: string, fetchImpl: typeof fetch = fetch
         headers: { "user-agent": "Mozilla/5.0 (compatible; QadamBot/1.0)", accept: "text/html,application/xhtml+xml" },
       });
       if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
-        url = await assertPublicUrl(new URL(res.headers.get("location")!, url).toString());
+        url = await assertPublicUrl(new URL(res.headers.get("location")!, url).toString(), resolve);
         continue;
       }
       if (!res.ok) throw new Error(`The page answered with HTTP ${res.status}.`);

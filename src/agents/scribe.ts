@@ -23,7 +23,7 @@ export const scribe: Agent = {
         ctx.emit({
           agent: "scribe",
           level: w.error ? "warn" : "progress",
-          message: `${m.opportunity.title.slice(0, 60)} · ${w.model === "template" ? "template" : `written by ${w.modelId ?? w.model}`}${w.cached ? " (cached)" : ""} · ${w.statement.split(/\s+/).length} words · ${Date.now() - t0} ms${w.error ? ` · ${w.error}` : ""}`,
+          message: `${m.opportunity.title.slice(0, 60)} · ${w.model === "template" ? "template" : `written by ${w.modelId ?? w.model}`}${w.cached ? " (cached)" : ""} · ${w.statement.split(/\s+/).length} words · ${Date.now() - t0} ms${w.error ? " · AI busy, used the template" : ""}`,
           data: { id: m.opportunity.id, model: w.model },
         });
       }

@@ -174,6 +174,8 @@ export async function verifyOpportunity(input: {
   lang?: Lang;
   now?: Date;
   fetchImpl?: typeof fetch;
+  /** DNS lookup for the link guard (tests pass a fake one). */
+  resolve?: Parameters<typeof fetchPageText>[2];
   search?: boolean;
   onStep?: (step: TrustStep) => void;
 }): Promise<TrustCheck> {
@@ -212,7 +214,7 @@ export async function verifyOpportunity(input: {
   const target = opp.applyUrl && !onHost(host(opp.applyUrl), [...SHORTENERS, "wa.me", "chat.whatsapp.com", "t.me"]) ? opp.applyUrl : known?.applyUrl;
   if (target) {
     try {
-      page = (await fetchPageText(target, input.fetchImpl)).slice(0, 6000);
+      page = (await fetchPageText(target, input.fetchImpl, input.resolve)).slice(0, 6000);
       const words = [...titleTokens(opp.title)].filter((w) => w.length > 3);
       const hits = words.filter((w) => page.toLowerCase().includes(w)).length;
       if (words.length && hits / words.length >= 0.5) {
