@@ -45,9 +45,9 @@ export async function packToPdf(pack: ApplicationPack): Promise<Uint8Array> {
     }
   };
 
-  line("Application pack - ready to submit", 9, font, rgb(0.4, 0.4, 0.45), 6);
+  line("Application plan - write your statement from it", 9, font, rgb(0.4, 0.4, 0.45), 6);
   line(pack.opportunity.title, 20, bold, rgb(0.05, 0.1, 0.25), 8);
-  line(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Rolling deadline"}`, 10, font, rgb(0.35, 0.35, 0.4), 14);
+  line(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Deadline not announced: check the official page"}`, 10, font, rgb(0.35, 0.35, 0.4), 14);
 
   line("Applicant", 13, bold, rgb(0.05, 0.1, 0.25), 6);
   const a = pack.applicant;
@@ -55,7 +55,7 @@ export async function packToPdf(pack: ApplicationPack): Promise<Uint8Array> {
   line(`Degree: ${a.level} in ${a.field} | CGPA ${a.cgpa}`);
   line(`Location: ${a.city}, ${a.country}`, 11, font, undefined, 12);
 
-  line("Statement", 13, bold, rgb(0.05, 0.1, 0.25), 6);
+  line("Statement plan", 13, bold, rgb(0.05, 0.1, 0.25), 6);
   for (const para of pack.statement.split("\n")) {
     if (para.trim() === "") {
       y -= 6;
@@ -96,7 +96,7 @@ export async function packToDocx(pack: ApplicationPack): Promise<Buffer> {
       {
         children: [
           new Paragraph({ text: pack.opportunity.title, heading: HeadingLevel.HEADING_1 }),
-          para(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Rolling deadline"}`),
+          para(`${pack.opportunity.org}${pack.opportunity.deadline ? ` | Deadline ${pack.opportunity.deadline}` : " | Deadline not announced: check the official page"}`),
           heading("Applicant"),
           new Table({
             width: { size: 100, type: WidthType.PERCENTAGE },
@@ -115,7 +115,7 @@ export async function packToDocx(pack: ApplicationPack): Promise<Buffer> {
                 }),
             ),
           }),
-          heading("Statement"),
+          heading("Statement plan"),
           ...pack.statement.split("\n").map((l) => para(l)),
           heading("Documents"),
           ...pack.documents.map((d) => para(`${d.status === "ready" ? "[x]" : "[ ]"} ${d.name}${d.status === "ready" ? "" : " (upload needed)"}`)),

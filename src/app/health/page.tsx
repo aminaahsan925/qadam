@@ -13,7 +13,9 @@ const MARK: Record<Status, string> = { ok: "●", warn: "◐", down: "✕" };
 
 export default async function HealthPage({ searchParams }: { searchParams: Promise<{ refresh?: string }> }) {
   const { refresh } = await searchParams;
-  const [report, session] = await Promise.all([healthReport({ forceGemini: refresh === "1" }), currentSession()]);
+  const session = await currentSession();
+  // A forced re-check is a real Gemini call: only signed-in visitors can trigger one.
+  const report = await healthReport({ forceGemini: refresh === "1" && Boolean(session) });
 
   return (
     <main className="wrap health" style={{ maxWidth: 880 }}>

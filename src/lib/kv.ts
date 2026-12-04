@@ -132,6 +132,129 @@ export async function kvDel(key: string): Promise<void> {
   } catch {}
 }
 
+/*
+ * Atomic structures. On Upstash each call is one Redis command, so concurrent
+ * serverless instances can't lose each other's writes the way a read-modify-write
+ * of one JSON value can. Locally (one process) they are emulated on a JSON file,
+ * serialised through a per-key promise chain.
+ */
+
+const locks = new Map<string, Promise<unknown>>();
+async function withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(key) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  locks.set(key, next.catch(() => undefined));
+  return next;
+}
+
+async function readLocal<T>(key: string, empty: T): Promise<T> {
+  mem.delete(key);
+  return (await kvGet<T>(key)) ?? empty;
+}
+
+/** Increments a counter and returns its new value. The TTL is set when the counter is created. */
+export async function kvIncr(key: string, ttlSeconds: number): Promise<number> {
+  if (storageBackend() === "upstash") {
+    const n = Number(await upstash(["INCR", key]));
+    if (n === 1) await upstash(["EXPIRE", key, ttlSeconds]);
+    return n;
+  }
+  return withLock(key, async () => {
+    const now = Date.now();
+    const cur = await readLocal<{ n: number; exp: number }>(key, { n: 0, exp: 0 });
+    const next = cur.exp > now ? { n: cur.n + 1, exp: cur.exp } : { n: 1, exp: now + ttlSeconds * 1000 };
+    await kvSet(key, next);
+    return next.n;
+  });
+}
+
+export async function kvSAdd(key: string, member: string): Promise<void> {
+  if (storageBackend() === "upstash") {
+    await upstash(["SADD", key, member]);
+    return;
+  }
+  await withLock(key, async () => {
+    const set = await readLocal<string[]>(key, []);
+    if (!set.includes(member)) await kvSet(key, [...set, member]);
+  });
+}
+
+export async function kvSRem(key: string, member: string): Promise<void> {
+  if (storageBackend() === "upstash") {
+    await upstash(["SREM", key, member]);
+    return;
+  }
+  await withLock(key, async () => {
+    const set = await readLocal<string[]>(key, []);
+    if (set.includes(member)) await kvSet(key, set.filter((m) => m !== member));
+  });
+}
+
+export async function kvSMembers(key: string): Promise<string[]> {
+  if (storageBackend() === "upstash") {
+    const r = await upstash(["SMEMBERS", key]);
+    return Array.isArray(r) ? r.map(String) : [];
+  }
+  return readLocal<string[]>(key, []);
+}
+
+/** One field of a hash: a JSON value per id, written independently of the other fields. */
+export async function kvHSet(key: string, field: string, value: unknown): Promise<void> {
+  const raw = JSON.stringify(value);
+  if (storageBackend() === "upstash") {
+    await upstash(["HSET", key, field, raw]);
+    return;
+  }
+  await withLock(key, async () => {
+    const h = await readLocal<Record<string, string>>(key, {});
+    await kvSet(key, { ...h, [field]: raw });
+  });
+}
+
+export async function kvHGet<T>(key: string, field: string): Promise<T | null> {
+  let raw: unknown;
+  if (storageBackend() === "upstash") raw = await upstash(["HGET", key, field]);
+  else raw = (await readLocal<Record<string, string>>(key, {}))[field];
+  if (typeof raw !== "string") return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function kvHGetAll<T>(key: string): Promise<Record<string, T>> {
+  let flat: Record<string, string> = {};
+  if (storageBackend() === "upstash") {
+    const r = await upstash(["HGETALL", key]);
+    if (Array.isArray(r)) for (let i = 0; i + 1 < r.length; i += 2) flat[String(r.at(i))] = String(r.at(i + 1));
+    else if (r && typeof r === "object") flat = r as Record<string, string>;
+  } else {
+    flat = await readLocal<Record<string, string>>(key, {});
+  }
+  const out: Record<string, T> = {};
+  for (const [k, v] of Object.entries(flat)) {
+    try {
+      out[k] = JSON.parse(v) as T;
+    } catch {}
+  }
+  return out;
+}
+
+export async function kvHDel(key: string, field: string): Promise<void> {
+  if (storageBackend() === "upstash") {
+    await upstash(["HDEL", key, field]);
+    return;
+  }
+  await withLock(key, async () => {
+    const h = await readLocal<Record<string, string>>(key, {});
+    if (field in h) {
+      delete h[field];
+      await kvSet(key, h);
+    }
+  });
+}
+
 /** Round-trips a probe value so the health page can say whether writes really persist. */
 export async function kvProbe(): Promise<{ backend: StorageBackend; ok: boolean; error?: string }> {
   const backend = storageBackend();

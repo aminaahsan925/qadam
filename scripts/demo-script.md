@@ -28,7 +28,7 @@ On the feed, press **Ask Qadam** and type (or say):
 *"Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do."*
 - Point at the steps appearing one by one: **Searching… → Checking eligibility… → Making a plan…**
 > "This isn't a chatbot. Gemini **decides its own steps** with 14 tools: search, eligibility,
-> fact-checking, plans, drafts, document review, reminders. Eligibility comes from a rules engine,
+> fact-checking, plans, statement plans, document review, reminders. Eligibility comes from a rules engine,
 > so it never says 'you qualify' by mistake."
 - Click the plan card → the dated plan to the deadline.
 
@@ -42,7 +42,7 @@ Then, on the phone: **Share → Qadam** on the real scholarship screenshot → *
 
 ### 2:20 · It works while she sleeps (25 s)
 Back on the feed → swipe the **Today for you** cards: the **Scam shield** now counts the scam you just checked, then **Your agent**: *"Found Google Summer of Code (fit 68) and prepared a 102-day plan · on its own"*.
-Open **Reminders** to show the WhatsApp / email message it sends.
+Open **Reminders** to show the email it sends (WhatsApp too, if `WHATSAPP_ENABLED=1` on the demo deployment).
 > "Every morning the agent looks again: new match → plan ready; deadline close → a nudge. Then one
 > message, in her language. She doesn't have to remember to check."
 

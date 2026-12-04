@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { currentSession } from "@/lib/auth";
 import { geminiKey, geminiGenerate, explainGeminiError } from "@/lib/gemini";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -11,8 +12,8 @@ export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!geminiKey()) return NextResponse.json({ error: "Voice input needs Gemini." }, { status: 503 });
-  const limit = rateLimit(`transcribe:${session.email}`, 30, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "transcribe", 30, 60_000);
+  if (blocked) return blocked;
   const body = (await req.json().catch(() => null)) as { audio?: { data?: string } } | null;
   const data = body?.audio?.data;
   if (!data) return NextResponse.json({ error: "No audio." }, { status: 400 });
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     });
     return NextResponse.json({ text: text ?? "" });
   } catch (e) {
+    log.error("voice.transcribe", e);
     return NextResponse.json({ error: explainGeminiError(e) }, { status: 502 });
   }
 }

@@ -20,15 +20,24 @@ export function usingDevSecret(): boolean {
   return authSecret() === DEV_SECRET;
 }
 
+/**
+ * The development secret is printed in this repository, so anything signed
+ * with it in production could be forged by anyone. Production refuses it.
+ */
+export function secretUsable(): boolean {
+  return !(usingDevSecret() && process.env.NODE_ENV === "production");
+}
+
 const sign = (data: string) => createHmac("sha256", authSecret()).update(data).digest("base64url");
 
 export function seal(value: unknown): string {
+  if (!secretUsable()) throw new Error("AUTH_SECRET is not set. Generate one with `openssl rand -base64 32` and add it to the environment.");
   const data = Buffer.from(JSON.stringify(value), "utf8").toString("base64url");
   return `${data}.${sign(data)}`;
 }
 
 export function unseal<T>(raw: string | undefined | null): T | null {
-  if (!raw) return null;
+  if (!raw || !secretUsable()) return null;
   const dot = raw.lastIndexOf(".");
   if (dot <= 0) return null; // legacy unsigned cookie
   const data = raw.slice(0, dot);

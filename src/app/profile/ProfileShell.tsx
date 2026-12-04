@@ -2,16 +2,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
+import YourData from "./YourData";
 import ProfileForm from "./ProfileForm";
 import Palette from "../Palette";
 import Chat from "../Chat";
 import type { Session } from "@/lib/auth";
 import type { Profile } from "@/lib/types";
+import { forgetOfflinePages } from "@/lib/offline";
 
 export default function ProfileShell({ session, initial }: { session: Session; initial: Profile }) {
   const router = useRouter();
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   async function signOut() {
+    await forgetOfflinePages();
     await fetch("/api/auth", { method: "POST", body: JSON.stringify({ action: "signout" }), headers: { "content-type": "application/json" } });
     router.push("/");
   }
@@ -66,6 +69,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
           </p>
         </section>
         <ProfileForm initial={initial} />
+        <YourData email={session.email} />
       </motion.main>
     </>
   );

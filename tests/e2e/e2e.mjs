@@ -57,6 +57,7 @@ async function signUp(page, name, who) {
   const addr = email(who);
   await page.fill('input[type="email"]', addr);
   await page.fill('input[type="password"]', PASSWORD);
+  await page.locator(".consent-check input").check();
   await page.getByRole("button", { name: "Create account →" }).click();
   await page.waitForURL("**/onboarding", { timeout: 30_000 });
   return addr;
@@ -125,6 +126,16 @@ await section_("Public pages and security", async () => {
     await ctx.addCookies([{ name: "qadam_session", value: forged, url: BASE }]);
     await page.goto(`${BASE}/feed`);
     check("forged session cookie rejected", page.url().includes("/sign-in"), page.url().replace(BASE, ""));
+  });
+  await step("sign-in needs proof", async () => {
+    const r = await anon.post(`${BASE}/api/auth`, { data: { email: "victim@example.com", name: "Victim", provider: "google" } });
+    check("typing an email alone doesn't sign anyone in", r.status() === 400 && !(r.headers()["set-cookie"] ?? "").includes("qadam_session"), `HTTP ${r.status()}`);
+    const v = await anon.post(`${BASE}/api/auth`, { data: { action: "verify", email: "victim@example.com", code: "000000", consent: true } });
+    check("a guessed sign-in code is refused", v.status() === 400, `HTTP ${v.status()}`);
+  });
+  await step("Gemini check is private", async () => {
+    const r = await anon.get(`${BASE}/api/health/gemini`);
+    check("anonymous Gemini check refused", r.status() === 401, `HTTP ${r.status()}`);
   });
   await step("signed links", async () => {
     check("bad unsubscribe link refused", (await anon.get(`${BASE}/api/reminders/unsubscribe?t=forged`)).status() === 400);
@@ -292,9 +303,9 @@ await section_("CV and typed onboarding", async () => {
   });
 });
 
-// ───────────────────────────────────────────────────────── 4. Feed and the agent crew
+// ───────────────────────────────────────────────────────── 4. Feed and refresh
 let opp; // a curated opportunity Ayesha qualifies for
-await section_("Feed and agent crew", async () => {
+await section_("Feed and refresh", async () => {
   const { page } = student;
   await page.goto(`${BASE}/feed`, { waitUntil: "networkidle" });
   await page.waitForTimeout(1500);
@@ -310,22 +321,12 @@ await section_("Feed and agent crew", async () => {
     check("matcher explains every score", eligible.every((m) => m.reasons?.length > 0), `${eligible.length} eligible`);
     opp = eligible.find((m) => m.opportunity.verified === "curated" && m.opportunity.documents.some((d) => /cv/i.test(d)))?.opportunity ?? eligible[0]?.opportunity;
   });
-  await step("pull new", async () => {
-    await page.getByText("Pull new ↓").click();
-    await page.waitForSelector(".toast", { timeout: 60_000 });
-    const toast = await page.textContent(".toast");
-    check('"Pull new" sweeps the sources', /sources responded|already|up to date|new/i.test(toast || ""), (toast || "").trim());
-  });
-  await step("crew", async () => {
-    await page.getByText("▶ Run the crew").click();
-    await page.waitForSelector("text=Crew complete.", { timeout: 120_000 });
-    const done = await page.locator(".crew-card.done").count();
-    check("all six agents complete, with a live trace", done === 6, `${done}/6 agents`);
-    const zip = await page.request.get(`${BASE}/api/agents/run`);
-    check("application packs download as a zip", zip.ok() && zip.headers()["content-type"] === "application/zip", `${(await zip.body()).length} bytes`);
-    await shot(page, "07-crew");
-    const close = page.getByRole("button", { name: "Done" });
-    if (await close.isVisible().catch(() => false)) await close.click(); // the panel may already have closed
+  await step("refresh", async () => {
+    await page.getByText("↻ Refresh my matches").click();
+    await page.locator(".refresh-line", { hasText: /matches from \d+ listings/ }).waitFor({ timeout: 120_000 });
+    const line = await page.textContent(".refresh-line");
+    check('"Refresh my matches" sweeps, matches and prepares plans', /matches from \d+ listings/.test(line || ""), (line || "").trim());
+    await shot(page, "07-refresh");
   });
 });
 
@@ -380,7 +381,7 @@ await section_("Opportunity: prepare, draft, review, apply", async () => {
     await page.waitForSelector("textarea", { timeout: 30_000 });
     await page.fill("textarea", "In 2025 I built KisanMandi, a Flutter app for wheat prices. Farmers in Multan were selling 15% below market. I interviewed 40 farmers, built the app in 6 weeks and trained volunteers. Result: 1,200 farmers use it and report better prices. That is why I want this programme: to turn it into AI tools for Pakistani agriculture.");
     await page.getByText(/Submit answer/).click();
-    await page.waitForFunction(() => /specificity/i.test(document.querySelector("main")?.textContent || ""), null, { timeout: 60_000 });
+    await page.waitForFunction(() => /A number or date/.test(document.querySelector("main")?.textContent || ""), null, { timeout: 60_000 });
     check("interview rehearsal scores an answer", true);
     await shot(page, "10-rehearse");
   });

@@ -6,20 +6,19 @@ import { allOpportunities } from "@/lib/discovery";
 import { runAutoApply } from "@/lib/autoapply";
 import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
-import { kvGet, kvSet } from "@/lib/kv";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const zipKey = (email: string) => `crewzip:${email.toLowerCase()}`;
 const sseLine = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`;
 
 export async function POST() {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in to run the crew." }, { status: 401 });
-  const limit = rateLimit(`crew:${session.email}`, 3, 5 * 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "crew", 3, 5 * 60_000);
+  if (blocked) return blocked;
 
   const profile = await currentProfile();
   const { opportunities, discovered } = await allOpportunities(OPPORTUNITIES);
@@ -44,7 +43,6 @@ export async function POST() {
           { profile, now, curated: OPPORTUNITIES, opportunities, discoveredIds: new Set(discovered.map((d) => d.opportunity.id)), owner: session.email },
           (ev) => send({ type: "event", ev }),
         );
-        if (ctx.zipBytes) await kvSet(zipKey(session.email), Buffer.from(ctx.zipBytes).toString("base64"), 86_400);
         const queue = await runAutoApply({ owner: session.email, profile, now, opportunities: ctx.opportunities });
         send({
           type: "done",
@@ -54,12 +52,12 @@ export async function POST() {
             queued: ctx.priority.length,
             drafted: ctx.drafts.length,
             prepared: queue.queue.records.length,
-            zipBytes: ctx.zipBytes?.byteLength ?? 0,
             ms,
           },
           transcript,
         });
       } catch (e) {
+        log.error("agents.run", e);
         send({ type: "error", error: friendlyError(e) });
       } finally {
         if (open) {
@@ -73,16 +71,5 @@ export async function POST() {
 
   return new NextResponse(stream, {
     headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", "x-accel-buffering": "no" },
-  });
-}
-
-/** Download the zip from this student's latest crew run. */
-export async function GET() {
-  const session = await currentSession();
-  if (!session) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
-  const b64 = await kvGet<string>(zipKey(session.email));
-  if (!b64) return NextResponse.json({ error: "No crew run yet — run the crew first." }, { status: 404 });
-  return new NextResponse(new Uint8Array(Buffer.from(b64, "base64")), {
-    headers: { "content-type": "application/zip", "content-disposition": `attachment; filename="qadam-crew-run.zip"` },
   });
 }

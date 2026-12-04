@@ -56,7 +56,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          Your scholarship agent for Pakistan. Every morning it finds what you qualify for, messages you on WhatsApp before deadlines,
+          Your scholarship agent for Pakistan. Every morning it finds what you qualify for, reminds you before deadlines,
           and catches the fake “pay Rs 3,000 on JazzCash” posts before you lose money. In Urdu, Roman Urdu, Punjabi or English. Set up in 4 taps.
         </motion.p>
 
@@ -80,7 +80,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <h2>Why not just ChatGPT?</h2>
         <div className="why-grid">
           {[
-            { icon: "📲", title: "It messages you first", body: "A new match or a deadline in 7 days? Qadam sends you a WhatsApp in your language. You don't have to remember to ask." },
+            { icon: "📲", title: "It messages you first", body: "A new match or a deadline in 7 days? Qadam emails you in your language (or sends a WhatsApp, where that's switched on). You don't have to remember to ask." },
             { icon: "🛡️", title: "It catches scams", body: "Forward any Instagram or WhatsApp post. Qadam checks the fee, the link and Google, then tells you: real, or a scam. Every scam a student finds warns everyone." },
             { icon: "🇵🇰", title: "It knows Pakistan", body: "Today's live listings with real deadlines, HEC and domicile rules, and your CGPA. A rules engine decides “you qualify”, so it never guesses." },
           ].map((c, i) => (
@@ -100,7 +100,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
               ["“Do I qualify?”", "Can guess wrong", "Rule-checked vs your profile"],
               ["Scam posts", "No warning", "Fact-checked + community alerts"],
               ["Remembers you", "Starts over", "Tracks every application"],
-              ["Reaches you", "Only in the app", "WhatsApp + email"],
+              ["Reaches you", "Only in the app", "Email (+ WhatsApp)"],
             ].map(([k, a, b]) => (
               <tr key={k}><th>{k}</th><td>{a}</td><td><b>✓ {b}</b></td></tr>
             ))}
@@ -141,7 +141,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             viewport={{ once: true }}
           >
             <div style={{ fontSize: "36px", fontWeight: 700, color: "#000" }}>5 mins</div>
-            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>From discovery to ready-to-submit</div>
+            <div style={{ color: "#666666", fontSize: "14px", marginTop: "8px" }}>From discovery to a plan you can follow</div>
           </motion.div>
         </div>
       </section>

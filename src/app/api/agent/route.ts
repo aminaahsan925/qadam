@@ -25,7 +25,7 @@ function origin(req: Request) {
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in to talk to Qadam." }, { status: 401 });
-  const limit = rateLimit(`agent:${session.email}`, 12, 60_000);
+  const limit = await rateLimit(`agent:${session.email}`, 12, 60_000);
   if (!limit.ok) return tooMany(limit.retryAfterSec);
 
   const body = (await req.json().catch(() => ({}))) as { messages?: unknown; attachment?: { mimeType?: string; data?: string; name?: string } };

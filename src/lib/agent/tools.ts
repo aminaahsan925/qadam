@@ -170,7 +170,8 @@ export const TOOLS: Tool[] = [
       const image = a.useAttachment && ctx.attachment?.mimeType.startsWith("image/") ? { mimeType: ctx.attachment.mimeType, data: ctx.attachment.data } : undefined;
       const v = await analyzePost({ text: str(a.text, 9000) || undefined, url: str(a.url, 500) || undefined, image }, ctx.profile, { now: ctx.now, fetchImpl: ctx.fetchImpl });
       if (!v.isOpportunity || !v.opportunity) return { detail: "Not an opportunity", result: { isOpportunity: false, reason: v.reason } };
-      const shared = await addShared(v.opportunity, ctx.now).catch(() => null);
+      // A post the scam rules rate high-risk is never added to the shared pool (same rule as Check a post).
+      const shared = v.opportunity.risk?.level === "high" ? null : await addShared(v.opportunity, ctx.session.email, ctx.now).catch(() => null);
       const opp = shared?.opportunity ?? v.opportunity;
       if (!ctx.opportunities.some((o) => o.id === opp.id)) ctx.opportunities.push(opp);
       const m = matchOpportunity(ctx.profile, opp, ctx.now);
@@ -213,13 +214,13 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "draft_statement",
-    label: () => "Drafting the personal statement",
-    description: "Write the personal statement / essay for one opportunity from the student's own facts only. Long: the student reads and downloads it on the opportunity page.",
+    label: () => "Planning the personal statement",
+    description: "Make a plan for the personal statement / essay for one opportunity: what each paragraph must do and which of the student's own facts belong there. Qadam never writes the statement itself; the student writes it from the plan on the opportunity page.",
     parameters: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
     async run(a, ctx) {
       const opp = need(ctx, a.id);
       const w = await writeStatement(ctx.profile, opp, { cacheScope: ctx.session.email, timeoutMs: 30_000 });
-      await log(ctx, "draft", `Drafted the statement for “${opp.title}”`, opp.id);
+      await log(ctx, "draft", `Planned the statement for “${opp.title}”`, opp.id);
       return { detail: `${w.statement.split(/\s+/).length} words`, result: { id: opp.id, words: w.statement.split(/\s+/).length, opening: w.statement.slice(0, 500), page: `/opportunity/${opp.id}` } };
     },
   },

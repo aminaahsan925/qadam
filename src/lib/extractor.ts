@@ -58,8 +58,15 @@ const COUNTRIES = [
   "Korea", "Taiwan", "Singapore", "Malaysia", "Thailand", "Indonesia", "Saudi Arabia", "UAE", "Qatar", "Brunei",
   "Russia", "Estonia", "Romania", "Greece", "Israel", "Egypt", "Morocco", "South Africa", "Kenya", "Rwanda", "Cuba",
   "Bangladesh", "India", "Sri Lanka", "Nepal", "Iran", "Kazakhstan", "Uzbekistan", "Azerbaijan", "Kyrgyzstan", "Oman", "Kuwait",
-  "Bahrain", "Jordan", "Mexico", "Brazil", "Chile", "Scotland",
+  "Bahrain", "Jordan", "Mexico", "Brazil", "Chile", "Scotland", "Nigeria", "Ghana", "Uganda", "Ethiopia", "Tanzania",
+  "Zambia", "Zimbabwe", "Philippines", "Vietnam", "Ukraine",
 ];
+/** Cities that place a listing in a country when the title names no country. */
+const CITIES: Record<string, string> = {
+  Delhi: "India", Mumbai: "India", Bengaluru: "India", Bangalore: "India", Hyderabad: "India", Chennai: "India",
+  Lagos: "Nigeria", Abuja: "Nigeria", Nairobi: "Kenya", Accra: "Ghana", Kampala: "Uganda", Dhaka: "Bangladesh", Kathmandu: "Nepal",
+  Colombo: "Sri Lanka", Kyiv: "Ukraine", Lviv: "Ukraine", Manila: "Philippines",
+};
 const COUNTRY_ALIASES: Record<string, string> = { UK: "United Kingdom", USA: "United States", Korea: "South Korea", Türkiye: "Turkey" };
 const ADJECTIVES: Record<string, string> = {
   Chinese: "China", Japanese: "Japan", Korean: "South Korea", German: "Germany", French: "France", British: "United Kingdom",
@@ -75,8 +82,63 @@ export function hostCountry(title: string): string | undefined {
     if (new RegExp(`\\b${c}\\b`).test(title)) return COUNTRY_ALIASES[c] ?? c;
   }
   for (const [adj, c] of Object.entries(ADJECTIVES)) if (new RegExp(`\\b${adj}\\b`).test(title)) return c;
+  for (const [city, c] of Object.entries(CITIES)) if (new RegExp(`\\b${city}\\b`).test(title)) return c;
+  if (/\bafrica\b/i.test(title)) return "Africa";
   if (/\bonline\b|\bvirtual\b|\bremote\b/i.test(title)) return "Online";
   return undefined;
+}
+
+/** Demonyms that reserve a listing for one country or region ("for Nigerian youth", "to Bangladeshi students"). */
+const NATIONALITIES: Record<string, string> = {
+  indian: "India", nigerian: "Nigeria", kenyan: "Kenya", ghanaian: "Ghana", african: "Africa", "southern african": "Africa",
+  "south african": "South Africa", "east african": "Africa", "west african": "Africa", bangladeshi: "Bangladesh", nepali: "Nepal",
+  nepalese: "Nepal", "sri lankan": "Sri Lanka", egyptian: "Egypt", filipino: "Philippines", indonesian: "Indonesia",
+  vietnamese: "Vietnam", american: "United States", eu: "European Union", european: "European Union", british: "United Kingdom",
+  canadian: "Canada", australian: "Australia", ugandan: "Uganda", zambian: "Zambia", zimbabwean: "Zimbabwe", ethiopian: "Ethiopia",
+  rwandan: "Rwanda", tanzanian: "Tanzania", malaysian: "Malaysia", chinese: "China", ukrainian: "Ukraine", afghan: "Afghanistan",
+  palestinian: "Palestine",
+};
+const DEMONYM = Object.keys(NATIONALITIES).sort((a, b) => b.length - a.length).join("|");
+/** "for Nigerian youth", "to Bangladeshi students", "Ruth First Scholarship for Southern Africans". */
+const RESERVED_FOR = new RegExp(`\\b(?:for|to)\\s+(?:young\\s+|aspiring\\s+|emerging\\s+|talented\\s+)?(${DEMONYM})s?\\b(?!\\s+(?:universit|institut|compan|government))`, "i");
+const YOUNG_DEMONYMS = new RegExp(`\\b(?:young|aspiring)\\s+(${DEMONYM})s\\b|\\b(${DEMONYM})\\s+(?:students|researchers|scholars|leaders|youth|women|professionals|entrepreneurs|citizens|nationals|journalists|innovators)\\b`, "i");
+/** "Grant for Startups and Developers in Nigeria", "Opportunities Across Africa". */
+const LOCAL_ENTITIES = new RegExp(`\\b(?:startups?|developers?|entrepreneurs?|organi[sz]ations?|ngos?|youths?|women|residents|smes?|innovators?|opportunities)\\s+(?:in|across|from)\\s+(${[...COUNTRIES, "Africa"].join("|")})\\b`, "i");
+const OPEN_TO_ALL = /\b(all nationalities|any nationality|open to (?:all|international|students from (?:all|any))|international (?:students|applicants|candidates)|students from (?:all|any) countr|citizens of (?:all|any) countr|all countries|applicants from around the world|global applicants)\b/i;
+const PAKISTANI_APPLICANTS = /\b(pakistani (?:students|applicants|nationals|citizens|youth|graduates|women|candidates)|(?:students|applicants|citizens|nationals) (?:from|of) pakistan|pakistan(?:is)? (?:can|may|are eligible to) apply|open to pakistan|including pakistan)\b/i;
+
+/**
+ * Who may apply, as far as the text says. `countries` is set only when the listing is reserved
+ * for named countries; `openToAll` only when it says any nationality may apply. Neither means
+ * the listing is silent, and the matcher then asks the student to check the official page.
+ */
+export function eligibilityFromText(title: string, body: string, type: OppType): { countries: string[]; openToAll?: boolean; pakistanMentioned?: boolean } {
+  const all = `${title}\n${body}`;
+  if (PAKISTANI_APPLICANTS.test(all)) return { countries: ["Pakistan"], pakistanMentioned: true };
+  const reserved = RESERVED_FOR.exec(title) ?? YOUNG_DEMONYMS.exec(title);
+  const demonym = reserved?.[1] ?? reserved?.[2];
+  if (demonym) return { countries: [NATIONALITIES[demonym.toLowerCase()] ?? demonym] };
+  const local = LOCAL_ENTITIES.exec(title);
+  if (local) return { countries: [COUNTRY_ALIASES[local[1]] ?? local[1]] };
+  if (OPEN_TO_ALL.test(all)) return { countries: [], openToAll: true };
+  // A grant or job run by a body in one country is, unless it says otherwise, for people there.
+  const host = hostCountry(title);
+  if ((type === "grant" || type === "job") && host && host !== "Online") return { countries: [host] };
+  // An internship in a named city ("Technical Internship in Delhi") is local hiring. Internships
+  // named only by country (Mitacs in Canada, DAAD in Germany) often take internationals: left unstated.
+  const city = Object.entries(CITIES).find(([c]) => new RegExp(`\\b${c}\\b`).test(title));
+  if (type === "internship" && city) return { countries: [city[1]] };
+  return { countries: [] };
+}
+
+/**
+ * A programme restricted to women says so plainly ("for women", "female students only",
+ * "women in STEM scholarship"). Mentions like "women are encouraged to apply" don't restrict.
+ */
+const WOMEN_ONLY = /\b(?:(?:only|exclusively) (?:for |open to )?(?:women|female|girls)|(?:women|female|girls)(?: students| applicants| candidates)?[- ]only|for (?:young )?(?:women|female (?:students|applicants|candidates|researchers|scientists|engineers)|girls))\b|\bwomen in (?:stem|tech|ai|science|engineering|computing)\b/i;
+const WOMEN_ENCOURAGED = /\b(?:women|female)[\w ]{0,30}(?:encouraged|especially welcome)\b/i;
+export function womenOnly(text: string): boolean {
+  return WOMEN_ONLY.test(text) && !WOMEN_ENCOURAGED.test(text);
 }
 
 /** Nationalities a listing is reserved for, when that is explicit in the title. */
@@ -217,7 +279,6 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
   const levels = [...new Set(LEVEL_RULES.filter(([re]) => re.test(title)).flatMap(([, l]) => l))];
   const field = FIELD_RULES.map(([re, f]) => ({ f, at: title.search(re) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at)[0]?.f;
   const documents = DOC_RULES.filter(([re]) => re.test(body)).map(([, d]) => d);
-  const mentionsPakistan = /\bpakistan(i|is)?\b/i.test(all);
   const summary = (item.description || item.content)
     .replace(/The post .* first appeared on .*\.?$/i, "")
     .replace(new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`, "i"), "")
@@ -228,7 +289,9 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
     title: clip(title, 160),
     org: publisher ?? item.sourceName,
     type,
-    countries: [],
+    ...eligibilityFromText(title, body, type),
+    ...(womenOnly(`${title}
+${body}`) ? { genders: ["female" as const] } : {}),
     levels: levels.length === 3 ? [] : levels,
     fields: field ? [field] : [],
     skills: SKILLS.filter((s) => new RegExp(`\\b${s}\\b`, "i").test(all)),
@@ -242,7 +305,6 @@ export function itemToOpportunity(item: RssItem, opts: { news?: boolean; default
     hostCountry: hostCountry(title),
     source: item.sourceName,
     publishedAt: Number.isFinite(Date.parse(item.pubDate)) ? new Date(item.pubDate).toISOString() : undefined,
-    pakistanMentioned: mentionsPakistan || undefined,
   };
 }
 

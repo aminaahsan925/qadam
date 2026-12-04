@@ -3,34 +3,54 @@ import { kvGet, kvSet } from "./kv.ts";
 import type { Profile, Opportunity } from "./types.ts";
 
 export interface InterviewQuestion { prompt: string; focus: string }
+/**
+ * Plain checks a student can act on, not a 0–100 grade: a regex can't judge an
+ * interview answer, but it can tell whether there is a number, a name and a result.
+ */
 export interface InterviewScore {
-  overall: number;
-  specificity: number;
-  structure: number;
-  length: number;
+  checks: { label: string; ok: boolean; tip: string }[];
+  words: number;
   feedback: string;
 }
 
+function hash(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h) ^ s.charCodeAt(i);
+  return (h >>> 0).toString(36);
+}
+
 /**
- * Generates 6 likely interview questions tailored to the opportunity's
- * programme type and the student's profile. If GEMINI_API_KEY is set, Gemini
- * writes them; otherwise falls back to the canonical set.
+ * Six likely interview questions for this programme and this student: the panel will ask
+ * about what is in their application, so the questions use their field, achievement and
+ * goals. Gemini writes them when available; otherwise a set built from the same facts.
  */
-export async function generateQuestions(opp: Opportunity, _profile: Profile): Promise<InterviewQuestion[]> {
+export async function generateQuestions(opp: Opportunity, profile: Profile): Promise<InterviewQuestion[]> {
+  const ach = profile.achievements.trim();
+  const goal = profile.goals.trim();
   const fallback: InterviewQuestion[] = [
     { prompt: `Why do you want ${opp.title} and why now?`, focus: "motivation" },
-    { prompt: `Describe a specific time you showed leadership in your community.`, focus: "leadership · STAR" },
+    ach
+      ? { prompt: `You mention: "${ach.slice(0, 140)}${ach.length > 140 ? "…" : ""}". What exactly did you do yourself, and what changed because of it?`, focus: "your evidence" }
+      : { prompt: `Describe a specific time you showed leadership in your community.`, focus: "leadership · STAR" },
     { prompt: `Tell me about a failure. What did you take from it?`, focus: "humility · growth" },
     { prompt: `Why ${opp.org.split(",")[0]} and not another similar programme?`, focus: "fit" },
-    { prompt: `Where will you be in five years, and how does ${opp.title} change that?`, focus: "vision" },
-    { prompt: `What question should I have asked you that I didn't?`, focus: "voice" },
+    goal
+      ? { prompt: `You say your goal is: "${goal.slice(0, 120)}${goal.length > 120 ? "…" : ""}". What is the first concrete step after ${opp.title}?`, focus: "vision" }
+      : { prompt: `Where will you be in five years, and how does ${opp.title} change that?`, focus: "vision" },
+    { prompt: `How will what you learn in ${profile.field} help people back home in ${profile.city || "Pakistan"}?`, focus: "impact" },
   ];
   if (!geminiKey()) return fallback;
-  const cacheKey = `questions:${opp.id}`;
+  const { cvText: _cv, name: _name, ...facts } = profile;
+  const cacheKey = `questions2:${opp.id}:${hash(JSON.stringify(facts))}`;
   const cached = await kvGet<InterviewQuestion[]>(cacheKey);
   if (cached?.length) return cached;
   try {
-    const prompt = `You are coaching a ${opp.type} interview for "${opp.title}" at ${opp.org}. Write six short questions the selection panel is most likely to ask a Pakistani applicant. Return JSON: {"questions":[{"prompt":"...","focus":"one or two words"}]}`;
+    const prompt = [
+      `You are coaching a ${opp.type} interview for "${opp.title}" at ${opp.org}. Write six short questions the selection panel is most likely to ask this Pakistani applicant.`,
+      "At least three must probe what is in their profile below (their achievement, goals, field, skills), the way a panel reads an application before the interview. Never invent facts about them.",
+      `Applicant: ${JSON.stringify(facts)}`,
+      'Return JSON: {"questions":[{"prompt":"...","focus":"one or two words"}]}',
+    ].join("\n");
     const { text } = await geminiGenerate({ prompt, json: true, temperature: 0.5, maxOutputTokens: 700 });
     const m = text?.match(/\{[\s\S]*\}/);
     if (!m) return fallback;
@@ -45,38 +65,32 @@ export async function generateQuestions(opp: Opportunity, _profile: Profile): Pr
 }
 
 /**
- * Scores an interview answer. Deterministic numbers (specificity +
- * structure + length) ensure the UI always shows real feedback; Gemini
- * adds a sharp qualitative sentence when available.
+ * Checks an answer for what panels listen for. Gemini, when available, adds the single
+ * sharpest improvement; the checks always work offline.
  */
 export async function scoreAnswer(question: InterviewQuestion, answer: string): Promise<InterviewScore> {
-  const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
-  const specifics = (answer.match(/\d+\s*(year|month|week|day|hour|%|students?|users?|people|rupees?|pkr|usd|points?)/gi) || []).length;
+  const words = answer.trim().split(/\s+/).filter(Boolean).length;
+  const hasNumber = /\d/.test(answer);
   // Capitalised words that do not start a sentence: names of people, places, projects.
-  const names = (answer.match(/(?<![.!?]\s|^)\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]+)*/g) || []).length;
-
-  const specificity = Math.min(100, (specifics * 20) + (names * 10));
-  const length = wordCount >= 70 && wordCount <= 130 ? 100 : wordCount < 40 ? 40 : wordCount > 200 ? 55 : 80;
-  const structure = /(situation|task|action|result|context|then|finally|outcome)/i.test(answer) ? 85 : 55;
-
-  const overall = Math.round((specificity * 0.4) + (structure * 0.3) + (length * 0.3));
-  let feedback = structuralFeedback(wordCount, specifics, names);
-
+  const hasName = /(?<![.!?]\s|^)\b[A-Z][a-z]{2,}/.test(answer) || /[\u0600-\u06FF]/.test(answer);
+  const hasResult = /\b(result|so that|because of|which meant|led to|outcome|now|increased|reduced|saved|won|grew|learned|learnt)\b/i.test(answer);
+  const checks = [
+    { label: "A number or date", ok: hasNumber, tip: 'Say "400 records a month" or "in 2025", not "a lot" or "recently".' },
+    { label: "A real name", ok: hasName, tip: "Name one person, project, place or organisation. It's what the panel remembers." },
+    { label: "What changed", ok: hasResult, tip: "End with the result: what was different because of what you did." },
+    { label: "About a minute", ok: words >= 60 && words <= 160, tip: words < 60 ? `${words} words is short for a spoken answer. Add one example.` : `${words} words is long. Keep one story.` },
+  ];
+  let feedback = checks.filter((c) => !c.ok).map((c) => c.tip)[0] ?? "Specific, named and with a result. Now say it out loud twice without notes.";
   if (geminiKey() && answer.trim().length > 10) {
     try {
-      const prompt = `You are a scholarship interview coach. The question was: "${question.prompt}" (focus: ${question.focus}). The candidate's answer:\n\n${answer}\n\nIn 2–3 sentences, give the single sharpest improvement. Be specific, kind, direct. No praise sandwich, no bullet lists.`;
+      const prompt = `You are a scholarship interview coach. The question was: "${question.prompt}" (focus: ${question.focus}). The candidate's answer:
+
+${answer}
+
+In 2–3 sentences, give the single sharpest improvement. Be specific, kind, direct. Do not rewrite the answer for them. No praise sandwich, no bullet lists.`;
       const { text } = await geminiGenerate({ prompt, temperature: 0.4, maxOutputTokens: 300 });
       if (text) feedback = text;
     } catch {}
   }
-  return { overall, specificity, structure, length, feedback };
-}
-
-function structuralFeedback(words: number, specifics: number, names: number): string {
-  const parts: string[] = [];
-  if (words < 50) parts.push(`At ${words} words you're about half the length a panel expects. Add one concrete example.`);
-  else if (words > 200) parts.push(`${words} words is too long for a spoken answer. Cut to one story.`);
-  if (specifics === 0) parts.push(`No numbers or dates. Interviewers hire specificity: say "400 records a month", not "a lot".`);
-  if (names === 0) parts.push(`Name one real person, project or place. It's what the panel remembers.`);
-  return parts.join(" ") || `Clear, specific answer — good structure.`;
+  return { checks, words, feedback };
 }

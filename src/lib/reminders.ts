@@ -1,15 +1,16 @@
 import type { Profile, MatchResult, Opportunity } from "./types.ts";
 import type { Lang } from "./language.ts";
-import { kvGet, kvSet } from "./kv.ts";
+import { kvGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers } from "./kv.ts";
 import { seal, unseal } from "./seal.ts";
 import { rankFeed } from "./matcher.ts";
 import { OPPORTUNITIES } from "./opportunities.ts";
 import { allOpportunities, readDiscovery } from "./discovery.ts";
-import { readQueue } from "./autoapply.ts";
+import { readQueue, isApplied } from "./autoapply.ts";
 import { sendEmail, sendWhatsApp, type SendResult } from "./notify.ts";
+import { log, who } from "./log.ts";
 
 /**
- * Opt-in reminders by email and WhatsApp: deadlines 7/3/1 days out, new
+ * Opt-in reminders by email and WhatsApp: deadlines within 7, 3 and 1 days, new
  * matching opportunities and hackathons, and a weekly top-3. Only students
  * who gave consent are messaged; every message carries an unsubscribe link.
  */
@@ -22,6 +23,8 @@ export interface Contact {
   whatsappOn: boolean;
   language: Lang;
   consentAt: string;
+  /** Opportunity id → the smallest deadline threshold (7, 3 or 1 days) already reminded about. */
+  reminded?: Record<string, number>;
   updatedAt: string;
   lastSentAt?: string;
   /** Set once the student clicked the confirmation link (or signed in with Google, which verifies the address). */
@@ -30,7 +33,19 @@ export interface Contact {
 }
 
 const contactKey = (email: string) => `contact:${email.toLowerCase()}`;
-const SUBSCRIBERS = "subscribers";
+/** A Redis set: adding or removing one student is a single command, so concurrent saves can't drop anyone. */
+const SUBSCRIBERS = "subscribers:set";
+const LEGACY_SUBSCRIBERS = "subscribers";
+
+/** Everyone with reminders on. Moves the old JSON-array list into the set the first time. */
+export async function readSubscribers(): Promise<string[]> {
+  const legacy = await kvGet<string[]>(LEGACY_SUBSCRIBERS, { fresh: true });
+  if (Array.isArray(legacy)) {
+    for (const e of legacy) await kvSAdd(SUBSCRIBERS, e);
+    await kvDel(LEGACY_SUBSCRIBERS);
+  }
+  return kvSMembers(SUBSCRIBERS);
+}
 
 /** Pakistani formats (0300-1234567, +92 300 1234567, 92300…) and other E.164 numbers → digits only. */
 export function normalizePhone(raw: string): string | null {
@@ -50,11 +65,16 @@ export async function readContact(email: string): Promise<Contact | null> {
 
 export async function saveContact(c: Contact): Promise<void> {
   await kvSet(contactKey(c.email), c);
-  const subs = (await kvGet<string[]>(SUBSCRIBERS, { fresh: true })) ?? [];
-  const on = c.emailOn || c.whatsappOn;
-  const has = subs.includes(c.email);
-  if (on && !has) await kvSet(SUBSCRIBERS, [...subs, c.email].slice(-5000));
-  if (!on && has) await kvSet(SUBSCRIBERS, subs.filter((e) => e !== c.email));
+  if (c.emailOn || c.whatsappOn) await kvSAdd(SUBSCRIBERS, c.email.toLowerCase());
+  else await kvSRem(SUBSCRIBERS, c.email.toLowerCase());
+}
+
+/** Account deletion: drop the contact record and the subscription. */
+export async function forgetContact(email: string): Promise<void> {
+  const e = email.toLowerCase();
+  await kvDel(contactKey(e));
+  await readSubscribers(); // finish any migration first, so the address can't come back from the old list
+  await kvSRem(SUBSCRIBERS, e);
 }
 
 export function unsubscribeToken(email: string): string {
@@ -108,7 +128,17 @@ export async function sendConfirmation(contact: Contact, origin?: string, fetchI
 }
 
 export interface DigestItem { kind: "deadline" | "new" | "hackathon" | "top"; title: string; org: string; daysLeft: number | null; deadline: string | null; url: string; score: number }
-export interface Digest { items: DigestItem[]; subject: string; text: string; html: string; line: string; reason: "deadlines" | "new" | "weekly" | "test"; unsubscribeUrl: string }
+export interface Digest {
+  items: DigestItem[]; subject: string; text: string; html: string; line: string; reason: "deadlines" | "new" | "weekly" | "test"; unsubscribeUrl: string;
+  /** Deadline thresholds this digest covers, to merge into the contact once it is sent. */
+  reminded: Record<string, number>;
+}
+
+/** Remind once when a deadline comes within 7 days, again within 3, and again within 1. */
+export function threshold(daysLeft: number | null): number | null {
+  if (daysLeft === null || daysLeft < 0) return null;
+  return daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : daysLeft <= 7 ? 7 : null;
+}
 
 const COPY: Record<Lang, {
   subject: (n: number, urgent: boolean) => string;
@@ -153,16 +183,25 @@ export function buildDigest(input: {
   appUrl: string;
   unsubscribeUrl: string;
   test?: boolean;
+  /** What this student was already reminded about. A missed day (cron outage) is caught up, not skipped. */
+  reminded?: Record<string, number>;
 }): Digest | null {
   const lang: Lang = input.profile.language ?? "en";
   const c = COPY[lang];
-  const open = input.matches.filter((m) => m.eligible && !input.submittedIds.has(m.opportunity.id));
+  // Reminders only for confirmed fits: never nudge a student toward a listing that may not take them.
+  const open = input.matches.filter((m) => m.eligible && m.confirmed && !input.submittedIds.has(m.opportunity.id));
   const toItem = (m: MatchResult, kind: DigestItem["kind"]): DigestItem => ({
     kind, title: m.opportunity.title, org: m.opportunity.org, daysLeft: m.daysLeft, deadline: m.opportunity.deadline,
     url: `${input.appUrl}/opportunity/${encodeURIComponent(m.opportunity.id)}#prepare`, score: m.score,
   });
 
-  let items = open.filter((m) => m.daysLeft !== null && [1, 3, 7].includes(m.daysLeft)).map((m) => toItem(m, "deadline"));
+  const done = input.reminded ?? {};
+  const due = open.filter((m) => {
+    const t = threshold(m.daysLeft);
+    return t !== null && !(done[m.opportunity.id] <= t);
+  });
+  const reminded = Object.fromEntries(due.map((m) => [m.opportunity.id, threshold(m.daysLeft)!]));
+  let items = due.map((m) => toItem(m, "deadline"));
   let reason: Digest["reason"] = "deadlines";
   const fresh = open.filter((m) => input.newIds.has(m.opportunity.id) && m.score >= 55).slice(0, 3);
   items.push(...fresh.map((m) => toItem(m, m.opportunity.type === "hackathon" ? "hackathon" : "new")));
@@ -195,7 +234,7 @@ export function buildDigest(input: {
  <p style="font-size:12px;color:#999;text-align:center;margin-top:16px"><a href="${esc(input.unsubscribeUrl)}" style="color:#999">${esc(c.unsub)}</a></p>
 </div></body></html>`;
   const line = `${items.map((i) => `${i.title} — ${label(i)}${i.deadline ? ` (${i.deadline})` : ""}`).join(" • ")} • ${c.outro} ${input.appUrl}/feed`;
-  return { items, subject, text, html, line, reason, unsubscribeUrl: input.unsubscribeUrl };
+  return { items, subject, text, html, line, reason, unsubscribeUrl: input.unsubscribeUrl, reminded };
 }
 
 export function appUrl(fallbackOrigin?: string): string {
@@ -216,12 +255,13 @@ export async function digestFor(contact: Contact, opts: { now?: Date; origin?: s
   return buildDigest({
     profile: { ...profile, language: profile.language ?? contact.language },
     matches: rankFeed(profile, opportunities, now),
-    submittedIds: new Set(queue.records.filter((r) => r.status === "submitted").map((r) => r.id)),
+    submittedIds: new Set(queue.records.filter((r) => isApplied(r.status)).map((r) => r.id)),
     newIds,
     now,
     appUrl: base,
     unsubscribeUrl: `${base}/api/reminders/unsubscribe?t=${encodeURIComponent(unsubscribeToken(contact.email))}`,
     test: opts.test,
+    reminded: opts.test ? undefined : contact.reminded,
   });
 }
 
@@ -249,30 +289,45 @@ export async function deliver(contact: Contact, digest: Digest, fetchImpl?: type
   return results;
 }
 
-/** Daily job: one digest per subscriber per day at most. */
-export async function runReminders(opts: { now?: Date; origin?: string; limit?: number } = {}): Promise<{ subscribers: number; sent: number; skipped: number; errors: number }> {
+/** Daily job: one digest per subscriber per day at most, for every subscriber, a few at a time. */
+export async function runReminders(opts: { now?: Date; origin?: string; concurrency?: number; budgetMs?: number } = {}): Promise<{ subscribers: number; sent: number; skipped: number; errors: number; unfinished: number }> {
   const now = opts.now ?? new Date();
   const day = now.toISOString().slice(0, 10);
-  const subs = ((await kvGet<string[]>(SUBSCRIBERS)) ?? []).slice(0, opts.limit ?? 300);
+  const deadline = Date.now() + (opts.budgetMs ?? 240_000);
+  const subs = await readSubscribers();
   const { opportunities } = await allOpportunities(OPPORTUNITIES);
-  let sent = 0, skipped = 0, errors = 0;
-  for (const email of subs) {
+  let sent = 0, skipped = 0, errors = 0, next = 0;
+
+  async function one(email: string) {
     const contact = await readContact(email);
     if (!contact || isTestAccount(contact.email) || (!contact.emailOn && !contact.whatsappOn) || contact.lastSentAt?.startsWith(day)) {
       skipped += 1;
-      continue;
+      return;
     }
     const digest = await digestFor(contact, { now, origin: opts.origin, opportunities }).catch(() => null);
     if (!digest) {
       skipped += 1;
-      continue;
+      return;
     }
     const results = await deliver(contact, digest);
     if (results.some((r) => r.status === "sent")) {
       sent += 1;
-      await saveContact({ ...contact, lastSentAt: now.toISOString() });
+      // Forget thresholds for listings no longer in the digest's reach (closed or submitted).
+      const reminded = Object.fromEntries(Object.entries({ ...contact.reminded, ...digest.reminded }).filter(([id]) => opportunities.some((o) => o.id === id && (!o.deadline || o.deadline >= day))));
+      await saveContact({ ...contact, lastSentAt: now.toISOString(), reminded });
     }
+    for (const r of results) if (r.status === "error") log.warn("reminders.send_failed", { channel: r.channel, who: who(email), detail: r.detail?.slice(0, 200) });
     if (results.some((r) => r.status === "error")) errors += 1;
   }
-  return { subscribers: subs.length, sent, skipped, errors };
+
+  // A pool of workers; stop starting new ones near the time limit. The rest are picked up
+  // by the next run, because lastSentAt only changes for those actually sent.
+  const workers = Array.from({ length: Math.min(opts.concurrency ?? 8, subs.length) }, async () => {
+    while (next < subs.length && Date.now() < deadline) {
+      const email = subs[next++];
+      await one(email).catch(() => { errors += 1; });
+    }
+  });
+  await Promise.all(workers);
+  return { subscribers: subs.length, sent, skipped, errors, unfinished: subs.length - next };
 }

@@ -1,5 +1,6 @@
 import type { Level, Profile } from "./types.ts";
 import { geminiJson, type Part } from "./gemini.ts";
+import { optionalDetails } from "./details.ts";
 import { detectLang, replyLanguageRule, hasForeignScript, type Lang } from "./language.ts";
 
 /**
@@ -42,6 +43,9 @@ const PROFILE_SCHEMA = {
     goals: { type: "string" },
     financialNeed: { type: "boolean" },
     experienceYears: { type: "number" },
+    birthYear: { type: "integer", description: "Only if the student says it (or their age)." },
+    gender: { type: "string", enum: ["female", "male", "other"], description: "Only if the student states it. Never infer it from a name." },
+    domicile: { type: "string", description: "Province of domicile, only if they say it differs from their city's." },
   },
 };
 
@@ -128,6 +132,7 @@ export function sanitizePatch(raw: unknown): Partial<Profile> {
   if (typeof r.financialNeed === "boolean") out.financialNeed = r.financialNeed;
   const exp = Number(r.experienceYears);
   if (Number.isFinite(exp) && exp >= 0 && exp <= 50 && r.experienceYears !== undefined && r.experienceYears !== null) out.experienceYears = exp;
+  Object.assign(out, optionalDetails({ birthYear: r.birthYear, gender: r.gender, domicile: r.domicile }));
   return out;
 }
 
@@ -163,6 +168,7 @@ export function finalizeProfile(p: Partial<Profile>, language: Lang): Profile {
     financialNeed: p.financialNeed ?? false,
     goals: p.goals ?? "",
     language,
+    ...optionalDetails({ birthYear: p.birthYear, gender: p.gender, domicile: p.domicile }),
   };
 }
 

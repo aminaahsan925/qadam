@@ -13,7 +13,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in first." }, { status: 401 });
-  const limit = rateLimit(`verify:${session.email}`, 10, 60_000);
+  const limit = await rateLimit(`verify:${session.email}`, 10, 60_000);
   if (!limit.ok) return tooMany(limit.retryAfterSec);
   const b = (await req.json().catch(() => ({}))) as { id?: string; title?: string; org?: string; applyUrl?: string; deadline?: string | null; amount?: string; postText?: string };
   const title = String(b.title ?? "").slice(0, 200).trim();

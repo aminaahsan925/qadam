@@ -5,8 +5,13 @@
  *  - Uses Gemini's OpenAI-compatible endpoint with the API key as a Bearer token
  *    (verified live: text, JSON schema, images, PDFs, audio input, streaming).
  *  - Tries the pinned model, the last model that worked, then current Flash models.
- *    Moves on when a model is retired (404), rate limited (429), overloaded (5xx)
- *    or times out; stops at once on key problems and remembers that for a minute.
+ *    Moves on when a model is retired (404), overloaded (5xx) or times out; stops at
+ *    once on key problems and remembers that for a minute.
+ *  - A rate limit (429) usually means the project's quota, which every model shares:
+ *    one other model is tried, then the client backs off for the time Google asks
+ *    (20 s if it doesn't say) instead of spending the next requests on more 429s.
+ *  - Only the fast tier starts a second model in parallel when the first is slow.
+ *    Quality calls are long by nature, and hedging them would double their cost.
  *  - Speech output uses the native endpoint (the compatibility layer can't return
  *    audio); callers fall back to the browser's voice if it fails.
  */
@@ -28,7 +33,7 @@ export function geminiKey(): string | null {
 
 type Tier = "quality" | "fast";
 type Shared = { lastGood?: Partial<Record<Tier, string>>; badUntil?: Record<string, number> };
-type State = Shared & { authFailUntil?: number; authError?: GeminiError; syncedAt?: number };
+type State = Shared & { authFailUntil?: number; authError?: GeminiError; syncedAt?: number; rateLimitedUntil?: number };
 const g = globalThis as typeof globalThis & { __qadamGemini?: State };
 const state = (): State => (g.__qadamGemini ??= {});
 
@@ -177,14 +182,18 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
   if (!key) throw new GeminiError(0, "GEMINI_API_KEY is not set on the server.", [], "NO_KEY");
   const st = state();
   if (st.authFailUntil && st.authFailUntil > Date.now() && st.authError) throw st.authError;
+  if (st.rateLimitedUntil && st.rateLimitedUntil > Date.now()) {
+    throw new GeminiError(429, "Gemini is busy right now. Try again in a minute.", [], "RATE_LIMITED");
+  }
   await syncShared();
 
   const tier: Tier = input.tier ?? "quality";
   const fetchImpl = input.fetchImpl ?? fetch;
   const models = input.models?.length ? input.models : geminiModels(tier);
   const timeoutMs = input.timeoutMs ?? 25_000;
-  const hedgeMs = input.hedgeMs ?? (tier === "fast" ? 3_500 : 8_000);
+  const hedgeMs = input.hedgeMs ?? (tier === "fast" ? 3_500 : Infinity);
   const tried: string[] = [];
+  let rateLimited = 0;
 
   // Staggered race: one model at a time, but if it is slow the next one starts in
   // parallel; the first good answer wins and the others are cancelled.
@@ -214,7 +223,7 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
       const ctrl = new AbortController();
       controllers.push(ctrl);
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-      const hedge = setTimeout(launch, hedgeMs);
+      const hedge = Number.isFinite(hedgeMs) ? setTimeout(launch, hedgeMs) : undefined;
       const failed = (e: GeminiError) => {
         clearTimeout(timer);
         clearTimeout(hedge);
@@ -255,6 +264,12 @@ async function request(input: GenerateInput, stream: boolean): Promise<{ res: Re
           }
           if (err.status === 400) {
             clearTimeout(hedge);
+            return finishWithError(err);
+          }
+          if (err.status === 429 && ++rateLimited >= 2) {
+            clearTimeout(hedge);
+            const wait = Number(res.headers.get("retry-after"));
+            st.rateLimitedUntil = Date.now() + (Number.isFinite(wait) && wait > 0 ? Math.min(wait, 120) : 20) * 1000;
             return finishWithError(err);
           }
           failed(err);

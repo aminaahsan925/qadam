@@ -1,4 +1,4 @@
-import { kvProbe, kvGet, storageBackend } from "./kv.ts";
+import { kvGet, kvProbe, kvSet, storageBackend } from "./kv.ts";
 import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
 import { geminiPing, geminiKey, SEARCH_STATUS_KEY, type SearchStatus } from "./gemini.ts";
@@ -32,11 +32,22 @@ export async function geminiUsable(): Promise<boolean> {
   return (await cachedPing(false)).ok;
 }
 
-async function cachedPing(force: boolean) {
-  // A good answer is trusted for 5 minutes; a failure only for 30 s, so one blip doesn't switch Gemini off.
-  if (!force && g.__qadamPing && Date.now() - g.__qadamPing.at < (g.__qadamPing.value.ok ? 5 * 60_000 : 30_000)) return g.__qadamPing.value;
+type Ping = { at: number; value: Awaited<ReturnType<typeof geminiPing>> };
+const PING_KEY = "health:gemini-ping";
+
+/**
+ * A real Gemini call, shared by every instance through storage. A good answer is trusted
+ * for 5 minutes; a failure only for 30 s, so one blip doesn't switch Gemini off. A forced
+ * re-check happens at most once a minute, whoever asks.
+ */
+export async function cachedPing(force: boolean) {
+  const now = Date.now();
+  const shared = (await kvGet<Ping>(PING_KEY)) ?? g.__qadamPing ?? null;
+  const ttl = force ? 60_000 : shared?.value.ok ? 5 * 60_000 : 30_000;
+  if (shared && now - shared.at < ttl) return shared.value;
   const value = await geminiPing();
-  g.__qadamPing = { at: Date.now(), value };
+  g.__qadamPing = { at: now, value };
+  await kvSet(PING_KEY, g.__qadamPing, 5 * 60);
   return value;
 }
 

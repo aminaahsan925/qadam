@@ -14,16 +14,19 @@ interface Verdict {
   reply: string;
   language: Lang;
   shares?: number;
+  shareStatus?: "pending" | "approved" | "rejected" | "hidden";
   opportunity?: {
     id: string; title: string; org: string; type: string; deadline: string | null; amount: string; hostCountry?: string;
     documents: string[]; applyUrl: string; levels: string[]; regions?: string[]; countries: string[];
+    risk?: { level: "low" | "medium" | "high"; flags: string[] };
   };
-  match?: { eligible: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
+  match?: { eligible: boolean; confirmed?: boolean; score: number; reasons: string[]; blockers: string[]; daysLeft: number | null };
   postText?: string;
 }
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const YES: Record<Lang, string> = { en: "You can apply", roman: "Aap apply kar sakte hain", ur: "آپ اپلائی کر سکتے ہیں", pa: "تسیں اپلائی کر سکدے او" };
+const MAYBE: Record<Lang, string> = { en: "Maybe — check who can apply", roman: "Shayad — eligibility check karein", ur: "شاید — اہلیت چیک کریں", pa: "شاید — اہلیت ویکھو" };
 const HOLD: Record<Lang, string> = { en: "You'd qualify, but don't apply yet: it isn't verified", roman: "Aap eligible hain, lekin abhi apply na karein: yeh verify nahi hua", ur: "آپ اہل ہیں، لیکن ابھی اپلائی نہ کریں: اس کی تصدیق نہیں ہوئی", pa: "تسیں اہل او، پر اجے اپلائی نہ کرو: ایہ پکا نئیں ہویا" };
 const SCAM: Record<Lang, string> = { en: "Don't apply: this looks like a scam", roman: "Apply na karein: yeh fraud lagta hai", ur: "اپلائی نہ کریں: یہ فراڈ لگتا ہے", pa: "اپلائی نہ کرو: ایہ فراڈ لگدا اے" };
 const CHECKING: Record<Lang, string> = { en: "You'd qualify. Checking it's real…", roman: "Aap eligible hain. Check kar raha hoon ke asli hai…", ur: "آپ اہل ہیں۔ تصدیق ہو رہی ہے کہ یہ اصلی ہے…", pa: "تسیں اہل او۔ ویکھ رہیا ہاں کہ اصلی اے…" };
@@ -159,10 +162,21 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const o = result?.opportunity;
   const m = result?.match;
   const rlang = result?.language ?? lang;
-
   const trustSafe = Boolean(trust?.check && ["verified", "likely_real"].includes(trust.check.verdict));
   const trustScam = Boolean(trust?.check && ["suspicious", "fake"].includes(trust.check.verdict));
-  const verdictLabel = !m?.eligible ? NO[rlang] : trustSafe ? YES[rlang] : trustScam ? SCAM[rlang] : trust?.check || trust?.error ? HOLD[rlang] : CHECKING[rlang];
+  // no: doesn't qualify · scam: the fact-checker or the scam rules flagged it · maybe: the post doesn't
+  // say who can apply · yes: qualifies and verified · hold: qualifies, verification pending or inconclusive.
+  const verdict: "yes" | "maybe" | "no" | "scam" | "hold" = !m?.eligible
+    ? "no"
+    : trustScam || o?.risk?.level === "high"
+    ? "scam"
+    : m.confirmed === false
+    ? "maybe"
+    : trustSafe
+    ? "yes"
+    : "hold";
+  const verdictLabel = { no: NO, scam: SCAM, maybe: MAYBE, yes: YES, hold: trust?.check || trust?.error ? HOLD : CHECKING }[verdict][rlang];
+  const tone = verdict === "yes" ? "yes" : verdict === "maybe" || verdict === "hold" ? "maybe" : "no";
   const trustPanel = trust && (
     <motion.div className={`check-trust ${trust.check?.verdict ?? "pending"}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
                     <div className="check-trust-head">
@@ -242,7 +256,7 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
           </motion.div>
         )}
         {result && (
-          <motion.section key={o?.id ?? "no"} className={`check-result${m?.eligible ? " yes" : " no"}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+          <motion.section key={o?.id ?? "no"} className={`check-result ${tone}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
             {!result.isOpportunity ? (
               <>
                 <div className="check-verdict"><span className="check-mark no">—</span><div><div className="check-verdict-label">Not an opportunity</div></div></div>
@@ -252,15 +266,23 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
             ) : (
               <>
                 <div className="check-verdict">
-                  <motion.span className={`check-mark ${m?.eligible && trustSafe ? "yes" : "no"}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
-                    {!m?.eligible ? "✕" : trustSafe ? "✓" : trustScam ? "✕" : trust?.check ? "!" : "…"}
+                  <motion.span className={`check-mark ${tone}`} initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 16 }}>
+                    {verdict === "yes" ? "✓" : verdict === "maybe" ? "?" : verdict === "hold" ? (trust?.check ? "!" : "…") : "✕"}
                   </motion.span>
                   <div>
                     <div dir="auto" className={`check-verdict-label${isRtl(verdictLabel) ? " ur-text" : ""}`}>{verdictLabel}</div>
                     <div className="check-verdict-title">{o?.title} <span className="muted">· {o?.org}</span></div>
                   </div>
-                  {m?.eligible && trustSafe && <div className="check-score num">{m.score}<sup>/100</sup></div>}
+                  {verdict === "yes" && m && <div className="check-score num">{m.score}<sup>/100</sup></div>}
                 </div>
+
+                {o?.risk && o.risk.level !== "low" && (
+                  <div className={`banner ${o.risk.level === "high" ? "danger" : "warn"} risk-banner`} role="alert">
+                    <b>{o.risk.level === "high" ? "This looks like a scam." : "Check this before you trust it."}</b>
+                    <ul>{o.risk.flags.map((f) => <li key={f}>{f}</li>)}</ul>
+                    Never pay to apply. Only apply on the organisation&apos;s official website.
+                  </div>
+                )}
 
                 {trustPanel}
 
@@ -279,17 +301,24 @@ export default function CheckPost({ initialLang }: { initialLang: Lang }) {
                 {m && !m.eligible && m.blockers.length > 0 && (
                   <ul className="check-blockers">{m.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
                 )}
-                {m?.eligible && o && (
+                {verdict === "maybe" && o?.risk?.level !== "high" && (
+                  <ul className="check-blockers maybe"><li>The post doesn&apos;t say who can apply. Open the official page and read the eligibility section before you prepare anything.</li></ul>
+                )}
+                {verdict === "yes" && o && (
                   <div className="check-docs"><b>You&apos;ll need</b>{o.documents.map((d) => <span key={d} className="tag">{d}</span>)}</div>
                 )}
 
                 <div className="check-actions">
-                  {m?.eligible && o && trustSafe && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
+                  {verdict === "yes" && o && <Link className="btn primary" href={`/opportunity/${o.id}#prepare`}>Prepare me fully →</Link>}
                   {o?.applyUrl && <a className="btn" href={o.applyUrl} target="_blank" rel="noreferrer">Open official page</a>}
                   <button className="btn ghost" onClick={() => { setResult(null); setTrust(null); setImage(null); setText(""); stopSpeaking(); }}>Check another</button>
                 </div>
                 {!!result.shares && (
-                  <div className="check-foot">Added to the community feed — {result.shares === 1 ? "you're the first student to share this" : `${result.shares} students shared this`}. Others it fits will see it too.</div>
+                  <div className="check-foot">
+                    {result.shareStatus === "approved"
+                      ? <>On the community feed — {result.shares === 1 ? "you're the first student to share this" : `${result.shares} students shared this`}. Others it fits see it too.</>
+                      : <>Sent for review{result.shares > 1 ? ` (${result.shares} students shared this)` : ""}. Once a moderator checks it, other students it fits will see it.</>}
+                  </div>
                 )}
               </>
             )}

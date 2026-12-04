@@ -3,9 +3,34 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
+import { deadlineIcs, whatsappShareUrl } from "@/lib/ics";
 
-interface Profile { name: string; level: string; field: string; cgpa: number; gradYear: number; city: string; country: string; skills: string[]; achievements: string; goals: string }
-interface Record { status: "prepared" | "submitted" | "snoozed"; submittedAt?: string }
+interface Profile { name: string; level: string; field: string; cgpa: number; gradYear: number; city: string; country: string; skills: string[]; achievements: string; goals: string; birthYear?: number; domicile?: string; englishTest?: { kind: string; score?: number } }
+type Status = "prepared" | "snoozed" | "submitted" | "interview" | "accepted" | "rejected";
+interface Record { status: Status; submittedAt?: string; updatedAt?: string }
+
+const AFTER: { status: Status; label: string }[] = [
+  { status: "submitted", label: "Waiting to hear" },
+  { status: "interview", label: "Interview" },
+  { status: "accepted", label: "Accepted" },
+  { status: "rejected", label: "Not this time" },
+];
+const HEADLINE: Partial<{ [K in Status]: string }> = {
+  submitted: "Submitted. Well done.",
+  interview: "Interview stage. Practise out loud.",
+  accepted: "Accepted. Congratulations!",
+  rejected: "Not this time. Your work carries to the next one.",
+};
+
+/** Papers Pakistani applications usually ask for. Qadam never stores the numbers on them. */
+const PK_PAPERS = [
+  "CNIC (or B-Form if under 18): number and a clear scan of both sides",
+  "Domicile certificate",
+  "Matric and Intermediate certificates, with IBCC equivalence if you studied O/A Levels",
+  "Degree and transcripts, HEC-attested if the programme asks",
+  "Passport valid for 6+ months beyond the programme start, for study abroad",
+  "Income certificate or salary slips, for need-based awards",
+];
 
 const LEVEL: { [k: string]: string } = { bachelor: "Bachelor's", master: "Master's", phd: "PhD" };
 
@@ -18,7 +43,7 @@ function docKind(name: string): string | null {
   return null;
 }
 
-export default function ApplyChecklist({ oppId, title, applyUrl, statement, documents }: { oppId: string; title: string; applyUrl: string; statement: string; documents: string[] }) {
+export default function ApplyChecklist({ oppId, title, org, deadline, applyUrl, documents }: { oppId: string; title: string; org: string; deadline: string | null; applyUrl: string; documents: string[] }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [email, setEmail] = useState("");
   const [record, setRecord] = useState<Record | null>(null);
@@ -52,15 +77,28 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
       ["Country", profile.country],
       ["Skills", profile.skills.join(", ")],
       ["Key achievement", profile.achievements],
-      ["Goals", profile.goals],
-      ["Statement / essay", statement],
+      ["Birth year", profile.birthYear ? String(profile.birthYear) : ""],
+      ["Domicile", profile.domicile ?? ""],
+      ["English", profile.englishTest ? `${profile.englishTest.kind === "moi" ? "English-medium degree (MOI letter)" : profile.englishTest.kind.toUpperCase()}${profile.englishTest.score ? ` ${profile.englishTest.score}` : ""}` : ""],
     ].filter(([, v]) => v && String(v).trim()) as [string, string][];
-  }, [profile, email, statement]);
+  }, [profile, email]);
 
   const docs = documents.map((d) => ({ name: d, kind: docKind(d) }));
   const reviewable = docs.filter((d) => d.kind);
   const doneReviews = reviewable.filter((d) => reviewed.includes(d.kind!)).length;
-  const submitted = record?.status === "submitted";
+  const status: Status = record?.status ?? "prepared";
+  const submitted = status === "submitted" || status === "interview" || status === "accepted" || status === "rejected";
+
+  function downloadIcs() {
+    if (!deadline) return;
+    const blob = new Blob([deadlineIcs({ id: oppId, title, org, deadline, url: applyUrl })], { type: "text/calendar" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${oppId}-deadline.ics`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const share = whatsappShareUrl(`${title} (${org})${deadline ? `, closes ${new Date(`${deadline}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}` : ""}. Official page: ${applyUrl}`);
 
   function copy(label: string, value: string) {
     void navigator.clipboard?.writeText(value);
@@ -68,7 +106,7 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
     setTimeout(() => setCopied(null), 1400);
   }
 
-  async function mark(status: "submitted" | "prepared") {
+  async function mark(status: Status) {
     setSaving(true);
     const res = await fetch("/api/autoapply", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "mark", id: oppId, status }) });
     const j = await res.json().catch(() => ({}));
@@ -81,11 +119,11 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
       <div className="apply-head">
         <div>
           <div className="kicker">Apply with Qadam</div>
-          <h2 className="review-title">{submitted ? "Submitted — well done." : "Everything ready. You make the final click."}</h2>
+          <h2 className="review-title">{HEADLINE[status] ?? "Your checklist. You make the final click."}</h2>
           <p className="small muted">
             {submitted
               ? `Marked as submitted${record?.submittedAt ? ` on ${new Date(record.submittedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}. Reminders for this one have stopped.`
-              : "Official portals need your own account and signature, so you submit — Qadam prepares every answer below."}
+              : "Official portals need your own account and signature, so you write and submit it yourself. Qadam keeps the checklist."}
           </p>
         </div>
         {submitted ? (
@@ -102,17 +140,18 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
             {doneReviews < reviewable.length && <a href="#review" className="apply-link">Review now ↓</a>}
           </span>
         </li>
-        <li className="done"><b>Statement drafted</b><span>Copy it below, or download the PDF/DOCX above.</span></li>
+        <li><b>Write your statement</b><span>Follow the plan above, in your own words, then run it through the review.</span></li>
+        <li><b>Gather your papers</b><span><details className="pk-papers"><summary>What Pakistani applications usually ask for</summary><ul>{PK_PAPERS.map((p) => <li key={p}>{p}</li>)}</ul></details></span></li>
         <li><b>Practise the interview</b><span><Link className="apply-link" href={`/rehearse/${oppId}`}>Open the rehearser →</Link></span></li>
-        <li className={submitted ? "done" : ""}><b>Submit on the official site</b><span>Open it, paste the answers below, attach your documents.</span></li>
+        <li className={submitted ? "done" : ""}><b>Submit on the official site</b><span>Open it, copy your details from below, attach your documents.</span></li>
       </ol>
 
       {fields.length > 0 && (
         <div className="apply-fields">
           {fields.map(([label, value]) => (
-            <div key={label} className={`apply-field${label === "Statement / essay" ? " wide" : ""}`}>
+            <div key={label} className="apply-field">
               <div className="apply-field-label">{label}</div>
-              <div className="apply-field-value" dir="auto">{label === "Statement / essay" ? `${value.slice(0, 220)}…` : value}</div>
+              <div className="apply-field-value" dir="auto">{value}</div>
               <button className="btn sm ghost" onClick={() => copy(label, value)}>{copied === label ? "Copied ✓" : "Copy"}</button>
             </div>
           ))}
@@ -121,17 +160,24 @@ export default function ApplyChecklist({ oppId, title, applyUrl, statement, docu
 
       <div className="apply-actions">
         {applyUrl && <a className="btn primary" href={applyUrl} target="_blank" rel="noreferrer">Open the official application ↗</a>}
-        {submitted ? (
-          <button className="btn ghost" onClick={() => mark("prepared")} disabled={saving}>Undo — not submitted yet</button>
-        ) : (
-          <button className="btn" onClick={() => mark("submitted")} disabled={saving}>{saving ? "Saving…" : `✓ I submitted ${title.length > 30 ? "it" : title}`}</button>
-        )}
+        {deadline && <button className="btn" onClick={downloadIcs}>📅 Add deadline to calendar</button>}
+        <a className="btn" href={share} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+        {!submitted && <button className="btn" onClick={() => mark("submitted")} disabled={saving}>{saving ? "Saving…" : `✓ I submitted ${title.length > 30 ? "it" : title}`}</button>}
         {record ? (
           <Link className="btn ghost" href="/applications">In My applications →</Link>
         ) : (
           <button className="btn ghost" onClick={() => mark("prepared")} disabled={saving}>＋ Add to my applications</button>
         )}
       </div>
+      {submitted && (
+        <div className="apply-status" role="group" aria-label="Application status">
+          <span className="small muted">Where is it now?</span>
+          {AFTER.map((a) => (
+            <button key={a.status} className={`btn sm${status === a.status ? " primary" : " ghost"}`} aria-pressed={status === a.status} onClick={() => mark(a.status)} disabled={saving}>{a.label}</button>
+          ))}
+          <button className="btn sm ghost" onClick={() => mark("prepared")} disabled={saving}>Undo: not submitted</button>
+        </div>
+      )}
     </section>
   );
 }

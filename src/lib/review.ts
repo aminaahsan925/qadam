@@ -5,7 +5,8 @@ import { replyLanguageRule, hasForeignScript, type Lang } from "./language.ts";
 /**
  * Document review: a student uploads a CV, statement of purpose or motivation
  * letter; Qadam reviews it for one specific opportunity and returns exact
- * edits (quote → replacement), what's missing, and an improved version.
+ * edits (quote → what to change), and what's missing. It never rewrites the document:
+ * the student keeps their own voice, and many programmes reject AI-written essays.
  * Explanations are in the student's language; the document stays in English.
  */
 
@@ -20,7 +21,6 @@ export interface DocReview {
   missing: string[];
   wordCount: number | null;
   wordLimit: number | null;
-  improved: string;
   language: Lang;
   via: "gemini" | "rules";
 }
@@ -51,9 +51,8 @@ const REVIEW_SCHEMA = {
     missing: { type: "array", items: { type: "string" }, description: "Things this opportunity asks for that the document lacks (student's language)." },
     wordCount: { type: "integer" },
     wordLimit: { type: "integer", description: "The opportunity's word limit if known, else 0." },
-    improved: { type: "string", description: "For statements/letters: the full improved version in English, keeping only the student's real facts and using [placeholders] for missing specifics. For CVs: the improved summary and top 4-6 bullet points." },
   },
-  required: ["docType", "score", "summary", "strengths", "edits", "missing", "improved"],
+  required: ["docType", "score", "summary", "strengths", "edits", "missing"],
 };
 
 const CLICHES: [RegExp, string][] = [
@@ -90,7 +89,6 @@ export function rulesReview(text: string, docType: DocType, opp: Opportunity | n
     missing,
     wordCount: words.length,
     wordLimit: null,
-    improved: "",
     language: lang,
     via: "rules",
   };
@@ -130,7 +128,7 @@ export async function reviewDocument(input: {
       system: [
         "You are Qadam, an expert, kind application reviewer for Pakistani students — like an older sibling who has sat on selection panels. Be specific and honest; praise only what is genuinely good.",
         replyLanguageRule(lang),
-        `Write summary, strengths, why and missing in ${LANG_WORD[lang]}. Write quote (copied exactly from the document) and suggestion and improved in English.`,
+        `Write summary, strengths, why and missing in ${LANG_WORD[lang]}. Write quote (copied exactly from the document) and suggestion in English. A suggestion says what to change and why; never write a full replacement paragraph.`,
         "Give 4-8 edits, most important first. Prefer fixes that make claims specific and measurable, tie the student to THIS programme, cut clichés, and fix grammar that would hurt them.",
         "Never invent achievements, numbers, employers or awards. Where a fact is missing, write a [placeholder] like [number of users].",
         "If the document is clearly not a CV/statement/letter, say so in summary and give no edits.",
@@ -164,7 +162,6 @@ export async function reviewDocument(input: {
     missing: (data.missing ?? []).map(String).slice(0, 6),
     wordCount,
     wordLimit,
-    improved: String(data.improved ?? "").slice(0, 8000),
     language: lang,
     via: "gemini",
   };

@@ -101,8 +101,8 @@ actions (shown on the feed as *Your agent*), and what it has already notified ab
 
 ## The agent crew
 
-The daily pipeline is six agents that run in order, live-streamed to the
-student over Server-Sent Events (`/api/agents/run`). One agent failing is
+The daily pipeline is five agents that run in order. *Refresh my matches* runs it on demand
+and streams each step over Server-Sent Events (`/api/agents/run`). One agent failing is
 reported and the crew carries on with what it has.
 
 | Agent | File | Job | Uses AI? |
@@ -111,8 +111,7 @@ reported and the crew carries on with what it has.
 | **Curator** | `src/agents/curator.ts` | Merges the same programme reported by different outlets (token similarity), drops closed listings | No |
 | **Matcher** | `src/agents/matcher-agent.ts` → `src/lib/matcher.ts` | Eligibility + 0–100 fit with written reasons; Pakistani domicile rules ("Punjab only"); missing data on a live listing scores lower than a confirmed fit | No, by design |
 | **Strategist** | `src/agents/strategist.ts` | Fit × deadline urgency → the top 5 to act on today | No |
-| **Scribe** | `src/agents/scribe.ts` → `src/lib/writer.ts` | Writes personal statements from the student's own facts, 3 in parallel, cached | Gemini (template fallback) |
-| **Courier** | `src/agents/courier.ts` | Builds a PDF per application and one zip | No |
+| **Scribe** | `src/agents/scribe.ts` → `src/lib/writer.ts` | Builds a statement *plan* from the student's own facts (what each paragraph must do, with "Write:" prompts), 3 in parallel, cached. It never writes the statement | Gemini (template fallback) |
 
 **Why rules first:** "You qualify" must never be a hallucination. Eligibility
 is a pure, tested function (`tests/matcher.test.ts`), and the student sees the
@@ -126,10 +125,10 @@ exact reason for every score.
 | Qadam speaks | `POST /api/tts` | `gemini.ts` (`geminiSpeak`) | Native Gemini TTS → WAV, sentence-chunked and prefetched; cached in KV; browser speech as fallback |
 | Check a post | `/check`, `POST /api/posts`, `/share-target` | `posts.ts`, `community.ts` | Reads a screenshot, link or text into a structured listing; the matcher then judges eligibility |
 | Community feed | `/feed` | `community.ts`, `discovery.ts` | — (every checked post becomes a listing for every student it fits) |
-| Prepare me fully | `GET /api/prepare/[id]` | `prepare.ts` | Dated step-by-step plan to the deadline, drafted answers, hackathon ideas, team roles and pitch outline (rules plan as fallback) |
-| Document review | `POST /api/review` | `review.ts` | Scores a CV/SOP/essay against the opportunity, quotes lines to change with the reason, lists what's missing, writes an improved version |
+| Prepare me fully | `GET /api/prepare/[id]` | `prepare.ts` | Dated step-by-step plan to the deadline, 2–4 pointers per application question (never a written answer), hackathon ideas, team roles and pitch outline (rules plan as fallback) |
+| Document review | `POST /api/review` | `review.ts` | Scores a CV/SOP/essay against the opportunity, quotes lines to change with the reason, lists what's missing. No rewritten version: the student keeps their own voice |
 | Apply checklist | opportunity page, `POST /api/autoapply` | `autoapply.ts` | — (copy-ready answers from the profile; the student submits on the official portal and marks it submitted) |
-| Interview rehearsal | `/rehearse/[id]`, `POST /api/rehearse` | `rehearser.ts` | Asks questions for that programme and scores answers (STAR, specificity) |
+| Interview rehearsal | `/rehearse/[id]`, `POST /api/rehearse` | `rehearser.ts` | Asks questions about the student's own application for that programme, and checks each answer for a number, a real name, a result and length, with one improvement |
 | Qadam agent | Ask Qadam panel, `POST /api/agent` | `agent/loop.ts`, `agent/tools.ts` | Plans and calls tools (function calling), writes the final answer in the student's language |
 | Fact-checker | `/check`, `POST /api/verify`, agent tool | `verify.ts` | Google Search grounding for the official programme; judges the evidence |
 | Daily agent | `/api/cron`, `POST /api/agent/daily`, feed | `agent/daily.ts`, `agent/memory.ts` | Writes the daily update in the student's language |

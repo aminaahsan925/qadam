@@ -1,13 +1,15 @@
 import type { Opportunity } from "./types.ts";
 import { SOURCES, type Source } from "./sources.ts";
 import { fetchFeed, type FeedErrorKind, FeedError } from "./fetcher.ts";
-import { itemToOpportunity, rejectReason, titleTokens, sameStory, restrictedAudience, isNewsOnly, tidyTitle, type Rejection } from "./extractor.ts";
+import { itemToOpportunity, rejectReason, titleTokens, sameStory, eligibilityFromText, restrictedAudience, isNewsOnly, tidyTitle, type Rejection } from "./extractor.ts";
 import { kvGet, kvSet } from "./kv.ts";
-import { readCommunity, SAFE } from "./community.ts";
+import { readCommunity } from "./community.ts";
 
 const KEY = "discovered";
 const MAX_ITEMS = 400;
 const KEEP_DAYS = 60;
+/** A listing with no deadline is hidden this long after it was published: most calls close within a month. */
+export const UNDATED_DAYS = 30;
 /** The feed refreshes itself in the background when the last sweep is older than this. */
 export const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
@@ -126,10 +128,12 @@ async function sweep(now: Date, opts: RunOpts): Promise<RunResult> {
   );
 
   const cutoff = now.getTime() - KEEP_DAYS * 86_400_000;
-  const today = now.toISOString().slice(0, 10);
+  const knownSource = new Set([...SOURCES, ...sources].map((s) => s.name));
   const items = [...byId.values()]
     .filter((r) => Date.parse(r.lastSeenAt ?? r.discoveredAt) >= cutoff)
-    .filter((r) => !r.opportunity.deadline || r.opportunity.deadline >= today)
+    .filter((r) => stillOpen(r, now))
+    // Items from a source that has since been removed age out with the rest.
+    .filter((r) => !r.opportunity.source || knownSource.has(r.opportunity.source))
     .sort((a, b) => Date.parse(b.discoveredAt) - Date.parse(a.discoveredAt))
     .slice(0, MAX_ITEMS);
 
@@ -150,6 +154,28 @@ async function sweep(now: Date, opts: RunOpts): Promise<RunResult> {
 }
 
 /**
+ * Past its deadline, or undated and older than UNDATED_DAYS. An undated listing's age is its
+ * publish date when the feed gave one, else when Qadam first saw it.
+ */
+export function stillOpen(r: DiscoveredRecord, now: Date): boolean {
+  const o = r.opportunity;
+  if (o.deadline) return o.deadline >= now.toISOString().slice(0, 10);
+  const born = Date.parse(o.publishedAt ?? r.discoveredAt);
+  return !Number.isFinite(born) || now.getTime() - born <= UNDATED_DAYS * 86_400_000;
+}
+
+/**
+ * Listings stored before eligibility was read from the text had `countries: []` (taken as
+ * "open to all") and flagged any mention of Pakistan. Re-derive both from the stored text so
+ * old records in storage get the same treatment as new ones.
+ */
+export function refineEligibility(o: Opportunity): Opportunity {
+  if (o.verified !== "live" || o.countries.length || o.openToAll) return o;
+  const { pakistanMentioned: _old, ...rest } = o;
+  return { ...rest, ...eligibilityFromText(o.title, o.summary, o.type) };
+}
+
+/**
  * Curated listings, then posts students shared, then everything discovered.
  * A later copy of a programme already in an earlier group is dropped.
  */
@@ -162,7 +188,6 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     seen.push(t);
     return true;
   };
-  // Posts the fact-checker flagged as suspicious or fake never reach other students.
   // Listings written for another nationality are kept, but marked so the matcher files them under
   // "not for you"; news that only reports on a programme (no deadline, no call to apply) is dropped.
   const refine = (o: Opportunity): Opportunity => {
@@ -171,10 +196,11 @@ export async function allOpportunities(curated: Opportunity[]): Promise<{ opport
     const only = o.countries.length ? [] : restrictedAudience(`${o.title}. ${o.summary}`);
     return only.length ? { ...o, title, countries: only } : title === o.title ? o : { ...o, title };
   };
-  const shared = community.filter((r) => r.trust && SAFE.has(r.trust.verdict)).map((r) => ({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
+  // readCommunity already leaves out posts no admin approved and posts the fact-checker flagged.
+  const shared = community.map((r) => refine({ ...r.opportunity, shares: r.shares })).filter((o) => fresh(o.title));
+  const now = new Date();
   const discovered = state.items
-    .filter((r) => !isNewsOnly(r.opportunity) && fresh(r.opportunity.title))
-    .map((r) => ({ ...r, opportunity: refine(r.opportunity) }));
-  const sharedRefined = shared.map(refine);
-  return { opportunities: [...curated, ...sharedRefined, ...discovered.map((r) => r.opportunity)], discovered, shared: sharedRefined, lastRun: state.runs[0] };
+    .filter((r) => stillOpen(r, now) && !isNewsOnly(r.opportunity) && fresh(r.opportunity.title))
+    .map((r) => ({ ...r, opportunity: refine(refineEligibility(r.opportunity)) }));
+  return { opportunities: [...curated, ...shared, ...discovered.map((r) => r.opportunity)], discovered, shared, lastRun: state.runs[0] };
 }

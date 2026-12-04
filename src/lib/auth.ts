@@ -1,19 +1,16 @@
 import { cookies } from "next/headers";
 import { seal, unseal } from "./seal.ts";
+import { makeSession, sessionEpoch, validSession, type Session } from "./session.ts";
+
+export { makeSession, sessionEpoch, endAllSessions, validSession, type Session } from "./session.ts";
 
 const COOKIE = "qadam_session";
 
-export interface Session {
-  email: string;
-  name: string;
-  signedUpAt: string;
-  provider: "google" | "email";
-}
-
 /**
- * Stateless, cookie-only auth. The session lives in the cookie itself, so
- * nothing is written to disk (Vercel's filesystem is read-only), and it is
- * HMAC-signed (see seal.ts) so it cannot be edited to impersonate someone.
+ * Cookie sessions, HMAC-signed (see seal.ts) so they can't be edited. Only the
+ * sign-in routes mint them, and only after the email was verified; the client
+ * never chooses the provider. A per-account epoch in storage (session.ts) lets
+ * a student end every session at once.
  */
 
 export const SESSION_COOKIE = COOKIE;
@@ -26,22 +23,14 @@ export const SESSION_COOKIE_OPTIONS = {
   maxAge: 60 * 60 * 24 * 30,
 };
 
-export function makeSession(email: string, name: string, provider: "google" | "email"): Session {
-  return {
-    email: email.toLowerCase(),
-    name: name || email.split("@")[0],
-    signedUpAt: new Date().toISOString(),
-    provider,
-  };
-}
-
 /** Signed cookie value for a session. */
 export function encodeSession(session: Session): string {
   return seal(session);
 }
 
-export async function signIn(email: string, name: string, provider: "google" | "email"): Promise<Session> {
-  const session = makeSession(email, name, provider);
+/** Call only after the email has been verified (OAuth or a sign-in code). */
+export async function signIn(email: string, name: string, provider: "google" | "email", consentAt?: string): Promise<Session> {
+  const session = makeSession(email, name, provider, { consentAt, ep: await sessionEpoch(email) });
   (await cookies()).set(COOKIE, seal(session), SESSION_COOKIE_OPTIONS);
   return session;
 }
@@ -60,6 +49,5 @@ export async function currentSession(): Promise<Session | null> {
     return null; // outside a request (tests, build)
   }
   if (!raw) return null;
-  const session = unseal<Session>(raw);
-  return session?.email ? session : null;
+  return validSession(unseal<Session>(raw));
 }

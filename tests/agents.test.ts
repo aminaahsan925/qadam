@@ -38,14 +38,13 @@ test("strategist pushes imminent deadlines ahead of equal-fit rolling ones", asy
   for (const p of ctx.priority) assert.ok(typeof p.score === "number" && p.eligible);
 });
 
-test("full six-agent crew runs offline end to end: drafts, PDFs and a zip, with timings", async () => {
+test("full crew runs offline end to end: matches, priorities and plans, with timings", async () => {
   const { mkdtempSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const path = await import("node:path");
   process.env.QADAM_DATA_DIR = mkdtempSync(path.join(tmpdir(), "qadam-crew-"));
   delete process.env.GEMINI_API_KEY;
   const { CREW } = await import("../src/agents/index.ts");
-  const JSZip = (await import("jszip")).default;
   const { ctx, transcript, ms } = await runCrew(CREW, {
     profile: DEMO_PROFILE,
     now: new Date("2026-11-29T00:00:00Z"),
@@ -56,9 +55,7 @@ test("full six-agent crew runs offline end to end: drafts, PDFs and a zip, with 
   assert.ok(!transcript.some((e) => e.level === "error"), transcript.filter((e) => e.level === "error").map((e) => e.message).join("; "));
   assert.ok(ctx.drafts.length > 0 && ctx.drafts.length === ctx.priority.length);
   assert.ok(ctx.drafts.every((d) => d.model === "template" && d.statement.length > 200));
-  const zip = await JSZip.loadAsync(ctx.zipBytes!);
-  assert.equal(Object.keys(zip.files).filter((f) => f.endsWith(".pdf")).length, ctx.drafts.length);
-  for (const id of ["scout", "curator", "matcher", "strategist", "scribe", "courier"]) {
+  for (const id of ["scout", "curator", "matcher", "strategist", "scribe"]) {
     const done = transcript.find((e) => e.agent === id && e.level === "done");
     assert.ok(done && typeof done.ms === "number", `${id} reports its duration`);
   }

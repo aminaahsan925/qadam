@@ -1,7 +1,7 @@
 import type { Opportunity, Profile } from "./types";
 
 export interface ApplicationPack {
-  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string };
+  opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string; deadlineNote?: string; lastVerifiedAt?: string };
   applicant: { name: string; level: string; field: string; cgpa: string; city: string; country: string };
   statement: string;
   documents: { name: string; status: "ready" | "upload needed" }[];
@@ -17,43 +17,45 @@ function firstName(name: string) {
 }
 
 /**
- * Offline drafter. It builds a personal statement from the student's own
- * profile and the opportunity prompt. The output is specific and factual,
- * never invented, so the student can review it quickly.
+ * A plan for the personal statement, not the statement itself. Admissions panels
+ * increasingly reject AI-written essays, and a student's own voice is what gets
+ * remembered, so Qadam lays out what each paragraph should do and which of the
+ * student's real facts belong there, and the student writes it.
  */
-export function templateStatement(profile: Profile, opp: Opportunity): string {
-  const skills = profile.skills.slice(0, 4);
-  const skillLine = skills.length
-    ? `My working toolkit includes ${skills.slice(0, -1).join(", ")}${skills.length > 1 ? " and " : ""}${skills[skills.length - 1]}.`
-    : "I am building my technical and professional toolkit step by step.";
-  const achievement = profile.achievements.trim()
-    ? `A concrete example of my work is this: ${profile.achievements.trim().replace(/\.?$/, ".")}`
-    : "";
-  const goals = profile.goals.trim() || "I want to use what I learn to create measurable change where I live.";
-  const article = /^[aeiou]/i.test(levelWord[profile.level] ?? "") ? "an" : "a";
-  const fieldLine = `I am ${article} ${levelWord[profile.level] ?? ""} student in ${profile.field} based in ${profile.city}, graduating in ${profile.gradYear} with a CGPA of ${profile.cgpa.toFixed(2)}.`;
-  const experience = profile.experienceYears > 0
-    ? `I have ${profile.experienceYears} year${profile.experienceYears === 1 ? "" : "s"} of hands-on experience in my field.`
-    : "";
-  const need = profile.financialNeed
-    ? `My family's financial circumstances mean that support like ${opp.title} would make the difference between starting and not starting.`
-    : "";
-
-  return [
+export function statementOutline(profile: Profile, opp: Opportunity): string {
+  const level = levelWord[profile.level] ?? "";
+  const facts = (xs: (string | false | undefined)[]) => xs.filter(Boolean).join("; ");
+  const parts: string[] = [
     `Question: ${opp.essayPrompt}`,
     "",
-    `${fieldLine} ${experience}`.trim(),
+    "1. Answer the question in your first two sentences.",
+    `   Your facts: ${facts([`${level} in ${profile.field}`, profile.city && `based in ${profile.city}`, `graduating ${profile.gradYear}`, `CGPA ${profile.cgpa.toFixed(2)}`])}`,
+    "   Write: what you want to do, and why now.",
     "",
-    `${skillLine} ${achievement}`.trim(),
+    "2. Show one thing you did, with a result.",
+    profile.achievements.trim()
+      ? `   Your facts: ${profile.achievements.trim()}`
+      : "   Your facts: none in your profile yet. Pick one project, job, competition or responsibility you are proud of.",
+    "   Write: what you did yourself, what changed because of it, and what you learned. Add a number if you have one.",
     "",
-    `${goals} ${opp.title} is the right step because it connects that goal to ${opp.org}'s work and gives me the structure and network I need.`,
-    need ? `\n${need}` : "",
+    "3. Your skills and experience.",
+    `   Your facts: ${facts([profile.skills.length > 0 && profile.skills.slice(0, 5).join(", "), profile.experienceYears > 0 && `${profile.experienceYears} year${profile.experienceYears === 1 ? "" : "s"} of experience`]) || "add your skills to your profile"}`,
+    "   Write: one example of each skill in use, not a list.",
     "",
-    `I would bring ${firstName(profile.name)}'s focus on follow-through to ${opp.org}, and I would return that investment to my community.`,
-  ]
-    .filter((line, i, arr) => !(line === "" && arr[i - 1] === ""))
-    .join("\n")
-    .trim();
+    `4. Why ${opp.title}, and why ${opp.org}.`,
+    `   Your facts: ${profile.goals.trim() || "your goals aren't in your profile yet"}`,
+    `   Find on the official page: one course, person or project at ${opp.org} that fits your goal, and name it.`,
+  ];
+  if (profile.financialNeed) {
+    parts.push("", "5. Your circumstances (optional, one or two sentences).", "   Write: plainly, without apology, what this support makes possible.");
+  }
+  parts.push(
+    "",
+    `${profile.financialNeed ? 6 : 5}. Close with what you will do afterwards, and who it helps.`,
+    "",
+    "Aim for about 300 words. Write it yourself, then read it aloud: if a sentence doesn't sound like you, change it.",
+  );
+  return parts.join("\n");
 }
 
 export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date, statement?: string, model?: ApplicationPack["generatedBy"]): ApplicationPack {
@@ -65,6 +67,8 @@ export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date,
       org: opp.org,
       deadline: opp.deadline,
       applyUrl: opp.applyUrl,
+      deadlineNote: opp.deadlineNote,
+      lastVerifiedAt: opp.lastVerifiedAt,
     },
     applicant: {
       name: profile.name,
@@ -74,13 +78,13 @@ export function buildPack(profile: Profile, opp: Opportunity, generatedAt: Date,
       city: profile.city,
       country: profile.country,
     },
-    statement: statement ?? templateStatement(profile, opp),
+    statement: statement ?? statementOutline(profile, opp),
     documents: opp.documents.map((d) => ({
       name: d,
       status: /cv/i.test(d) && hasCv ? "ready" : "upload needed",
     })),
     checklist: [
-      "Read the statement aloud once and change anything that doesn't sound like you",
+      "Write your statement yourself from the plan, then read it aloud",
       "Confirm your CGPA and degree details against your transcript",
       "Attach every document listed above",
       `Submit on the official site before the deadline: ${opp.applyUrl}`,

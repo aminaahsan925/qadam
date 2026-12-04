@@ -1,8 +1,9 @@
 import { currentSession } from "@/lib/auth";
 import { friendlyError } from "@/lib/friendly";
 import { geminiSpeak } from "@/lib/gemini";
-import { rateLimit } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 import { kvGet, kvSet } from "@/lib/kv";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -20,7 +21,8 @@ const cache: Map<string, Uint8Array> = (g.__qadamTts ??= new Map());
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in first." }, { status: 401 });
-  if (!rateLimit(`tts:${session.email}`, 30, 60_000).ok) return Response.json({ error: "Too many requests" }, { status: 429 });
+  const blocked = await aiGuard(session.email, "tts", 30, 60_000);
+  if (blocked) return blocked;
   const { text } = (await req.json().catch(() => ({}))) as { text?: string };
   const clean = String(text ?? "").replace(/[*_#>`]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
   if (!clean) return Response.json({ error: "Nothing to say." }, { status: 400 });
@@ -40,6 +42,7 @@ export async function POST(req: Request) {
         wav = await geminiSpeak(clean, { timeoutMs: 12_000 });
         source = "gemini";
       } catch (e) {
+        log.error("tts.gemini", e);
         return Response.json({ error: friendlyError(e), fallback: true }, { status: 502 });
       }
       if (wav.length < 700_000) void kvSet(key, Buffer.from(wav).toString("base64"), 30 * 86_400);
