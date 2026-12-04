@@ -3,6 +3,8 @@ import type { MatchResult } from "../lib/types.ts";
 import { writeStatement } from "../lib/writer.ts";
 
 const CONCURRENCY = 3;
+/** The whole crew must finish inside the hosting time limit, so Scribe gets a fixed budget. */
+const BUDGET_MS = 25_000;
 
 /**
  * SCRIBE — Writes a personal statement for each prioritised match, three at
@@ -11,19 +13,22 @@ const CONCURRENCY = 3;
  * template for that draft only.
  */
 export const scribe: Agent = {
-  meta: { id: "scribe", name: "Scribe", role: "Drafts statements grounded on the profile", model: "Gemini → template" },
+  meta: { id: "scribe", name: "Scribe", role: "Plans each statement from the real profile", model: "Gemini → template" },
   async run(ctx) {
     const queue: MatchResult[] = [...ctx.priority];
+    const started = Date.now();
     const results = new Map<string, { model: string; statement: string; ms: number; error?: string; cached?: boolean }>();
     const worker = async () => {
       for (let m = queue.shift(); m; m = queue.shift()) {
         const t0 = Date.now();
-        const w = await writeStatement(ctx.profile, m.opportunity, { cacheScope: ctx.owner, timeoutMs: 20_000 });
+        const left = BUDGET_MS - (Date.now() - started);
+        // Out of time: use a cached AI plan if there is one, otherwise the factual template.
+        const w = await writeStatement(ctx.profile, m.opportunity, left > 4_000 ? { cacheScope: ctx.owner, timeoutMs: Math.min(20_000, left) } : { cacheScope: ctx.owner, cacheOnly: true });
         results.set(m.opportunity.id, { ...w, ms: Date.now() - t0 });
         ctx.emit({
           agent: "scribe",
           level: w.error ? "warn" : "progress",
-          message: `${m.opportunity.title.slice(0, 60)} · ${w.model === "template" ? "template" : `written by ${w.modelId ?? w.model}`}${w.cached ? " (cached)" : ""} · ${w.statement.split(/\s+/).length} words · ${Date.now() - t0} ms${w.error ? " · AI busy, used the template" : ""}`,
+          message: `${m.opportunity.title.slice(0, 60)} · ${w.model === "template" ? "template" : `planned by ${w.modelId ?? w.model}`}${w.cached ? " (cached)" : ""} · ${w.statement.split(/\s+/).length} words · ${Date.now() - t0} ms${w.error ? " · AI busy, used the template" : ""}`,
           data: { id: m.opportunity.id, model: w.model },
         });
       }
@@ -38,7 +43,7 @@ export const scribe: Agent = {
     ctx.emit({
       agent: "scribe",
       level: "done",
-      message: `${ctx.drafts.length} statement${ctx.drafts.length === 1 ? "" : "s"} written · ${Object.entries(tally).map(([k, v]) => `${v} × ${k}`).join(", ") || "none"}.`,
+      message: `${ctx.drafts.length} statement plan${ctx.drafts.length === 1 ? "" : "s"} ready · ${Object.entries(tally).map(([k, v]) => `${v} × ${k}`).join(", ") || "none"}.`,
       data: { count: ctx.drafts.length, models: tally },
     });
   },

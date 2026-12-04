@@ -131,7 +131,7 @@ export default function DraftView({ id }: { id: string }) {
               </div>
             )}
             <div className="banner ok" style={{ marginTop: 14 }}>
-              <b>Your plan is ready.</b>&nbsp; Write the statement yourself from it, attach the documents, then submit on the official site.
+              <b>Your application pack is ready.</b>&nbsp; Qadam plans your statement from your real facts but never writes it for you: panels reject AI-written essays. Write it in your own words from the plan, attach the documents, then submit on the official site.
             </div>
 
             <div style={{ marginTop: 20 }}><PrepPlan id={id} /></div>

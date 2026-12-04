@@ -176,7 +176,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             { num: "02", name: "Curator", desc: "Merges duplicates, drops closed calls" },
             { num: "03", name: "Matcher", desc: "Scores fit 0–100 with stated reasons" },
             { num: "04", name: "Strategist", desc: "Prioritises fit × deadline urgency" },
-            { num: "05", name: "Scribe", desc: "Drafts statements with Gemini" },
+            { num: "05", name: "Scribe", desc: "Plans each statement with Gemini" },
             { num: "06", name: "Courier", desc: "Packs PDFs, ready to submit" },
           ].map((agent, i) => (
             <motion.div
@@ -267,7 +267,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
       <section className="wrap">
         <h2 style={{ textAlign: "center", marginBottom: "12px" }}>Everything you need</h2>
         <p style={{ textAlign: "center", maxWidth: "600px", margin: "0 auto 48px" }}>
-          Built for Pakistani students. Winning the hackathon.
+          Built for Pakistani students.
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "32px", alignItems: "center" }}>
@@ -275,7 +275,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             {[
               "Daily opportunity discovery from real sources",
               "Rules-based eligibility checking (no hallucinations)",
-              "One-click application drafting",
+              "One-click application pack: statement plan, checklist, PDF",
               "Conversational onboarding in Urdu/English",
               "Interview preparation with AI coaching",
               "Multi-agent backend that actually works",

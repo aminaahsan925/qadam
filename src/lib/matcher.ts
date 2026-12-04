@@ -118,6 +118,18 @@ export function matchOpportunity(profile: Profile, opp: Opportunity, today: Date
 
   // A live listing with a confirmed deadline is actionable today.
   if (sparse && opp.deadline) score += 4;
+  if (sparse) {
+    // Live listings rarely state fields, so read the text: a listing that names the student's
+    // subject, or the kind of opportunity they asked for, fits better than one that doesn't.
+    const text = norm(`${opp.title} ${opp.summary ?? ""}`);
+    const subject = fieldWords(profile.field).filter((w) => text.includes(w));
+    if (subject.length) {
+      score += 8;
+      reasons.unshift(`Mentions your subject (${subject[0]})`);
+    }
+    if (profile.goals && norm(profile.goals).includes(opp.type)) score += 5;
+    if (/fully funded|full scholarship|full tuition|all expenses/.test(text)) score += 3;
+  }
 
   // Deadline urgency is shown, not scored. A fit that closes next week still counts.
   if (daysLeft !== null && daysLeft >= 0 && daysLeft <= 30) reasons.push(`Closes in ${daysLeft} day${daysLeft === 1 ? "" : "s"}`);
@@ -143,6 +155,22 @@ const TEST_NAME = { ielts: "IELTS", toefl: "TOEFL iBT", duolingo: "Duolingo Engl
  * anything that depends on a detail they haven't given (or can still change, like a test
  * score) becomes a note telling them what to check.
  */
+const FIELD_WORDS: Record<string, string[]> = {
+  "computer science": ["computer science", "computing", "software", "artificial intelligence", " ai ", "data science", "machine learning", "cyber", "stem", "tech"],
+  "software engineering": ["software", "computer science", "computing", "artificial intelligence", "data science", "stem", "tech"],
+  "electrical engineering": ["electrical", "electronics", "engineering", "stem", "energy"],
+  "mechanical engineering": ["mechanical", "engineering", "stem", "manufacturing"],
+  "civil engineering": ["civil", "engineering", "stem", "infrastructure"],
+  medicine: ["medicine", "medical", "health", "mbbs", "public health"],
+  business: ["business", "management", "mba", "finance", "economics", "entrepreneur"],
+  economics: ["economics", "economic", "finance", "policy", "development"],
+  law: ["law", "legal", "llm", "justice", "human rights"],
+};
+function fieldWords(field: string): string[] {
+  const f = norm(field);
+  return FIELD_WORDS[f] ?? f.split(/[^a-z]+/).filter((w) => w.length > 3 && !["engineering", "studies", "science"].includes(w));
+}
+
 const POSTGRAD = /\b(master'?s|masters|msc|m\.sc|mphil|m\.phil|mba|ph\.?d|doctoral|doctorate|post-?graduate|graduate (study|studies|school|programme|program|degree|scholarships?))\b/i;
 const UNDERGRAD = /\b(undergraduate|bachelor'?s (degree )?(programme|program|study|studies|students?)|bs (programme|program|students?)|intermediate|matric|a-levels?|high school)\b/i;
 const STUDY_TYPES = new Set(["scholarship", "fellowship", "grant", "program"]);

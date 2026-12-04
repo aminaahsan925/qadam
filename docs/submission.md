@@ -10,10 +10,10 @@ Pakistani students find opportunities in Instagram reels, WhatsApp forwards and 
 
 ## What Qadam does
 - **4-tap start.** Level, field, CGPA, city, goal. Or talk to it, or upload a CV. Matches appear right away.
-- **Six agents doing real work, shown live.** Scout finds live listings, Curator cleans and removes duplicates, Matcher checks eligibility with a rules engine, Strategist ranks and plans, Scribe drafts the personal statement, and Courier builds a PDF application pack. The crew trace shows each step with real numbers.
+- **Six agents doing real work, shown live.** Scout finds live listings, Curator cleans and removes duplicates, Matcher checks eligibility with a rules engine, Strategist ranks and plans, Scribe plans the personal statement from the student's real facts (it never writes the essay for them, because panels reject AI-written statements), and Courier builds a PDF application pack. The crew trace shows each step with real numbers.
 - **An agent you can give a goal.** *"Germany mein fully funded masters dhoondo aur plan bana do."* Gemini picks its own steps from 14 tools: search, eligibility, fact-check, plans, document review, reminders.
 - **A scam checker.** Paste any post. Qadam checks it for scam patterns, compares it with programmes it has verified, follows the link, opens the page, and searches Google. A JazzCash fee scam scores 0/100. A fake link scores "suspicious". Chevening is verified at 95/100. Unverified posts never reach the shared feed.
-- **Apply with confidence.** A dated prep plan to each deadline, a statement draft, CV/SOP review, interview practice, and a *My applications* tracker.
+- **Apply with confidence.** A dated prep plan to each deadline, a statement plan in the student's own facts, CV/SOP review, interview practice, and a *My applications* tracker.
 - **It keeps working.** Every day the agent looks again and sends email reminders 7, 3 and 1 day before each deadline.
 
 ## Why not just ask ChatGPT?

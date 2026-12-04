@@ -122,7 +122,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
                 <div className="crew-card-head">
                   <span className="crew-badge">{a.state === "running" ? <span className="pulse" /> : a.state === "done" ? "✓" : a.state === "error" ? "!" : "•"}</span>
                   <span className="crew-name">{a.name}</span>
-                  <span className="crew-model">{a.ms !== undefined ? `${(a.ms / 1000).toFixed(1)}s · ` : ""}{a.model}</span>
+                  <span className="crew-model">{a.ms !== undefined ? `${a.ms < 1000 ? `${Math.max(1, Math.round(a.ms))} ms` : `${(a.ms / 1000).toFixed(1)}s`} · ` : ""}{a.model}</span>
                 </div>
                 <div className="crew-role">{a.role}</div>
                 <div className="crew-last">{a.message}</div>
@@ -162,7 +162,7 @@ export default function CrewTrace({ onClose }: { onClose: () => void }) {
               <Stat label="Scanned" value={summary.scanned} />
               <Stat label="Matches" value={summary.matches} />
               <Stat label="Queued" value={summary.queued} />
-              <Stat label="Drafted" value={summary.drafted} />
+              <Stat label="Statement plans" value={summary.drafted} />
               {summary.prepared !== undefined && <Stat label="In my applications" value={summary.prepared} />}
               {summary.ms !== undefined && <Stat label="Time" value={`${(summary.ms / 1000).toFixed(1)}s`} />}
             </div>
