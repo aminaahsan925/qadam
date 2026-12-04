@@ -106,11 +106,6 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </div>
       </section>
 
-      <section aria-label="Programmes Qadam tracks" className="ql-marquee">
-        <div>
-          {[...PROGRAMMES, ...PROGRAMMES].map((p, i) => <span key={i} aria-hidden={i >= PROGRAMMES.length}>{p}</span>)}
-        </div>
-      </section>
 
       <section id="features" className="ql-sec ql-wrap">
         <div className="ql-head">
@@ -125,10 +120,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <div className="ql-msgs">
               <div className="ql-me">HEC laptop scheme mein naam aa gaya, 2000 rupay EasyPaisa bhejne hain. Sahi hai?</div>
               <div className="ql-reply">
-                <div className="ql-dots2 typ" aria-hidden="true">
-                  <span className="dot" /><span className="dot" style={{ animationDelay: ".2s" }} /><span className="dot" style={{ animationDelay: ".4s" }} />
-                </div>
-                <div className="ql-bot cyc">
+                <div className="ql-bot">
                   <b>Mashkook · 25/100</b>
                   <span>HEC kabhi laptop ke badle paise nahi leti. Koi raqam na bhejen.</span>
                 </div>
