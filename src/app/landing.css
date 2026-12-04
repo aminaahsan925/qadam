@@ -154,3 +154,5 @@
 .ql-logo{flex:none;display:inline-block;width:36px;height:36px;border-radius:11px;background:#dce9fc url("/logo.png") center/cover no-repeat;box-shadow:0 6px 16px -8px rgba(40,70,140,.45)}
 @media (max-width:640px){.ql h1{font-size:clamp(34px,9.6vw,44px)}.ql h1 br{display:none}}
 .ql-ur{font-size:15px;color:var(--blue);font-weight:400;line-height:1;margin-left:2px;transform:translateY(2px)}
+/* Calm, static page: no entrance fades, bobbing or moving dots */
+.ql .fu,.ql .qm,.ql-dots{animation:none!important;opacity:1!important}
