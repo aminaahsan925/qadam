@@ -75,6 +75,8 @@ export interface Profile {
   name: string;
   level: Level;
   field: string;
+  /** University or college, e.g. "FAST-NUCES Lahore". */
+  university?: string;
   cgpa: number;
   gradYear: number;
   city: string;

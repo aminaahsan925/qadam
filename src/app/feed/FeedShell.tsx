@@ -84,10 +84,10 @@ function Topbar({ session }: { session: Session }) {
             <Link href="/applications">Applications</Link>
             <Link href="/profile">Profile</Link>
           </nav>
-          <button className="topbar-user" onClick={signOut} title="Sign out">
+          <Link className="topbar-user" href="/profile" title="Your profile">
             <span className="avatar">{initials}</span>
             <span>{session.name.split(" ")[0]}</span>
-          </button>
+          </Link>
         </div>
       </div>
     </header>

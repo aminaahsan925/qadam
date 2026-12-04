@@ -29,7 +29,7 @@ export function statementOutline(profile: Profile, opp: Opportunity): string {
     `Question: ${opp.essayPrompt}`,
     "",
     "1. Answer the question in your first two sentences.",
-    `   Your facts: ${facts([`${level} in ${profile.field}`, profile.city && `based in ${profile.city}`, `graduating ${profile.gradYear}`, `CGPA ${profile.cgpa.toFixed(2)}`])}`,
+    `   Your facts: ${facts([`${level} in ${profile.field}${profile.university ? ` at ${profile.university}` : ""}`, profile.city && `based in ${profile.city}`, `graduating ${profile.gradYear}`, `CGPA ${profile.cgpa.toFixed(2)}`])}`,
     "   Write: what you want to do, and why now.",
     "",
     "2. Show one thing you did, with a result.",

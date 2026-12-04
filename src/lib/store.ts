@@ -62,6 +62,7 @@ export function validateProfile(input: unknown): { ok: true; profile: Profile } 
       name,
       level: level as Profile["level"],
       field: str("field") || "Computer Science",
+      university: str("university", 120) || undefined,
       cgpa: Math.round(cgpa * 100) / 100,
       gradYear,
       city: str("city"),

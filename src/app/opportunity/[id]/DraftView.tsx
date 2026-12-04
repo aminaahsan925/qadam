@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import PrepPlan from "./PrepPlan";
 import DocReview from "./DocReview";
 import ApplyChecklist from "./ApplyChecklist";
+import Progress from "@/app/Progress";
 
 interface Pack {
   opportunity: { id: string; title: string; org: string; deadline: string | null; applyUrl: string; deadlineNote?: string; lastVerifiedAt?: string };
@@ -41,6 +42,7 @@ export default function DraftView({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>("discover");
   const [copied, setCopied] = useState(false);
+  const [refining, setRefining] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,7 +50,7 @@ export default function DraftView({ id }: { id: string }) {
       setStep("discover");
       await new Promise((r) => setTimeout(r, 250));
       setStep("match");
-      const res = await fetch(`/api/draft/${id}`);
+      const res = await fetch(`/api/draft/${id}?fast=1`);
       const json = await res.json();
       if (cancelled) return;
       if (!res.ok) {
@@ -56,10 +58,18 @@ export default function DraftView({ id }: { id: string }) {
         return;
       }
       setStep("draft");
-      await new Promise((r) => setTimeout(r, 350));
+      await new Promise((r) => setTimeout(r, 200));
       if (cancelled) return;
       setData(json);
       setStep("ready");
+      if (json.generatedBy === "template" && !json.cached) {
+        // Show the page now; Gemini's sharper plan replaces the profile plan when it's ready.
+        setRefining(true);
+        const better = await fetch(`/api/draft/${id}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        if (cancelled) return;
+        setRefining(false);
+        if (better?.generatedBy === "gemini") setData(better);
+      }
     })().catch((e) => !cancelled && setError(String(e)));
     return () => { cancelled = true; };
   }, [id]);
@@ -125,7 +135,12 @@ export default function DraftView({ id }: { id: string }) {
               )}
             </section>
 
-            {data.aiError && (
+            {refining && (
+              <div className="banner" style={{ marginTop: 14 }}>
+                <Progress steps={["Gemini is sharpening your statement plan…", "Tailoring each prompt to this programme…", "Almost there…"]} every={5000} />
+              </div>
+            )}
+            {!refining && data.aiError && (
               <div className="banner warn" style={{ marginTop: 14 }}>
                 The AI coach was unavailable, so this plan comes straight from your profile — {data.aiError}.
               </div>

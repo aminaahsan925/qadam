@@ -41,7 +41,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
             <Link href="/applications">Applications</Link>
               <Link href="/profile">Profile</Link>
             </nav>
-            <button className="topbar-user" onClick={signOut} title="Sign out">
+            <button className="topbar-user" onClick={() => { if (confirm("Sign out of Qadam?")) void signOut(); }} title="Sign out">
               <span className="avatar">{initials}</span>
               <span>{session.name.split(" ")[0]}</span>
             </button>
@@ -58,7 +58,7 @@ export default function ProfileShell({ session, initial }: { session: Session; i
         <div className="profile-links">
           <Link className="btn sm" href="/reminders">🔔 WhatsApp &amp; email alerts</Link>
           <Link className="btn sm" href="/applications">📋 My applications</Link>
-          <button className="btn sm ghost" onClick={signOut}>Sign out</button>
+          <button className="btn sm ghost" onClick={() => { if (confirm("Sign out of Qadam?")) void signOut(); }}>Sign out</button>
         </div>
         <section className="lead" style={{ maxWidth: 680, marginBottom: 20 }}>
           <div className="kicker">Step 01 · Your profile</div>

@@ -2,7 +2,7 @@
 
 import Progress from "@/app/Progress";
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isRtl } from "@/lib/language";
 import { fileToPart, speak, stopSpeaking } from "../../voice";
 
@@ -40,6 +40,14 @@ export default function DocReview({ oppId }: { oppId: string }) {
   const [review, setReview] = useState<Review | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const saved = `qadam-review-${oppId}`;
+  // The last review stays on this page after a reload (kept on this device only).
+  useEffect(() => {
+    try {
+      const s = JSON.parse(localStorage.getItem(saved) ?? "null") as { docType: DocType; review: Review } | null;
+      if (s?.review) { setDocType(s.docType); setReview(s.review); }
+    } catch {}
+  }, [saved]);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function pick(f: File | undefined) {
@@ -67,6 +75,7 @@ export default function DocReview({ oppId }: { oppId: string }) {
       if (!res.ok) throw new Error(j.error ?? "Couldn't review that document.");
       setReview(j);
       markReviewed(oppId, docType);
+      try { localStorage.setItem(saved, JSON.stringify({ docType, review: j })); } catch {}
     } catch (e) {
       setError((e as Error).message);
     } finally {

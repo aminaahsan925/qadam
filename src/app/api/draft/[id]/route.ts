@@ -28,7 +28,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   if (!match.eligible) return NextResponse.json({ error: "Not eligible", blockers: match.blockers }, { status: 422 });
 
   // Same cache key for page, PDF and DOCX, so every format carries the identical statement.
-  const written = await writeStatement(profile, opp, { cacheScope: session.email, refresh: url.searchParams.get("refresh") === "1" && !format });
+  const fast = url.searchParams.get("fast") === "1" && !format;
+  // fast=1: answer at once from the cache or the profile; the page then asks again for Gemini's plan.
+  const written = await writeStatement(profile, opp, fast ? { cacheScope: session.email, cacheOnly: true } : { cacheScope: session.email, refresh: url.searchParams.get("refresh") === "1" && !format });
   const pack = buildPack(profile, opp, today, written.statement, written.model);
   const safe = id.replace(/[^a-z0-9-_]+/gi, "_");
 
