@@ -12,6 +12,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
   google_token: "Couldn't verify your Google account. Please try again.",
   google_userinfo: "Couldn't read your Google profile. Please try again.",
   google_exchange: "Google sign-in failed. Please try again.",
+  consent_required: "Please tick the box to accept the privacy policy and terms first.",
 };
 
 export default function SignInForm() {
@@ -21,6 +22,7 @@ export default function SignInForm() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [isNew, setIsNew] = useState(true);
+  const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,17 +35,25 @@ export default function SignInForm() {
   }, []);
 
   function continueWithGoogle() {
+    if (!consent) {
+      setError(GOOGLE_ERRORS.consent_required);
+      return;
+    }
     setBusy(true);
-    window.location.href = "/api/auth/google";
+    window.location.href = "/api/auth/google?consent=1";
   }
 
   async function submit() {
+    if (isNew && !consent) {
+      setError(GOOGLE_ERRORS.consent_required);
+      return;
+    }
     setBusy(true);
     setError(null);
     const res = await fetch("/api/auth", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: isNew ? "signup" : "signin", email, name, password }),
+      body: JSON.stringify({ action: isNew ? "signup" : "signin", email, name, password, consent }),
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -54,6 +64,16 @@ export default function SignInForm() {
     }
     router.push(isNew ? "/onboarding" : "/feed");
   }
+
+  const consentBox = (
+    <label className="consent-check">
+      <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+      <span>
+        I accept the <a href="/privacy" target="_blank">privacy policy</a> and <a href="/terms" target="_blank">terms</a>, and I am
+        18 or older, or my parent or guardian agrees to me using Qadam.
+      </span>
+    </label>
+  );
 
   /** A fresh throwaway account with a sample student's profile: look around without signing up. */
   async function tryDemo() {
@@ -114,7 +134,7 @@ export default function SignInForm() {
         </h1>
         <p className="lead-copy">
           Qadam sweeps live opportunity feeds every day, matches them to your profile, warns you about
-          scams, and has your application pack ready when you wake up. You submit on the official site.
+          scams, and has a plan for each application ready when you wake up. You write and submit it yourself.
         </p>
 
         <AnimatePresence mode="wait" initial={false}>
@@ -143,10 +163,9 @@ export default function SignInForm() {
               <button className="btn ghost demo-btn" disabled={busy} onClick={tryDemo}>
                 ✨ Try the demo (sample student, no sign-up)
               </button>
+              {consentBox}
               {error && <div className="banner danger">{error}</div>}
-              <p className="signin-foot">
-                By continuing you agree to our terms. Google sign-in uses your real Google account.
-              </p>
+              <p className="signin-foot">Google sign-in uses your real Google account.</p>
             </motion.div>
           ) : (
             <motion.form
@@ -201,6 +220,7 @@ export default function SignInForm() {
                   required
                 />
               </label>
+              {isNew && consentBox}
               {error && <div className="banner danger">{error}</div>}
               <button className="btn primary" disabled={busy} type="submit">
                 {busy ? (isNew ? "Creating your account…" : "Signing in…") : isNew ? "Create account →" : "Sign in →"}

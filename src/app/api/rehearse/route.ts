@@ -4,7 +4,7 @@ import { allOpportunities } from "@/lib/discovery";
 import { currentProfile } from "@/lib/profile";
 import { currentSession } from "@/lib/auth";
 import { generateQuestions, scoreAnswer, type InterviewQuestion } from "@/lib/rehearser";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 45;
@@ -12,8 +12,8 @@ export const maxDuration = 45;
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in to practise." }, { status: 401 });
-  const limit = rateLimit(`rehearse:${session.email}`, 30, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "rehearse", 30, 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => ({}))) as { action?: string; oppId?: string; questionIdx?: number; question?: InterviewQuestion; answer?: string };
   const { opportunities } = await allOpportunities(OPPORTUNITIES);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runAutoApply, readQueue, markSubmitted, buildQueueZip } from "../src/lib/autoapply.ts";
+import { runAutoApply, readQueue, markSubmitted } from "../src/lib/autoapply.ts";
 import { OPPORTUNITIES } from "../src/lib/opportunities.ts";
 import { DEMO_PROFILE } from "../src/lib/store.ts";
 
@@ -27,13 +27,21 @@ test("queues are per student", async () => {
   assert.equal((await readQueue("someone-else@test.com")).records.length, 0);
 });
 
-test("status updates persist and the zip contains one PDF per prepared pack", async () => {
+test("status updates persist", async () => {
   const q = await readQueue("a@test.com");
   const after = await markSubmitted("a@test.com", q.records[0].id, "submitted");
   assert.equal(after.records[0].status, "submitted");
-  const JSZip = (await import("jszip")).default;
-  const zip = await JSZip.loadAsync(await buildQueueZip({ owner: "a@test.com", profile: DEMO_PROFILE, now }));
-  const pdfs = Object.keys(zip.files).filter((f) => f.endsWith(".pdf"));
-  assert.ok(pdfs.length >= 1 && pdfs.length <= q.records.length);
-  assert.ok(zip.files["README.md"]);
+});
+
+test("after submitting, an application moves through interview to a result and keeps its submit date", async () => {
+  const q = await readQueue("a@test.com");
+  const id = q.records[0].id;
+  const sub = (await markSubmitted("a@test.com", id, "submitted", undefined, new Date("2026-12-01T00:00:00Z"))).records.find((r) => r.id === id)!;
+  const iv = (await markSubmitted("a@test.com", id, "interview", undefined, new Date("2026-12-20T00:00:00Z"))).records.find((r) => r.id === id)!;
+  assert.equal(iv.status, "interview");
+  assert.equal(iv.submittedAt, sub.submittedAt);
+  const back = (await markSubmitted("a@test.com", id, "prepared")).records.find((r) => r.id === id)!;
+  assert.equal(back.submittedAt, undefined);
+  const bogus = await markSubmitted("a@test.com", id, "hired" as never);
+  assert.equal(bogus.records.find((r) => r.id === id)!.status, "prepared");
 });

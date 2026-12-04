@@ -7,6 +7,8 @@ import { toPlainText, decodeEntities } from "./fetcher.ts";
 import { matchOpportunity } from "./matcher.ts";
 import { replyLanguageRule, detectLang, hasForeignScript, type Lang } from "./language.ts";
 import { normalizeRegion } from "./regions.ts";
+import { isPublicAddress, blockedHostname } from "./netguard.ts";
+import { scamRisk, RISK_WARNING } from "./scam.ts";
 
 /**
  * "Check a post": a student shares a screenshot, link or text of an
@@ -26,7 +28,7 @@ export interface PostVerdict {
   isOpportunity: boolean;
   reason?: string;
   opportunity?: Opportunity;
-  match?: Pick<MatchResult, "eligible" | "score" | "reasons" | "blockers" | "daysLeft" | "matchedSkills">;
+  match?: Pick<MatchResult, "eligible" | "confirmed" | "score" | "reasons" | "blockers" | "daysLeft" | "matchedSkills">;
   reply: string;
   language: Lang;
   via: "gemini" | "rules";
@@ -47,6 +49,8 @@ const POST_SCHEMA = {
     deadline: { type: "string", description: "Application deadline as YYYY-MM-DD, or empty if not stated." },
     hostCountry: { type: "string", description: "Where it takes place, or 'Online'." },
     eligibleCountries: { type: "array", items: { type: "string" }, description: "Country names whose citizens may apply, ONLY if the post restricts nationality. Empty if open to all or not stated." },
+    openToAll: { type: "boolean", description: "True ONLY if the post explicitly says any nationality / international applicants / all countries may apply. False if it doesn't say." },
+    eligibleGenders: { type: "array", items: { type: "string", enum: ["female", "male"] }, description: "ONLY if the post says the programme is restricted to women (or men). Empty if it merely encourages them." },
     eligibleRegions: { type: "array", items: { type: "string", enum: ["Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan", "Islamabad", "Gilgit-Baltistan", "Azad Kashmir"] }, description: "Pakistani provinces/regions whose domicile holders may apply, ONLY if the post restricts by domicile or province. Empty otherwise." },
     levels: { type: "array", items: { type: "string", enum: ["bachelor", "master", "phd"] }, description: "Degree levels applicants must currently be studying or have completed. Empty if any." },
     fields: { type: "array", items: { type: "string" }, description: "Fields of study it is limited to, in English. Empty if any field." },
@@ -57,6 +61,7 @@ const POST_SCHEMA = {
     applyUrl: { type: "string" },
     questions: { type: "array", items: { type: "string" }, description: "Essay or application questions the post mentions." },
     summary: { type: "string", description: "One or two plain English sentences describing the opportunity." },
+    redFlags: { type: "array", items: { type: "string" }, description: "Short English phrases for any sign this post is a scam or fake: asks for a fee or payment, JazzCash/Easypaisa/bank transfer, guaranteed selection, short links, WhatsApp-only contact, asks for CNIC/passport by message, an agent instead of the official site. Empty if none." },
     postText: { type: "string", description: "The post's own words transcribed verbatim (up to ~1200 characters), including any fees, phone numbers, emails or promises it mentions." },
   },
   required: ["isOpportunity", "title", "type"],
@@ -68,32 +73,35 @@ function hash(s: string): string {
   return (h >>> 0).toString(36);
 }
 
-const PRIVATE_V4 = /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
-function privateAddress(ip: string): boolean {
-  if (isIP(ip) === 4) return PRIVATE_V4.test(ip);
-  const v = ip.toLowerCase();
-  return v === "::1" || v.startsWith("fc") || v.startsWith("fd") || v.startsWith("fe80") || v.startsWith("::ffff:127.") || v === "::";
-}
-
-/** Reject links that point at the server's own network (SSRF). */
-export async function assertPublicUrl(raw: string): Promise<URL> {
+/**
+ * Reject links that point at the server's own network (SSRF): private, loopback,
+ * link-local, metadata, NAT64 and other non-public ranges, checked on the literal host
+ * and on every address it resolves to. fetchPageText calls this again on each redirect.
+ */
+export async function assertPublicUrl(raw: string, resolve: typeof lookup = lookup): Promise<URL> {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     throw new Error("That doesn't look like a link.");
   }
+  const refuse = () => new Error("That link can't be opened.");
   if (!/^https?:$/.test(url.protocol) || (url.port && !["80", "443"].includes(url.port))) throw new Error("Only normal web links can be checked.");
+  if (url.username || url.password) throw refuse();
+  // The URL parser already turns 0x7f.1, 2130706433 and similar into dotted form.
   const host = url.hostname.replace(/^\[|\]$/g, "");
-  if (/^(localhost|.*\.local|.*\.internal|metadata\.google\.internal)$/i.test(host)) throw new Error("That link can't be opened.");
-  if (isIP(host) && privateAddress(host)) throw new Error("That link can't be opened.");
-  try {
-    const addrs = await lookup(host, { all: true });
-    if (addrs.some((a) => privateAddress(a.address))) throw new Error("That link can't be opened.");
-  } catch (e) {
-    if ((e as Error).message === "That link can't be opened.") throw e;
-    // DNS unavailable here: the fetch itself will fail if the host doesn't exist.
+  if (blockedHostname(host)) throw refuse();
+  if (isIP(host)) {
+    if (!isPublicAddress(host)) throw refuse();
+    return url;
   }
+  let addrs: { address: string }[];
+  try {
+    addrs = await resolve(host, { all: true });
+  } catch {
+    throw new Error("That website couldn't be found.");
+  }
+  if (!addrs.length || addrs.some((a) => !isPublicAddress(a.address))) throw refuse();
   return url;
 }
 
@@ -151,7 +159,9 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
     org: String(d.org ?? "").trim().slice(0, 100) || "Shared by a student",
     type,
     countries: list(d.eligibleCountries, 250).map(normCountry),
+    openToAll: d.openToAll === true || undefined,
     levels: list(d.levels).filter((l): l is Level => ["bachelor", "master", "phd"].includes(l)),
+    genders: (() => { const g = list(d.eligibleGenders).filter((x): x is "female" | "male" => x === "female" || x === "male"); return g.length ? g : undefined; })(),
     regions: [...new Set(list(d.eligibleRegions).map(normalizeRegion).filter((r): r is NonNullable<typeof r> => Boolean(r)))],
     fields: list(d.fields),
     minCgpa: Number.isFinite(minCgpa) && minCgpa > 0 && minCgpa <= 4 ? minCgpa : undefined,
@@ -171,25 +181,47 @@ function toOpportunity(d: Record<string, unknown>, sourceUrl: string | undefined
   };
 }
 
-function slimMatch(m: MatchResult): PostVerdict["match"] {
-  return { eligible: m.eligible, score: m.score, reasons: m.reasons, blockers: m.blockers, daysLeft: m.daysLeft, matchedSkills: m.matchedSkills };
+/** A risky post's reply opens with the warning, in the student's language. */
+function withWarning(reply: string, o: Opportunity, lang: Lang): string {
+  const level = o.risk?.level;
+  return level === "high" || level === "medium" ? `${RISK_WARNING[lang][level]} ${reply}` : reply;
 }
+
+function slimMatch(m: MatchResult): PostVerdict["match"] {
+  return { eligible: m.eligible, confirmed: m.confirmed, score: m.score, reasons: m.reasons, blockers: m.blockers, daysLeft: m.daysLeft, matchedSkills: m.matchedSkills };
+}
+
+/** Eligible on everything the post states, but it never says who may apply. */
+const UNCONFIRMED: Record<Lang, (o: Opportunity) => string> = {
+  en: (o) => `${o.title} may fit you, but the post doesn't say who can apply. Check the eligibility section on the official page before you prepare anything.`,
+  roman: (o) => `${o.title} aap ke liye ho sakta hai, lekin post mein yeh nahi likha ke kaun apply kar sakta hai. Kuch tayyar karne se pehle official page par eligibility zaroor check karein.`,
+  ur: (o) => `${o.title} آپ کے لیے ہو سکتا ہے، مگر پوسٹ میں یہ نہیں لکھا کہ کون اپلائی کر سکتا ہے۔ تیاری سے پہلے آفیشل پیج پر اہلیت ضرور دیکھیں۔`,
+  pa: (o) => `${o.title} تہاڈے لئی ہو سکدا اے، پر پوسٹ وچ ایہ نئیں لکھیا کہ کون اپلائی کر سکدا اے۔ تیاری توں پہلاں آفیشل پیج تے اہلیت ضرور ویکھو۔`,
+};
 
 const FALLBACK: Record<Lang, (o: Opportunity, m: MatchResult) => string> = {
   en: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.en(o)
+      : m.eligible
       ? `You meet the requirements for ${o.title} (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline in ${m.daysLeft} days. ` : ""}I'm now checking it's genuine; don't pay anyone or send documents until it's verified.`
       : `Not yet for ${o.title}: ${m.blockers.join("; ")}. I'll keep looking for ones that fit you.`,
   roman: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.roman(o)
+      : m.eligible
       ? `Haan, aap ${o.title} ke liye apply kar sakte hain (fit ${m.score}/100). ${m.daysLeft !== null ? `Deadline mein ${m.daysLeft} din baqi hain. ` : ""}Yeh cheezein chahiye: ${o.documents.join(", ")}. “Prepare me” dabayein, main har qadam plan kar deta hoon.`
       : `Abhi ${o.title} aap ke liye nahi: ${m.blockers.join("; ")}. Main aap ke liye aur dhoondta hoon.`,
   ur: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.ur(o)
+      : m.eligible
       ? `جی ہاں، آپ ${o.title} کے لیے اپلائی کر سکتے ہیں (فٹ ${m.score}/100)۔ ${m.daysLeft !== null ? `ڈیڈ لائن میں ${m.daysLeft} دن باقی ہیں۔ ` : ""}یہ چیزیں چاہییں: ${o.documents.join("، ")}۔`
       : `ابھی ${o.title} آپ کے لیے نہیں: ${m.blockers.join("؛ ")}۔`,
   pa: (o, m) =>
-    m.eligible
+    m.eligible && !m.confirmed
+      ? UNCONFIRMED.pa(o)
+      : m.eligible
       ? `ہاں جی، تسیں ${o.title} لئی اپلائی کر سکدے او (فٹ ${m.score}/100)۔ ${m.daysLeft !== null ? `ڈیڈلائن وچ ${m.daysLeft} دن رہ گئے نیں۔ ` : ""}ایہ چیزاں چاہیدیاں نیں: ${o.documents.join("، ")}۔`
       : `اجے ${o.title} تہاڈے لئی نئیں: ${m.blockers.join("؛ ")}۔`,
 };
@@ -199,6 +231,7 @@ async function explain(o: Opportunity, m: MatchResult, profile: Profile, lang: L
     title: o.title,
     org: o.org,
     eligible: m.eligible,
+    whoCanApplyStated: m.confirmed,
     fitScore: m.score,
     whyItFits: m.reasons,
     blockers: m.blockers,
@@ -214,6 +247,7 @@ async function explain(o: Opportunity, m: MatchResult, profile: Profile, lang: L
       replyLanguageRule(lang),
       `Reply in ${lang === "en" ? "English" : lang === "roman" ? "Roman Urdu" : lang === "ur" ? "Urdu script" : "Punjabi (Shahmukhi)"}.`,
       "Using ONLY the facts given, write 2–4 short sentences, no markdown, no lists, no invented details.",
+      "If eligible but whoCanApplyStated is false: say it may fit but the post does not say who can apply, and tell them to check eligibility on the official page before preparing. Do not say they can apply.",
       "If eligible: start with the verdict, then the deadline and days left if known, then what to send, then suggest tapping “Prepare me” for a full step-by-step plan.",
       "If not eligible: say so kindly with the exact reason, do not list documents, and encourage them that their feed already has opportunities that do fit.",
     ].join("\n"),
@@ -240,10 +274,11 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
   const rulesVerdict = (): PostVerdict => {
     if (!text) throw new Error("Reading screenshots needs Gemini. Paste the post's text or link instead.");
     const [first, ...rest] = text.split("\n").filter(Boolean);
-    const opp = { ...itemToOpportunity({ title: first.slice(0, 160), link: url ?? "", description: rest.join(" ").slice(0, 600), content: text, pubDate: "", categories: [], sourceId: "shared", sourceName: "Shared by a student" }), verified: "shared" as const, source: "Shared by a student" };
+    const opp: Opportunity = { ...itemToOpportunity({ title: first.slice(0, 160), link: url ?? "", description: rest.join(" ").slice(0, 600), content: text, pubDate: "", categories: [], sourceId: "shared", sourceName: "Shared by a student" }), verified: "shared" as const, source: "Shared by a student" };
     opp.id = `shared-${hash(`${opp.title}|`.toLowerCase())}`;
+    opp.risk = scamRisk(`${text}\n${url ?? ""}`);
     const m = matchOpportunity(profile, opp, now);
-    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: FALLBACK[lang](opp, m), language: lang, via: "rules", postText: text.slice(0, 3000) };
+    return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(FALLBACK[lang](opp, m), opp, lang), language: lang, via: "rules", postText: text.slice(0, 3000) };
   };
   if (!geminiKey()) return rulesVerdict();
 
@@ -266,6 +301,8 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
     return { isOpportunity: false, reason, reply: reason, language: lang, via: "gemini", postText: postText || undefined };
   }
   const opp = toOpportunity(data, url, now);
+  const redFlags = Array.isArray(data.redFlags) ? data.redFlags.map(String) : [];
+  opp.risk = scamRisk(`${text}\n${url ?? ""}\n${opp.applyUrl}\n${opp.summary}`, redFlags);
   const m = matchOpportunity(profile, opp, now);
   let reply: string;
   try {
@@ -274,5 +311,5 @@ export async function analyzePost(input: PostInput, profile: Profile, opts: { no
     reply = FALLBACK[lang](opp, m);
   }
   const postText = [String(data.postText ?? "").slice(0, 2000), input.text?.slice(0, 2000)].filter(Boolean).join("\n");
-  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply, language: lang, via: "gemini", postText };
+  return { isOpportunity: true, opportunity: opp, match: slimMatch(m), reply: withWarning(reply, opp, lang), language: lang, via: "gemini", postText };
 }

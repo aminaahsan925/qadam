@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { runDiscovery } from "@/lib/discovery";
 import { runReminders } from "@/lib/reminders";
+import { log } from "@/lib/log";
 import { runDailyAgents } from "@/lib/agent/daily";
 import { allOpportunities } from "@/lib/discovery";
 import { OPPORTUNITIES } from "@/lib/opportunities";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 /**
  * Daily run (Vercel Cron, 06:00 UTC): sweep every source, let the agent act
@@ -23,8 +24,16 @@ export async function GET(req: Request) {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   const origin = host ? `https://${host}` : undefined;
   const { opportunities } = await allOpportunities(OPPORTUNITIES);
-  const agent = await runDailyAgents({ now, opportunities, origin }).catch((e) => ({ error: (e as Error).message }));
-  const reminders = await runReminders({ now, origin: host ? `https://${host}` : undefined }).catch((e) => ({ error: (e as Error).message }));
+  const agent = await runDailyAgents({ now, opportunities, origin }).catch((e) => {
+    log.error("cron.agents", e);
+    return { error: (e as Error).message };
+  });
+  const reminders = await runReminders({ now, origin }).catch((e) => {
+    log.error("cron.reminders", e);
+    return { error: (e as Error).message };
+  });
+  log.info("cron.done", { newItems: d.newItems, sourceErrors: d.errors.length, ms: d.run.ms, ...("sent" in reminders ? { sent: reminders.sent, remindErrors: reminders.errors, unfinished: reminders.unfinished } : {}) });
+  for (const err of d.errors) log.warn("cron.source_failed", { detail: err.slice(0, 200) });
   return NextResponse.json({
     ok: true,
     at: now.toISOString(),

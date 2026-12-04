@@ -6,7 +6,8 @@ import { currentSession } from "@/lib/auth";
 import { currentProfile } from "@/lib/profile";
 import { reviewDocument, type DocType } from "@/lib/review";
 import { explainGeminiError, GeminiError } from "@/lib/gemini";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -17,8 +18,8 @@ const FILE = /^(application\/pdf|image\/(png|jpe?g|webp|heic|heif))$/;
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return NextResponse.json({ error: "Sign in to review documents." }, { status: 401 });
-  const limit = rateLimit(`review:${session.email}`, 10, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "review", 10, 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => null)) as { docType?: string; oppId?: string; text?: string; file?: { mimeType?: string; data?: string } } | null;
   const docType = (TYPES.find((t) => t === body?.docType) ?? "other") as DocType;
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
     const review = await reviewDocument({ file: file ? { mimeType: file.mimeType!, data: file.data! } : undefined, text, docType, opp, profile: await currentProfile() });
     return NextResponse.json(review);
   } catch (e) {
+    if (e instanceof GeminiError) log.error("review.gemini", e);
     const msg = e instanceof GeminiError ? explainGeminiError(e) : friendlyError(e);
     return NextResponse.json({ error: msg }, { status: e instanceof GeminiError ? 502 : 400 });
   }

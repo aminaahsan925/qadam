@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import type { Profile } from "./types";
+import { optionalDetails } from "./details.ts";
 
 const FILE = path.join(process.cwd(), "data", "profiles.json");
 
@@ -34,6 +35,7 @@ export async function getProfile(): Promise<Profile> {
     return DEMO_PROFILE;
   }
 }
+
 
 export function validateProfile(input: unknown): { ok: true; profile: Profile } | { ok: false; errors: string[] } {
   const errors: string[] = [];
@@ -72,6 +74,7 @@ export function validateProfile(input: unknown): { ok: true; profile: Profile } 
       goals: str("goals", 800),
       cvText: str("cvText", 20_000) || undefined,
       language: (["en", "ur", "roman", "pa"] as const).find((l) => l === p.language),
+      ...optionalDetails(p),
     },
   };
 }

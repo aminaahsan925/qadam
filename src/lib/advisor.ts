@@ -8,7 +8,7 @@ import { titleTokens } from "./extractor.ts";
  */
 export function offlineAdvice(question: string, profile: Profile, matches: MatchResult[]): string {
   const q = question.toLowerCase();
-  const eligible = matches.filter((m) => m.eligible);
+  const eligible = matches.filter((m) => m.eligible && m.confirmed);
   const first = profile.name.split(" ")[0] || "there";
   if (eligible.length === 0) {
     return `I couldn't find an eligible match for your profile yet, ${first}. Update your profile (field, CGPA, skills) or press "Pull new" so the Scout agent sweeps the feeds again.`;
@@ -48,7 +48,7 @@ export function offlineAdvice(question: string, profile: Profile, matches: Match
     ].join("\n");
   }
   if (/interview|rehears|practice|panel/.test(q)) {
-    return `Open any opportunity and press "Practice with Qadam". You'll get six likely panel questions, can answer by voice in English or Urdu, and every answer is scored on specificity, structure and length. Good first pick: ${eligible[0].opportunity.title}.`;
+    return `Open any opportunity and press "Practice with Qadam". You'll get six likely panel questions, can answer by voice in English or Urdu, and each answer is checked for a number, a real name and a result, plus one thing to improve. Good first pick: ${eligible[0].opportunity.title}.`;
   }
   if (/fully funded|funded|money|stipend|free/.test(q)) {
     const funded = eligible.filter((m) => /fully funded/i.test(m.opportunity.amount)).slice(0, 4);

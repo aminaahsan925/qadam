@@ -6,7 +6,8 @@ import { rankFeed } from "@/lib/matcher";
 import { systemPrompt, type ChatMessage } from "@/lib/chat";
 import { geminiKey, geminiStream, explainGeminiError } from "@/lib/gemini";
 import { offlineAdvice } from "@/lib/advisor";
-import { rateLimit, tooMany } from "@/lib/ratelimit";
+import { aiGuard } from "@/lib/ratelimit";
+import { log } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,8 +31,8 @@ const textResponse = (text: string, model: string) =>
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in to chat with Qadam." }, { status: 401 });
-  const limit = rateLimit(`chat:${session.email}`, 20, 60_000);
-  if (!limit.ok) return tooMany(limit.retryAfterSec);
+  const blocked = await aiGuard(session.email, "chat", 20, 60_000);
+  if (blocked) return blocked;
 
   const body = (await req.json().catch(() => ({}))) as { messages?: unknown };
   const messages = cleanMessages(body.messages);
@@ -46,13 +47,15 @@ export async function POST(req: Request) {
   if (geminiKey()) {
     try {
       const { stream, model } = await geminiStream({
-        system: systemPrompt(profile, feed.filter((m) => m.eligible)),
+        // Shared posts are text from strangers: keep them out of the model's instructions.
+        system: systemPrompt(profile, feed.filter((m) => m.eligible && m.confirmed && m.opportunity.verified !== "shared")),
         messages: messages.map((m) => ({ role: m.role, content: m.content })),
         temperature: 0.55,
         maxOutputTokens: 800,
       });
       return new Response(stream, { headers: { "content-type": "text/plain; charset=utf-8", "x-qadam-model": model, "cache-control": "no-store" } });
     } catch (e) {
+      log.error("chat.gemini", e);
       note = explainGeminiError(e);
     }
   }

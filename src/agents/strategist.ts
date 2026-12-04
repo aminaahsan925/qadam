@@ -8,7 +8,7 @@ import type { Agent } from "./types.ts";
 export const strategist: Agent = {
   meta: { id: "strategist", name: "Strategist", role: "Prioritises fit × urgency", model: "deterministic" },
   async run(ctx) {
-    const eligible = ctx.matches.filter((m) => m.eligible);
+    const eligible = ctx.matches.filter((m) => m.eligible && m.confirmed);
     const urgency = (m: typeof eligible[number]) => {
       if (m.daysLeft === null) return 0;
       if (m.daysLeft <= 7) return 20;

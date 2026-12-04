@@ -10,7 +10,7 @@ type DocType = "cv" | "statement" | "motivation" | "cover";
 interface Edit { quote: string; suggestion: string; why: string; severity: "high" | "medium" | "low" }
 interface Review {
   docType: string; score: number; summary: string; strengths: string[]; edits: Edit[]; missing: string[];
-  wordCount: number | null; wordLimit: number | null; improved: string; language: "en" | "ur" | "roman" | "pa"; via: "gemini" | "rules";
+  wordCount: number | null; wordLimit: number | null; language: "en" | "ur" | "roman" | "pa"; via: "gemini" | "rules";
 }
 
 const TYPES: { id: DocType; label: string }[] = [
@@ -39,7 +39,6 @@ export default function DocReview({ oppId }: { oppId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<Review | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
-  const [showImproved, setShowImproved] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -67,7 +66,6 @@ export default function DocReview({ oppId }: { oppId: string }) {
       const j = await res.json();
       if (!res.ok) throw new Error(j.error ?? "Couldn't review that document.");
       setReview(j);
-      setShowImproved(false);
       markReviewed(oppId, docType);
     } catch (e) {
       setError((e as Error).message);
@@ -152,18 +150,6 @@ export default function DocReview({ oppId }: { oppId: string }) {
               </div>
             )}
 
-            {review.improved && (
-              <div className="review-block">
-                <button className="btn" onClick={() => setShowImproved((v) => !v)}>{showImproved ? "Hide" : "Show"} improved version</button>
-                {showImproved && (
-                  <div className="review-improved">
-                    <pre>{review.improved}</pre>
-                    <button className="btn sm" onClick={() => copy("improved", review.improved)}>{copied === "improved" ? "Copied ✓" : "Copy improved version"}</button>
-                    <p className="small muted">Replace every [placeholder] with your real details before using it.</p>
-                  </div>
-                )}
-              </div>
-            )}
           </motion.div>
         )}
       </AnimatePresence>

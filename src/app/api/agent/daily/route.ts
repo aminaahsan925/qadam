@@ -12,7 +12,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   const session = await currentSession();
   if (!session) return Response.json({ error: "Sign in first." }, { status: 401 });
-  const limit = rateLimit(`daily:${session.email}`, 3, 10 * 60_000);
+  const limit = await rateLimit(`daily:${session.email}`, 3, 10 * 60_000);
   if (!limit.ok) return tooMany(limit.retryAfterSec);
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
   const { opportunities } = await allOpportunities(OPPORTUNITIES);

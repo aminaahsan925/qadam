@@ -122,6 +122,35 @@ test("runDiscovery isolates a failing source, records per-source status, and per
   assert.equal(again.newItems, 0, "a second sweep of the same feeds adds nothing");
 });
 
+test("eligibility is read from listing titles: other nationalities and local grants are not open to Pakistan", async () => {
+  const { eligibilityFromText } = await import("../src/lib/extractor.ts");
+  const cases: [string, string, Parameters<typeof eligibilityFromText>[2], string[]][] = [
+    ["Pakistan offers 500 fully funded scholarships to Bangladeshi students", "", "scholarship", ["Bangladesh"]],
+    ["Ruth First Scholarship for Southern Africans at Durham University", "", "scholarship", ["Africa"]],
+    ["Iso Lomso Fellowships 2027 for Early Career African Researchers", "", "fellowship", ["Africa"]],
+    ["UIDAI Opens Applications For Technical Internship 2026 In Delhi", "", "internship", ["India"]],
+    ["Meta AI Impact Grant for Startups and Developers in Nigeria", "", "grant", ["Nigeria"]],
+    ["Pakistani Students Can Apply for Taiwan Scholarships", "", "scholarship", ["Pakistan"]],
+    ["Mitacs Globalink Research Internship in Canada", "", "internship", []],
+  ];
+  for (const [title, body, type, countries] of cases) assert.deepEqual(eligibilityFromText(title, body, type).countries, countries, title);
+  // Pakistan as the host is not Pakistan as the applicant.
+  assert.equal(eligibilityFromText("Pakistan offers 500 scholarships to Bangladeshi students", "", "scholarship").pakistanMentioned, undefined);
+  assert.equal(eligibilityFromText("GRIPS Scholarships for International Students", "", "scholarship").openToAll, true);
+});
+
+test("undated listings age out after 30 days; dated ones stay until their deadline", async () => {
+  const { stillOpen } = await import("../src/lib/discovery.ts");
+  const now = new Date("2026-12-03T00:00:00Z");
+  const rec = (o: Partial<import("../src/lib/types.ts").Opportunity>, discoveredAt = "2026-12-01T00:00:00Z") =>
+    ({ opportunity: { id: "x", title: "x", org: "", type: "scholarship", countries: [], levels: [], fields: [], skills: [], deadline: null, amount: "", summary: "", essayPrompt: "", documents: [], applyUrl: "", verified: "live", ...o }, discoveredAt }) as import("../src/lib/discovery.ts").DiscoveredRecord;
+  assert.equal(stillOpen(rec({}), now), true);
+  assert.equal(stillOpen(rec({ publishedAt: "2026-10-01T00:00:00Z" }), now), false);
+  assert.equal(stillOpen(rec({}, "2026-10-20T00:00:00Z"), now), false);
+  assert.equal(stillOpen(rec({ deadline: "2027-02-01", publishedAt: "2026-09-01T00:00:00Z" }), now), true);
+  assert.equal(stillOpen(rec({ deadline: "2026-12-02" }), now), false);
+});
+
 test("listings for another nationality are restricted; open and Pakistani ones are not", async () => {
   const { restrictedAudience, isNewsOnly } = await import("../src/lib/extractor.ts");
   assert.deepEqual(restrictedAudience("US Embassy opens Global UGRAD scholarship applications for Cambodian students"), ["Cambodia"]);

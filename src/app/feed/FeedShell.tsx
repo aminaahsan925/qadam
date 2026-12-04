@@ -8,12 +8,13 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
 import Chat from "../Chat";
-import CrewTrace from "../CrewTrace";
+import RefreshMatches from "./RefreshMatches";
+import { forgetOfflinePages } from "@/lib/offline";
 
 type Match = {
   id: string; title: string; org: string; type: string; amount: string; summary: string;
   score: number; daysLeft: number | null; reasons: string[]; matchedSkills: string[];
-  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean;
+  deadline: string | null; country: string; isLive: boolean; shares?: number; submitted?: boolean; confirmed?: boolean; deadlineNote?: string; lastVerifiedAt?: string;
 };
 type Stats = { matches: number; prepared: number; best: number; closingSoon: number; totalScanned: number; discoveredCount: number; sources: number };
 type Run = { at: string; found: number; errors: number };
@@ -45,6 +46,7 @@ function Topbar({ session }: { session: Session }) {
   const router = useRouter();
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   async function signOut() {
+    await forgetOfflinePages();
     await fetch("/api/auth", { method: "POST", body: JSON.stringify({ action: "signout" }), headers: { "content-type": "application/json" } });
     router.push("/");
   }
@@ -175,12 +177,19 @@ export default function FeedShell({
   const router = useRouter();
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [timeFilter, setTimeFilter] = useState<"all" | "7" | "14" | "30">("all");
+  const [reported, setReported] = useState<Set<string>>(new Set());
+  async function report(id: string) {
+    const res = await fetch("/api/community/report", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+    if (res.ok) setReported((s) => new Set(s).add(id));
+  }
   const [onlyLive, setOnlyLive] = useState(false);
+  const [confirmedOnly, setConfirmedOnly] = useState(false);
+  const [hideApplied, setHideApplied] = useState(false);
+  const [query, setQuery] = useState("");
   const [preview, setPreview] = useState<Match | null>(null);
+  const [showIntro, setShowIntro] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
-  const [showIntro, setShowIntro] = useState(false);
-  const [showCrew, setShowCrew] = useState(false);
   const [agentBusy, setAgentBusy] = useState(false);
   const [limit, setLimit] = useState(PAGE);
 
@@ -197,6 +206,7 @@ export default function FeedShell({
       setToast(friendlyError(e));
     }
     setAgentBusy(false);
+    setTimeout(() => setToast(null), 4500);
   }
 
   useEffect(() => {
@@ -218,33 +228,19 @@ export default function FeedShell({
   const filtered = useMemo(() => matches.filter((m) => {
     if (typeFilter !== "all" && m.type !== typeFilter) return false;
     if (onlyLive && !m.isLive) return false;
+    if (confirmedOnly && !m.confirmed) return false;
+    if (hideApplied && m.submitted) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${m.title} ${m.org} ${m.summary} ${m.country}`.toLowerCase().includes(q)) return false;
     if (timeFilter !== "all") {
       const cap = Number(timeFilter);
       if (m.daysLeft === null) return false;
       if (m.daysLeft > cap) return false;
     }
     return true;
-  }), [matches, typeFilter, timeFilter, onlyLive]);
-  useEffect(() => setLimit(PAGE), [typeFilter, timeFilter, onlyLive]);
+  }), [matches, typeFilter, timeFilter, onlyLive, confirmedOnly, hideApplied, query]);
+  useEffect(() => setLimit(PAGE), [typeFilter, timeFilter, onlyLive, confirmedOnly, hideApplied, query]);
 
-  async function pullNew() {
-    setPending("pull");
-    try {
-      const r = await fetch("/api/discover", { method: "POST" });
-      const b = await r.json();
-      if (!r.ok) {
-        setToast(b.error ?? "Couldn't reach the feeds right now.");
-      } else {
-        const sources = (b.sources ?? []) as { ok: boolean }[];
-        const up = sources.filter((x) => x.ok).length;
-        const lead = b.newItems ? `Found ${b.newItems} new opportunit${b.newItems === 1 ? "y" : "ies"}` : "No new listings since the last sweep";
-        setToast(`${lead} · ${up}/${sources.length} sources responded in ${((b.ms ?? 0) / 1000).toFixed(1)}s`);
-      }
-      router.refresh();
-    } catch (e) { setToast(friendlyError(e)); }
-    setPending(null);
-    setTimeout(() => setToast(null), 4500);
-  }
   async function prepareAll() {
     setPending("prepare");
     try {
@@ -262,7 +258,6 @@ export default function FeedShell({
   return (
     <>
       <AnimatePresence>
-        {showCrew && <CrewTrace onClose={() => setShowCrew(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -287,7 +282,7 @@ export default function FeedShell({
               </h1>
               <p>
                 The agent swept {stats.sources} feeds and {stats.totalScanned} listings, scored each against your profile,
-                and {stats.prepared > 0 ? `prepared ${stats.prepared} ready-to-submit pack${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Review, then submit on the official site.
+                and {stats.prepared > 0 ? `prepared ${stats.prepared} application plan${stats.prepared === 1 ? "" : "s"}` : "is waiting for you to kick off the first batch"}. Write each one yourself from its plan, then submit on the official site.
               </p>
             </section>
 
@@ -360,7 +355,10 @@ export default function FeedShell({
               {([["all", "any"], ["30", "30 days"], ["14", "14 days"], ["7", "7 days"]] as const).map(([v, l]) => (
                 <button key={v} className={`chip ${timeFilter === v ? "active" : ""}`} onClick={() => setTimeFilter(v)}>{l}</button>
               ))}
-              <button className={`chip ${onlyLive ? "active" : ""}`} onClick={() => setOnlyLive((v) => !v)}>Live today</button>
+              <button className={`chip ${onlyLive ? "active" : ""}`} aria-pressed={onlyLive} onClick={() => setOnlyLive((v) => !v)}>Live today</button>
+              <button className={`chip ${confirmedOnly ? "active" : ""}`} aria-pressed={confirmedOnly} onClick={() => setConfirmedOnly((v) => !v)}>Confirmed fits only</button>
+              <button className={`chip ${hideApplied ? "active" : ""}`} aria-pressed={hideApplied} onClick={() => setHideApplied((v) => !v)}>Hide applied</button>
+              <input className="feed-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: country, field, organisation" aria-label="Search the feed" />
               <div className="right">{filtered.length} showing · press <kbd style={{ padding: "1px 5px", border: "1px solid var(--line)", borderRadius: 4, background: "var(--paper-2)" }}>⌘ K</kbd></div>
             </div>
 
@@ -396,11 +394,13 @@ export default function FeedShell({
                         <h3><Link href={`/opportunity/${m.id}`}>{m.title}</Link></h3>
                         <span className="type-pill">{m.type}</span>
                         {m.isLive && <span className="live-pill">● Live today</span>}
+                        {m.confirmed === false && <span className="live-pill check-pill" title="The listing doesn't say who can apply. Check the official page.">Check who can apply</span>}
                         {m.submitted && <span className="live-pill submitted-pill">✓ Submitted</span>}
                         {!!m.shares && <span className="live-pill shared-pill">Shared by {m.shares} student{m.shares === 1 ? "" : "s"}</span>}
                       </div>
                       <div className="org-line"><span>{m.org}</span> · {m.country} · {m.amount}</div>
                       <p className="summary">{m.summary}</p>
+                      {m.daysLeft === null && m.deadlineNote && <p className="deadline-note">{m.deadlineNote}</p>}
                       <div className="why">
                         {m.reasons.map((r) => <span key={r}>{r}</span>)}
                       </div>
@@ -409,7 +409,7 @@ export default function FeedShell({
                         {m.daysLeft !== null ? (
                           <span>Deadline <b className={m.daysLeft <= 14 ? "danger" : m.daysLeft <= 30 ? "warn" : ""}>{m.daysLeft} days</b></span>
                         ) : (
-                          <span>Deadline <b>{m.isLive ? "See listing" : "Rolling"}</b></span>
+                          <span title={m.deadlineNote}>Deadline <b>{m.isLive ? "See listing" : m.deadlineNote ? "Not announced" : "Check official page"}</b></span>
                         )}
                         {m.matchedSkills.length > 0 && <span>Skills <b className="brand num">{m.matchedSkills.length} match{m.matchedSkills.length === 1 ? "" : "es"}</b></span>}
                       </div>
@@ -418,6 +418,9 @@ export default function FeedShell({
                       <div className="score-big num">{m.score}</div>
                       <button className="btn sm" onClick={() => setPreview(m)}>Preview</button>
                       <Link href={`/opportunity/${m.id}`} className="open">Open pack →</Link>
+                      {!!m.shares && (reported.has(m.id)
+                        ? <span className="muted report-done">Reported, thank you</span>
+                        : <button className="btn sm ghost report-btn" title="Scam, wrong details or already closed" onClick={() => report(m.id)}>Report</button>)}
                     </div>
                   </motion.article>
                 ))}
@@ -448,7 +451,7 @@ export default function FeedShell({
             <p className="disclaimer">
               Qadam pulls public RSS feeds (Scholars4Dev, Opportunity Desk, Google News and more) every day at 06:00 UTC,
               matches your profile with a rules-first engine, and auto-prepares every pack above fit {queueThreshold}.
-              Scholarship portals don't accept automated submissions, so the agent stops at ready-to-submit by design.
+              Qadam never submits for you: you apply yourself on each official site.
             </p>
           </div>
 
@@ -472,14 +475,12 @@ export default function FeedShell({
             >
               <h3>Actions</h3>
               <div className="actions">
-                <button className="btn primary" onClick={() => setShowCrew(true)}>▶ Run the crew</button>
+                <RefreshMatches />
                 <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
-                <Link className="btn" href="/reminders">🔔 Email &amp; WhatsApp reminders</Link>
-                <button className="btn" onClick={pullNew} disabled={pending === "pull"}>{pending === "pull" ? "Pulling…" : "Pull new ↓"}</button>
+                <Link className="btn" href="/reminders">🔔 Deadline reminders</Link>
                 <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>
                   {pending === "prepare" ? "Adding…" : "Add my strong matches to my applications"}
                 </button>
-                <a className="btn" href="/api/autoapply?format=zip">Download all PDFs</a>
               </div>
             </motion.div>
             <motion.div
@@ -590,6 +591,7 @@ export default function FeedShell({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.2 }}
+              role="status"
             >
               {toast}
             </motion.div>

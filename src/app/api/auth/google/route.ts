@@ -28,6 +28,9 @@ export async function GET(req: Request) {
   if (!clientId) {
     return NextResponse.redirect(`${origin}/sign-in?error=google_unconfigured`);
   }
+  if (new URL(req.url).searchParams.get("consent") !== "1") {
+    return NextResponse.redirect(`${origin}/sign-in?error=consent_required`);
+  }
 
   const redirectUri = `${origin}/api/auth/google/callback`;
   const state = crypto.randomUUID();
@@ -54,5 +57,6 @@ export async function GET(req: Request) {
     secure: true,
     maxAge: 600,
   });
+  res.cookies.set("qadam_consent", "1", { httpOnly: true, sameSite: "lax", path: "/", secure: true, maxAge: 600 });
   return res;
 }

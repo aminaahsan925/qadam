@@ -16,10 +16,14 @@ shows what is on, what is off, and how to fix it.
 |---|---|---|
 | `GEMINI_API_KEY` | All AI: voice, CV reading, post checking, plans, reviews, drafts, chat, speech | **aistudio.google.com/apikey** → *Create API key*. Free. Leave key restrictions at *None* or allow the *Generative Language API*. |
 | `AUTH_SECRET` | Signing session cookies (required in production) | Any long random string, e.g. `openssl rand -base64 32` |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Shared, durable storage | Vercel → **Storage → Create → Upstash (Redis)** → connect to the project; both variables are added for you |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Shared, durable storage | Vercel → **Storage → Create → Upstash (Redis)** → connect to the project; both variables are added for you. Pick the **Mumbai (ap-south-1)** region: functions run in `bom1` (see `vercel.json`), and every request makes several Redis calls |
 | `CRON_SECRET` | Locking the daily job to Vercel's scheduler | Any long random string |
 | `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email reminders | See *Email reminders* below |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | WhatsApp reminders | See *WhatsApp reminders* below |
+| `WHATSAPP_ENABLED` | Turning WhatsApp on | `1` to enable. Off by default: numbers aren't verified yet, so use it only for a pilot with known numbers |
+| `ADMIN_EMAILS` | Approving shared posts at `/admin/community` | Comma-separated addresses. With none set, a shared post is only shown to the student who shared it |
+| `CONTACT_EMAIL` | The privacy contact shown on `/privacy` | Any address you read |
+| `AI_DAILY_BUDGET` | Gemini calls per student per day across all AI features | Default 250 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Sign in with Google" (email sign-in works without it) | Google Cloud Console → Credentials → OAuth client (Web). Redirect URI: `https://<your-domain>/api/auth/google/callback` |
 | `APP_URL` | Links inside reminders | Your public URL. Defaults to Vercel's production URL |
 | `GEMINI_MODEL`, `GEMINI_TTS_MODEL` | Pinning a model (not recommended) | Leave empty: Qadam picks and fails over automatically |
@@ -36,6 +40,9 @@ Students who sign in with email get a confirmation email first; reminders start 
 Brevo's free plan sends 300 emails a day.
 
 ## 4. WhatsApp reminders (Meta WhatsApp Cloud API, about 20 minutes plus template review)
+
+> Off unless `WHATSAPP_ENABLED=1`. Qadam doesn't yet verify that a number belongs to the student
+> (that needs an approved authentication template), so keep it to a pilot with numbers you know.
 
 1. **developers.facebook.com → My Apps → Create App → Business**, then add the **WhatsApp** product.
 2. **WhatsApp → API Setup**: copy the **Phone number ID**. Under *To*, add and verify the numbers that should receive messages (up to 5 while the app uses Meta's test number).

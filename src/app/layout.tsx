@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegisterSW from "./RegisterSW";
+import Motion from "./Motion";
 import { Inter, Fraunces, Noto_Nastaliq_Urdu } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Qadam", statusBarStyle: "default" },
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
-  description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and prepares a ready-to-submit application for each fit.",
+  description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and gives a dated plan for each application, which the student writes and submits themselves.",
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#000000" };
 
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         `}</style>
       </head>
       <body>
-        {children}
+        <Motion>{children}</Motion>
         <RegisterSW />
       </body>
     </html>
