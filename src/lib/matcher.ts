@@ -172,6 +172,8 @@ function fieldWords(field: string): string[] {
 }
 
 const POSTGRAD = /\b(master'?s|masters|msc|m\.sc|mphil|m\.phil|mba|ph\.?d|doctoral|doctorate|post-?graduate|graduate (study|studies|school|programme|program|degree|scholarships?))\b/i;
+/** Programmes that only fund master's or PhD study, even when a listing's title doesn't say "master's". */
+const POSTGRAD_NAMES = /\b(erasmus mundus|chevening|commonwealth (shared|master'?s|phd|split-site|scholarships? (in|to) (the )?uk)|queen elizabeth commonwealth|daad epos|fulbright|gates cambridge|rhodes scholarship|schwarzman|knight-hennessy|clarendon|yenching|ertegun|joint japan\/world bank|mext research)\b/i;
 const UNDERGRAD = /\b(undergraduate|bachelor'?s (degree )?(programme|program|study|studies|students?)|bs (programme|program|students?)|intermediate|matric|a-levels?|high school)\b/i;
 const STUDY_TYPES = new Set(["scholarship", "fellowship", "grant", "program"]);
 
@@ -180,6 +182,7 @@ export function needsFinishedBachelor(opp: Pick<Opportunity, "type" | "levels" |
   if (opp.forGraduates !== undefined) return opp.forGraduates;
   if (!STUDY_TYPES.has(opp.type)) return false;
   if (opp.levels.length && !opp.levels.includes("bachelor")) return false; // bachelor students are already blocked
+  if (POSTGRAD_NAMES.test(opp.title)) return true;
   if (POSTGRAD.test(opp.title)) return !UNDERGRAD.test(opp.title);
   const text = `${opp.title} ${opp.summary ?? ""}`;
   return POSTGRAD.test(text) && !UNDERGRAD.test(text);

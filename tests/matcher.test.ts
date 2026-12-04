@@ -194,6 +194,9 @@ test("live listings: a master's in the title needs a finished degree; undergradu
   const base = { type: "scholarship" as const, levels: [], summary: "" };
   assert.equal(needsFinishedBachelor({ ...base, title: "Fully Funded Master's Scholarships in Germany 2027" }), true);
   assert.equal(needsFinishedBachelor({ ...base, title: "PhD Positions at TU Delft" }), true);
+  assert.equal(needsFinishedBachelor({ ...base, title: "RESCO Erasmus Mundus Scholarship 2027 (Fully Funded)" }), true);
+  assert.equal(needsFinishedBachelor({ ...base, title: "Commonwealth Shared Scholarship 2027 in UK (Fully Funded)" }), true);
+  assert.equal(needsFinishedBachelor({ ...base, title: "Queen Elizabeth Commonwealth Scholarships 2027 | Fully Funded" }), true);
   assert.equal(needsFinishedBachelor({ ...base, title: "Undergraduate Scholarships in Turkey 2027" }), false);
   assert.equal(needsFinishedBachelor({ ...base, type: "internship" as const, title: "Master's students summer internship" }), false);
 });

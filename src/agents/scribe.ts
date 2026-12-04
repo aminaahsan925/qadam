@@ -4,7 +4,7 @@ import { writeStatement } from "../lib/writer.ts";
 
 const CONCURRENCY = 3;
 /** The whole crew must finish inside the hosting time limit, so Scribe gets a fixed budget. */
-const BUDGET_MS = 25_000;
+const BUDGET_MS = 20_000;
 
 /**
  * SCRIBE — Writes a personal statement for each prioritised match, three at
@@ -23,7 +23,14 @@ export const scribe: Agent = {
         const t0 = Date.now();
         const left = BUDGET_MS - (Date.now() - started);
         // Out of time: use a cached AI plan if there is one, otherwise the factual template.
-        const w = await writeStatement(ctx.profile, m.opportunity, left > 4_000 ? { cacheScope: ctx.owner, timeoutMs: Math.min(20_000, left) } : { cacheScope: ctx.owner, cacheOnly: true });
+        const fallback = () => writeStatement(ctx.profile, m.opportunity, { cacheScope: ctx.owner, cacheOnly: true });
+        // A hard stop: model retries must not push the crew past the hosting time limit.
+        const w = left > 4_000
+          ? await Promise.race([
+              writeStatement(ctx.profile, m.opportunity, { cacheScope: ctx.owner, timeoutMs: Math.min(15_000, left) }),
+              new Promise<Awaited<ReturnType<typeof fallback>>>((r) => setTimeout(() => void fallback().then((f) => r({ ...f, error: "time budget" })), left)),
+            ])
+          : await fallback();
         results.set(m.opportunity.id, { ...w, ms: Date.now() - t0 });
         ctx.emit({
           agent: "scribe",
