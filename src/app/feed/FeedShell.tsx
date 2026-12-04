@@ -9,6 +9,7 @@ import type { Session } from "@/lib/auth";
 import Palette from "../Palette";
 import Chat from "../Chat";
 import RefreshMatches from "./RefreshMatches";
+import CrewTrace from "../CrewTrace";
 import { forgetOfflinePages } from "@/lib/offline";
 
 type Match = {
@@ -183,6 +184,7 @@ export default function FeedShell({
     if (res.ok) setReported((s) => new Set(s).add(id));
   }
   const [onlyLive, setOnlyLive] = useState(false);
+  const [showCrew, setShowCrew] = useState(false);
   const [confirmedOnly, setConfirmedOnly] = useState(false);
   const [hideApplied, setHideApplied] = useState(false);
   const [query, setQuery] = useState("");
@@ -258,6 +260,7 @@ export default function FeedShell({
   return (
     <>
       <AnimatePresence>
+        {showCrew && <CrewTrace onClose={() => { setShowCrew(false); router.refresh(); }} />}
       </AnimatePresence>
 
       <AnimatePresence>
@@ -476,6 +479,7 @@ export default function FeedShell({
               <h3>Actions</h3>
               <div className="actions">
                 <RefreshMatches />
+                <button className="btn" onClick={() => setShowCrew(true)}>▶ Watch the six agents work</button>
                 <Link className="btn" href="/check">Check a post from Instagram / LinkedIn</Link>
                 <Link className="btn" href="/reminders">🔔 Deadline reminders</Link>
                 <button className="btn accent" onClick={prepareAll} disabled={pending === "prepare" || matches.length === 0}>

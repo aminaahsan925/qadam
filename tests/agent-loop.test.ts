@@ -114,7 +114,9 @@ test("fact-checker verdicts (offline): a fee scam is fake, a known programme on 
   const fake = await verifyOpportunity({ opp: { title: "Global Excellence Scholarship 2027", org: "", applyUrl: "", deadline: null, amount: "" }, postText: "100% selection guaranteed. Pay Rs 3000 processing fee on JazzCash, WhatsApp 0301-2345678", now, lang: "roman" });
   assert.equal(fake.verdict, "fake");
   assert.match(fake.summary, /fraud/i);
-  const real = await verifyOpportunity({ opp: { title: "Chevening Scholarships 2027", org: "UK Government", applyUrl: "https://www.chevening.org/scholarships/", deadline: null, amount: "" }, now, fetchImpl: page });
+  // A fake public address, so the test doesn't depend on DNS working where it runs.
+  const resolve = (async () => [{ address: "93.184.216.34", family: 4 }]) as unknown as Parameters<typeof verifyOpportunity>[0]["resolve"];
+  const real = await verifyOpportunity({ opp: { title: "Chevening Scholarships 2027", org: "UK Government", applyUrl: "https://www.chevening.org/scholarships/", deadline: null, amount: "" }, now, fetchImpl: page, resolve });
   assert.ok(["verified", "likely_real"].includes(real.verdict), `${real.verdict} ${real.score}`);
   assert.ok(real.steps.some((s) => s.id === "page" && s.status === "done"));
   process.env.GEMINI_API_KEY = "test-key";
