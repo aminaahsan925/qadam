@@ -15,6 +15,13 @@ const GOOGLE_ERRORS: Record<string, string> = {
   consent_required: "Please tick the box to accept the privacy policy and terms first.",
 };
 
+/** Where to go after signing in: the page that sent the student here (e.g. a post to check), else the feed. */
+function afterSignIn(): string {
+  if (typeof window === "undefined") return "/feed";
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/feed";
+}
+
 export default function SignInForm() {
   const router = useRouter();
   const [mode, setMode] = useState<"choose" | "email">("choose");
@@ -62,7 +69,7 @@ export default function SignInForm() {
       if (res.status === 409) setIsNew(false);
       return;
     }
-    router.push(isNew ? "/onboarding" : "/feed");
+    router.push(isNew ? "/onboarding" : afterSignIn());
   }
 
   const consentBox = (
@@ -81,7 +88,7 @@ export default function SignInForm() {
     setError(null);
     const res = await fetch("/api/auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "demo", withSample: true }) });
     if (res.ok) {
-      router.push("/feed");
+      router.push(afterSignIn());
     } else {
       setBusy(false);
       setError("The demo is busy. Please try again in a minute.");

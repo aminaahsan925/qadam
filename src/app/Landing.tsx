@@ -81,7 +81,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I.arrow}</svg>
           </button>
         </form>
-        <p className="ql-hint">Free · No sign-up needed to check a post</p>
+        <p className="ql-hint">Free · Try it instantly with the demo, no sign-up needed</p>
 
         <div className="ql-trio">
           {TRIO.map((t, i) => (

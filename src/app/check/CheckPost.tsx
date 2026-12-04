@@ -38,7 +38,12 @@ const LEVEL: Record<string, string> = { bachelor: "Bachelor's", master: "Master'
 
 export default function CheckPost({ initialLang }: { initialLang: Lang }) {
   const [lang, setLang] = useState<Lang>(initialLang);
+  // A post pasted into the landing page's ask bar arrives as ?text=…
   const [text, setText] = useState("");
+  useEffect(() => {
+    const pasted = new URLSearchParams(window.location.search).get("text");
+    if (pasted) setText(pasted.slice(0, 2000));
+  }, []);
   const [image, setImage] = useState<{ mimeType: string; data: string; preview: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

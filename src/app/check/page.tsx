@@ -7,9 +7,12 @@ import CheckPost from "./CheckPost";
 
 export const dynamic = "force-dynamic";
 
-export default async function CheckPage() {
+export default async function CheckPage({ searchParams }: { searchParams: Promise<{ text?: string }> }) {
   const session = await currentSession();
-  if (!session) redirect("/sign-in?next=/check");
+  const { text } = await searchParams;
+  // Keep the post the student pasted on the landing page through sign-in.
+  const back = text ? `/check?text=${encodeURIComponent(text.slice(0, 2000))}` : "/check";
+  if (!session) redirect(`/sign-in?next=${encodeURIComponent(back)}`);
   const { profile, own } = await profileFor(session);
   if (!own) redirect("/onboarding");
   return (
