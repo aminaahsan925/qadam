@@ -2,6 +2,7 @@
 
 **Setup before you go on stage**
 - Open https://qadam-five-hazel.vercel.app/health. Every row should say **OK** (Google sign-in may say *Not configured*; that's fine).
+- Turn on Gemini billing first. On the free tier the demo can run out of AI requests halfway through.
 - Sign in on your laptop **and** your phone (Qadam installed from Chrome → *Install app*).
 - Have two posts ready: a **real** scholarship screenshot, and a **scam** one. You can paste this scam text:
   *"🎓 GLOBAL EXCELLENCE SCHOLARSHIP 2027: 100% selection guaranteed for Pakistani students! Fully funded in Canada. Pay only Rs 3,000 processing fee via JazzCash. Send CNIC copy on WhatsApp 0301-2345678. Only 50 seats, apply in 24 hours!"*
@@ -26,13 +27,17 @@ Open `/onboarding` on the phone → **Roman Urdu** → BS · Software Engineerin
 ### 0:50 · Give the agent a goal (50 s)  ← the core of the demo
 On the feed, press **Ask Qadam** and type (or say):
 *"Germany mein fully funded masters dhoondo aur sab se achay wale ka plan bana do."*
-- Point at the steps appearing one by one: **Searching… → Checking eligibility… → Making a plan…**
+- Point at the steps appearing one by one: **Searching… → Checking eligibility… → Making a plan…** It can take 15–40 seconds, so keep talking over the steps.
 > "This isn't a chatbot. Gemini **decides its own steps** with 14 tools: search, eligibility,
 > fact-checking, plans, statement plans, document review, reminders. Eligibility comes from a rules engine,
 > so it never says 'you qualify' by mistake."
 - Click the plan card → the dated plan to the deadline.
 
-### 1:40 · Catch a scam (40 s)
+### 1:30 · Watch the six agents work (20 s)
+On the feed, press **▶ Watch the six agents work**. Scout, Curator, Matcher, Strategist, Scribe and Courier light up one after another, each with real numbers.
+> "Six agents, each with one job: find, clean, match, plan, write, pack. You can watch every step."
+
+### 1:50 · Catch a scam (30 s)
 Paste the scam text into the agent (or **Check a post**): *"Is this real?"*
 - Watch it investigate: **scam patterns → verified list → link → Google search → verdict**.
 - Red card: **Likely a scam · 0/100**, the warning signs, in Roman Urdu.
@@ -42,7 +47,7 @@ Then, on the phone: **Share → Qadam** on the real scholarship screenshot → *
 
 ### 2:20 · It works while she sleeps (25 s)
 Back on the feed → swipe the **Today for you** cards: the **Scam shield** now counts the scam you just checked, then **Your agent**: *"Found Google Summer of Code (fit 68) and prepared a 102-day plan · on its own"*.
-Open **Reminders** to show the email it sends (WhatsApp too, if `WHATSAPP_ENABLED=1` on the demo deployment).
+Open **My applications** to show the tracker, then **Reminders** to show the email it sends (WhatsApp shows *Coming soon* until the WhatsApp Business number is connected).
 > "Every morning the agent looks again: new match → plan ready; deadline close → a nudge. Then one
 > message, in her language. She doesn't have to remember to check."
 
@@ -57,3 +62,4 @@ Open **Reminders** to show the email it sends (WhatsApp too, if `WHATSAPP_ENABLE
 - Gemini down → Qadam still answers from the rules advisor; say so, it's a feature.
 - Voice silent → tap 🔊 *Voice on* in the header, or type instead.
 - Wi-Fi dead → switch to the recording tab.
+- Signed out on stage → press **✨ Try the demo** on the sign-in page; it signs in with a ready-made student profile.
