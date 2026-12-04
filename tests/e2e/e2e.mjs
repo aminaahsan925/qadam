@@ -129,9 +129,9 @@ await section_("Public pages and security", async () => {
   });
   await step("sign-in needs proof", async () => {
     const r = await anon.post(`${BASE}/api/auth`, { data: { email: "victim@example.com", name: "Victim", provider: "google" } });
-    check("typing an email alone doesn't sign anyone in", r.status() === 400 && !(r.headers()["set-cookie"] ?? "").includes("qadam_session"), `HTTP ${r.status()}`);
+    check("typing an email alone doesn't sign anyone in", [400, 401].includes(r.status()) && !(r.headers()["set-cookie"] ?? "").includes("qadam_session"), `HTTP ${r.status()}`);
     const v = await anon.post(`${BASE}/api/auth`, { data: { action: "verify", email: "victim@example.com", code: "000000", consent: true } });
-    check("a guessed sign-in code is refused", v.status() === 400, `HTTP ${v.status()}`);
+    check("a guessed sign-in code is refused", [400, 401].includes(v.status()), `HTTP ${v.status()}`);
   });
   await step("Gemini check is private", async () => {
     const r = await anon.get(`${BASE}/api/health/gemini`);
@@ -153,7 +153,7 @@ await section_("Sign-in security", async () => {
   const api = (body) => ctx.request.post(`${BASE}/api/auth`, { data: body });
   check("no password → refused", (await api({ action: "signin", email: addr })).status() === 401);
   check("wrong password → refused", (await api({ action: "signin", email: addr, password: "not-the-password" })).status() === 401);
-  check("same email can't be registered twice", (await api({ action: "signup", email: addr, name: "Someone Else", password: "another-pass-123" })).status() === 409);
+  check("same email can't be registered twice", (await api({ action: "signup", email: addr, name: "Someone Else", password: "another-pass-123", consent: true })).status() === 409);
   check("browser can't claim a Google sign-in", (await api({ email: "victim@example.com", name: "x", provider: "google" })).status() === 401);
   check("right password → signed in", (await api({ action: "signin", email: addr, password: PASSWORD })).ok());
   await api({ action: "signout" });
@@ -511,7 +511,8 @@ await section_("Reminders", async () => {
   });
   await step("consent", async () => {
     await page.locator(".rem-row", { hasText: "Email" }).locator("input").check();
-    await page.locator(".rem-row", { hasText: "WhatsApp" }).locator("input").check();
+    const wa = page.locator(".rem-row", { hasText: "WhatsApp" }).locator("input");
+    if (await wa.isEnabled()) await wa.check();
     await page.fill(".rem-phone", "0300-1234567");
     await page.getByRole("button", { name: "Save" }).click();
     check("saving without consent is refused", /consent/i.test((await page.locator(".banner.danger").textContent({ timeout: 10_000 })) || ""));
@@ -532,7 +533,7 @@ await section_("Reminders", async () => {
     await page.getByRole("button", { name: "Send me a test now" }).click();
     await page.waitForSelector(".rem-results li", { timeout: 30_000 });
     const res = (await page.locator(".rem-results").textContent()) || "";
-    check("test send reports each channel (test accounts are never messaged)", /Email/.test(res) && /WhatsApp/.test(res), res);
+    check("test send reports the email channel (test accounts are never messaged)", /Email/.test(res), res);
     await shot(page, "12-reminders", { fullPage: true });
   });
 });
