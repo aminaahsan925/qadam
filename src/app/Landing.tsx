@@ -9,12 +9,12 @@ const STEPS = [
   { n: "3", title: "Follow your plan", line: "Dated steps and reminders until you submit." },
 ];
 const CARDS = [
-  { bg: "#E4EFE7", title: "Real matches only", line: "Every scholarship checked with rules against your degree, CGPA and city. Never guessed.", icon: "check" },
+  { bg: "#E4EDFC", title: "Real matches only", line: "Every scholarship checked with rules against your degree, CGPA and city. Never guessed.", icon: "check" },
   { bg: "#FDF0DC", title: "A plan, not just links", line: "Dated steps, a statement outline and a document checklist for every deadline.", icon: "steps" },
   { bg: "#EFEAF6", title: "Always on time", line: "Friendly reminders by email 7, 3 and 1 day before every deadline. No date slips by.", icon: "bell" },
 ];
 
-const Check = ({ color = "#0E4D3A", size = 18 }: { color?: string; size?: number }) => (
+const Check = ({ color = "#2F5FD0", size = 18 }: { color?: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
 );
 const Bell = ({ color }: { color: string }) => (
@@ -24,9 +24,9 @@ const StepsIcon = ({ color = "#A15C00" }: { color?: string }) => (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7" /><path d="M18 15l3 3-3 3" transform="translate(-3 -3)" /></svg>
 );
 const Sparkle = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="#0E4D3A" aria-hidden="true"><path d="M12 2l1.9 6.6L20.5 10l-6.6 1.9L12 18.5l-1.9-6.6L3.5 10l6.6-1.4L12 2z" /><path d="M19 15l.8 2.7L22.5 18.5l-2.7.8L19 22l-.8-2.7-2.7-.8 2.7-.8L19 15z" transform="scale(.8) translate(4 4)" /></svg>
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="#2F5FD0" aria-hidden="true"><path d="M12 2l1.9 6.6L20.5 10l-6.6 1.9L12 18.5l-1.9-6.6L3.5 10l6.6-1.4L12 2z" /><path d="M19 15l.8 2.7L22.5 18.5l-2.7.8L19 22l-.8-2.7-2.7-.8 2.7-.8L19 15z" transform="scale(.8) translate(4 4)" /></svg>
 );
-const Arrow = ({ color = "#F9F4E8", size = 18 }: { color?: string; size?: number }) => (
+const Arrow = ({ color = "#FAF8F4", size = 18 }: { color?: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
 );
 
@@ -56,7 +56,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
 
       <section className="ql-hero">
         <span className="ql-pill fu"><span>New</span>Check any post before you pay</span>
-        <h1 className="fu" style={{ animationDelay: ".08s" }}>Your next step,<br /><em>found for you.</em></h1>
+        <h1 className="fu" style={{ animationDelay: ".08s" }}>Your scholarship <em>team.</em></h1>
         <p className="ql-lead fu" style={{ animationDelay: ".16s" }}>
           Your friendly guide to scholarships and fellowships. Real matches you truly qualify for, scam checks in seconds, and a plan to every deadline, in English, Urdu, Roman Urdu or Punjabi.
         </p>
@@ -65,9 +65,9 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <span aria-hidden="true" className="ql-dots l" />
           <span aria-hidden="true" className="ql-dots r" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/mascot.webp" alt="Qadam, a friendly green guide with a backpack and a map, taking a step forward" width={1000} height={750} />
+          <img src="/mascot.webp" alt="Qadam, a friendly blue guide with a backpack and a map, taking a step forward" width={1000} height={750} />
           <div className="ql-float2 a fl">
-            <span className="ql-ico" style={{ background: "#E4EFE7" }}><Check /></span>
+            <span className="ql-ico" style={{ background: "#E4EDFC" }}><Check /></span>
             <span><b>Chevening</b><small>Verified source</small></span>
           </div>
           <div className="ql-float2 b fl" style={{ animationDelay: "-3s" }}>
@@ -142,18 +142,18 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
               <h3>Only what you truly qualify for.</h3>
             </div>
             <div className="ql-match">
-              <div><i style={{ background: "#0E4D3A", color: "#F9F4E8" }}>70</i>HEC Need-Based</div>
-              <div><i style={{ background: "#2D6B57", color: "#F9F4E8" }}>61</i>CSC China</div>
+              <div><i style={{ background: "#1B3260", color: "#FAF8F4" }}>70</i>HEC Need-Based</div>
+              <div><i style={{ background: "#5B84D6", color: "#FAF8F4" }}>61</i>CSC China</div>
               <div style={{ background: "#FBE9E7", color: "#8E1F18" }}><i style={{ background: "#F0DAD7" }}>—</i>Chevening: degree first</div>
             </div>
           </div>
 
-          <div className="ql-t s2 col lift" style={{ background: "#E4EFE7" }}>
+          <div className="ql-t s2 col lift" style={{ background: "#E4EDFC" }}>
             <span className="ql-kick">Your language</span>
             <h3 style={{ fontSize: 22 }}>Speak the way you speak.</h3>
             <div className="ql-langs">
               <span>English</span>
-              <span style={{ background: "#0E4D3A", color: "#F9F4E8" }}>Roman Urdu</span>
+              <span style={{ background: "#1B3260", color: "#FAF8F4" }}>Roman Urdu</span>
               <span lang="ur" className="ur" style={{ padding: "2px 14px", fontSize: 16 }}>اردو</span>
               <span lang="pa" className="ur" style={{ padding: "2px 14px", fontSize: 16 }}>پنجابی</span>
             </div>
@@ -172,22 +172,22 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             </div>
             <div className="ql-bar"><div className="grow" /></div>
             <div className="ql-steps4">
-              <div><b style={{ color: "#0E4D3A" }}>Week 1</b>Pick university</div>
-              <div><b style={{ color: "#0E4D3A" }}>Week 1</b>Ask referees</div>
+              <div><b style={{ color: "#2F5FD0" }}>Week 1</b>Pick university</div>
+              <div><b style={{ color: "#2F5FD0" }}>Week 1</b>Ask referees</div>
               <div><b style={{ color: "#5B6B63" }}>Week 2</b>Attest transcripts</div>
               <div><b style={{ color: "#5B6B63" }}>Week 3</b>Study plan</div>
             </div>
           </div>
 
-          <div className="ql-t s3 col lift" style={{ background: "#0E4D3A", color: "#F9F4E8" }}>
+          <div className="ql-t s3 col lift" style={{ background: "#1B3260", color: "#FAF8F4" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
               <h3>Six agents, one crew</h3>
-              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#CFE3D8" }}>
-                <span className="ql-live pulse" style={{ background: "#6FD3A2" }} />Powered by Gemini
+              <span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#C9D9F6" }}>
+                <span className="ql-live pulse" style={{ background: "#8FB4FF" }} />Powered by Gemini
               </span>
             </div>
             <div className="ql-agents">
-              {AGENTS.map((a) => <span key={a}><Check color="#6FD3A2" size={14} />{a}</span>)}
+              {AGENTS.map((a) => <span key={a}><Check color="#8FB4FF" size={14} />{a}</span>)}
             </div>
           </div>
 
@@ -202,7 +202,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <div className="ql-doc" aria-hidden="true">
               <span className="back" />
               <span className="front">
-                <i style={{ height: 8, width: "70%", background: "#0E4D3A" }} />
+                <i style={{ height: 8, width: "70%", background: "#2F5FD0" }} />
                 <i style={{ width: "90%" }} /><i style={{ width: "80%" }} /><i style={{ width: "86%" }} />
                 <span className="pdf">PDF</span>
               </span>
@@ -232,18 +232,18 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
             <span lang="ur" dir="rtl" className="ur" style={{ alignSelf: "flex-start" }}>پہلا قدم</span>
             <h2>Take your <em>first step</em> today.</h2>
             <div className="ql-ctas">
-              <Link href={start} className="ql-btn lift" style={{ background: "#F9F4E8", color: "#12211A", fontWeight: 700 }}>
+              <Link href={start} className="ql-btn lift" style={{ background: "#FAF8F4", color: "#12211A", fontWeight: 700 }}>
                 {signedIn ? "Open your feed" : "Start in 4 taps"}
               </Link>
-              <Link href="/sign-in" className="ql-btn" style={{ border: "1px solid rgba(249,244,232,.35)", color: "#F9F4E8" }}>Try the demo</Link>
+              <Link href="/sign-in" className="ql-btn" style={{ border: "1px solid rgba(250,248,244,.35)", color: "#FAF8F4" }}>Try the demo</Link>
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="ql-ctaimg" src="/mascot.webp" alt="" aria-hidden="true" width={1000} height={750} />
           <div className="ql-stats">
-            <div className="fl" style={{ background: "#F9F4E8", color: "#12211A" }}><small style={{ color: "#5B6B63" }}>Live listings each sweep</small><b>100+</b></div>
+            <div className="fl" style={{ background: "#FAF8F4", color: "#12211A" }}><small style={{ color: "#5B6B63" }}>Live listings each sweep</small><b>100+</b></div>
             <div className="fl" style={{ background: "#F3C98B", color: "#4A2A00", animationDelay: "-2s" }}><small>Invented eligibility claims</small><b>0</b></div>
-            <div className="fl" style={{ background: "rgba(249,244,232,.12)", border: "1px solid rgba(249,244,232,.25)", animationDelay: "-4s" }}><small style={{ color: "#CFE3D8" }}>Languages</small><b>4</b></div>
+            <div className="fl" style={{ background: "rgba(250,248,244,.12)", border: "1px solid rgba(250,248,244,.25)", animationDelay: "-4s" }}><small style={{ color: "#C9D9F6" }}>Languages</small><b>4</b></div>
           </div>
         </div>
       </section>
