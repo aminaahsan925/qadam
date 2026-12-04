@@ -1,5 +1,5 @@
 /* Landing page (friendly mascot style) */
-.ql{--ink:#12211A;--ink2:#3E5049;--mut:#5B6B63;--sand:#F9F4E8;--line:#E7DFCE;--em:#0E4D3A;--em2:#0A3328;--mint:#E4EFE7;--gold:#F3C98B;--red:#8E1F18;
+.ql{--ink:#111418;--ink2:#3E5049;--mut:#5B6B63;--sand:#FAF8F4;--line:#E7DFCE;--em:#2F5FD0;--em2:#1D3A6E;--mint:#E4EDFC;--gold:#F3C98B;--red:#8E1F18;
   font-family:var(--sans,Inter,system-ui,sans-serif);color:var(--ink);background:var(--sand);overflow:hidden;position:relative;z-index:2}
 .ql *{box-sizing:border-box}
 .ql a{text-decoration:none}
@@ -88,7 +88,7 @@
 .ql-chat .ql-kick{color:#A9D3BE}
 .ql-chat h3{font-size:32px;line-height:1.06;letter-spacing:-.02em}
 .ql-msgs{margin-top:auto;display:flex;flex-direction:column;gap:12px}
-.ql-me{align-self:flex-end;max-width:82%;background:#1E3A30;border-radius:20px 20px 6px 20px;padding:14px 16px;font-size:15px;line-height:1.5}
+.ql-me{align-self:flex-end;max-width:82%;background:#22304A;border-radius:20px 20px 6px 20px;padding:14px 16px;font-size:15px;line-height:1.5}
 .ql-reply{display:grid;justify-items:start}
 .ql-reply>*{grid-area:1/1}
 .ql-dots2{display:flex;gap:6px;padding:14px 18px;border-radius:20px;background:var(--sand)}
@@ -105,7 +105,7 @@
 .ql-steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;font-size:13px}
 .ql-steps4 div{display:flex;flex-direction:column;gap:4px;color:var(--ink2)}
 .ql-agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
-.ql-agents span{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(249,244,232,.1);border:1px solid rgba(249,244,232,.18);font-size:14px;font-weight:600}
+.ql-agents span{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:14px;background:rgba(250,248,244,.1);border:1px solid rgba(250,248,244,.18);font-size:14px;font-weight:600}
 .ql-doc{position:relative;width:130px;height:150px;flex:none}
 .ql-doc .back{position:absolute;left:22px;top:0;width:100px;height:132px;border-radius:14px;background:var(--mint);transform:rotate(8deg)}
 .ql-doc .front{position:absolute;left:6px;top:12px;width:104px;height:134px;border-radius:14px;background:#fff;border:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:7px;box-shadow:0 20px 30px -20px rgba(18,33,26,.4)}
@@ -120,7 +120,7 @@
 .ql-3 b{font-size:21px;display:block;margin-bottom:8px}.ql-3 p{margin:0;font-size:16px;color:var(--ink2);line-height:1.5}
 
 /* CTA */
-.ql-cta{position:relative;overflow:hidden;border-radius:36px;background:var(--em);color:var(--sand);padding:60px 52px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:32px;align-items:center}
+.ql-cta{position:relative;overflow:hidden;border-radius:36px;background:#1B3260;color:var(--sand);padding:60px 52px;display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:32px;align-items:center}
 .ql-cta h2 em{color:var(--gold)}
 .ql-cta .glow{position:absolute;width:480px;height:480px;right:-120px;top:-180px;border-radius:50%;background:radial-gradient(circle,rgba(243,201,139,.35),rgba(243,201,139,0) 70%)}
 .ql-cta .ur{font-size:34px;line-height:1.8;color:var(--gold)}
