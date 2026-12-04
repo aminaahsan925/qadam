@@ -118,7 +118,7 @@ export async function sendConfirmation(contact: Contact, origin?: string, fetchI
   const url = `${appUrl(origin)}/api/reminders/confirm?t=${encodeURIComponent(confirmToken(contact.email))}`;
   const first = contact.name.split(" ")[0] || "";
   const rtl = contact.language === "ur" || contact.language === "pa";
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#000"><div style="max-width:520px;margin:0 auto;padding:24px"><div style="background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:24px" dir="${rtl ? "rtl" : "ltr"}"><p style="font-size:16px;margin:0 0 18px">${esc(c.body(first))}</p><a href="${esc(url)}" style="display:inline-block;background:#000;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">${esc(c.button)}</a><p style="font-size:12px;color:#888;margin:18px 0 0">${esc(c.ignore)}</p></div></div></body></html>`;
+  const html = `<!doctype html><html><body style="margin:0;background:#f1f3f8;font-family:Arial,Helvetica,sans-serif;color:#000"><div style="max-width:520px;margin:0 auto;padding:24px"><div style="background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:24px" dir="${rtl ? "rtl" : "ltr"}"><p style="font-size:16px;margin:0 0 18px">${esc(c.body(first))}</p><a href="${esc(url)}" style="display:inline-block;background:#000;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:bold">${esc(c.button)}</a><p style="font-size:12px;color:#7d8499;margin:18px 0 0">${esc(c.ignore)}</p></div></div></body></html>`;
   const res = await sendEmail({ to: contact.email, name: contact.name, subject: c.subject, html, text: `${c.body(first)}\n\n${url}\n\n${c.ignore}` }, fetchImpl);
   if (res.status === "sent") {
     await saveContact({ ...contact, confirmSentAt: now.toISOString() });
@@ -223,15 +223,15 @@ export function buildDigest(input: {
   const lines = items.map((i) => `• ${i.title} — ${label(i)}${i.deadline ? ` (${i.deadline})` : ""}`);
   const text = [c.hi(first), "", ...lines.map((l, k) => `${l}\n  ${items[k].url}`), "", c.outro, "", `${c.unsub}: ${input.unsubscribeUrl}`].join("\n");
   const rtl = lang === "ur" || lang === "pa";
-  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#000">
+  const html = `<!doctype html><html><body style="margin:0;background:#f1f3f8;font-family:Arial,Helvetica,sans-serif;color:#000">
 <div style="max-width:560px;margin:0 auto;padding:24px">
  <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px"><div style="width:36px;height:36px;border-radius:9px;background:#000;color:#fff;text-align:center;line-height:36px;font-weight:bold">قدم</div><b style="font-size:18px">Qadam</b></div>
  <div style="background:#fff;border:1px solid #e2e2e2;border-radius:14px;padding:22px" dir="${rtl ? "rtl" : "ltr"}">
   <p style="font-size:17px;margin:0 0 14px">${esc(c.hi(first))}</p>
-  ${items.map((i) => `<a href="${esc(i.url)}" style="display:block;text-decoration:none;color:#000;border:1px solid #e2e2e2;border-radius:10px;padding:12px 14px;margin-bottom:10px"><div style="font-size:12px;color:${i.kind === "deadline" ? "#b91c1c" : "#666"};font-weight:bold;text-transform:uppercase;letter-spacing:.05em">${esc(label(i))}</div><div style="font-size:15px;font-weight:bold;margin-top:3px" dir="ltr">${esc(i.title)}</div><div style="font-size:13px;color:#666;margin-top:2px" dir="ltr">${esc(i.org)}${i.deadline ? ` · ${esc(i.deadline)}` : ""}</div></a>`).join("")}
-  <p style="font-size:14px;color:#333;margin:14px 0 0">${esc(c.outro)}</p>
+  ${items.map((i) => `<a href="${esc(i.url)}" style="display:block;text-decoration:none;color:#000;border:1px solid #e2e2e2;border-radius:10px;padding:12px 14px;margin-bottom:10px"><div style="font-size:12px;color:${i.kind === "deadline" ? "#b91c1c" : "#6b7287"};font-weight:bold;text-transform:uppercase;letter-spacing:.05em">${esc(label(i))}</div><div style="font-size:15px;font-weight:bold;margin-top:3px" dir="ltr">${esc(i.title)}</div><div style="font-size:13px;color:#6b7287;margin-top:2px" dir="ltr">${esc(i.org)}${i.deadline ? ` · ${esc(i.deadline)}` : ""}</div></a>`).join("")}
+  <p style="font-size:14px;color:#262b3a;margin:14px 0 0">${esc(c.outro)}</p>
  </div>
- <p style="font-size:12px;color:#999;text-align:center;margin-top:16px"><a href="${esc(input.unsubscribeUrl)}" style="color:#999">${esc(c.unsub)}</a></p>
+ <p style="font-size:12px;color:#9aa0b2;text-align:center;margin-top:16px"><a href="${esc(input.unsubscribeUrl)}" style="color:#9aa0b2">${esc(c.unsub)}</a></p>
 </div></body></html>`;
   const line = `${items.map((i) => `${i.title} — ${label(i)}${i.deadline ? ` (${i.deadline})` : ""}`).join(" • ")} • ${c.outro} ${input.appUrl}/feed`;
   return { items, subject, text, html, line, reason, unsubscribeUrl: input.unsubscribeUrl, reminded };

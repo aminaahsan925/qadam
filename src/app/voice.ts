@@ -104,8 +104,57 @@ export class Recorder {
 let current: HTMLAudioElement | null = null;
 let speakToken = 0;
 
+/* ---- Talking mascot: who is speaking, and how wide the mouth should be ---- */
+let speakingNow = false;
+let envelope: Float32Array | null = null; // loudness per 30 ms of the current clip, 0..1
+const FRAME = 0.03;
+
+function setSpeakingNow(on: boolean) {
+  if (speakingNow === on) return;
+  speakingNow = on;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("qadam:voice", { detail: on }));
+}
+
+export const isSpeaking = () => speakingNow;
+
+/** 0 (closed) .. 1 (wide open): follows the real loudness of Qadam's voice. */
+export function mouthLevel(now = performance.now()): number {
+  if (!speakingNow) return 0;
+  if (current && !current.paused) {
+    if (!envelope) return 0.35 + 0.35 * Math.abs(Math.sin(now / 95));
+    return envelope[Math.min(envelope.length - 1, Math.floor(current.currentTime / FRAME))] ?? 0;
+  }
+  // Browser voice gives no audio data: a natural-looking syllable rhythm instead.
+  if (typeof window !== "undefined" && window.speechSynthesis?.speaking) return Math.max(0, Math.sin(now / 85) * 0.6 + Math.sin(now / 37) * 0.3);
+  return 0;
+}
+
+async function loudness(blob: Blob): Promise<Float32Array | null> {
+  try {
+    const Ctx = window.OfflineAudioContext;
+    if (!Ctx) return null;
+    const buf = await new Ctx(1, 1, 22_050).decodeAudioData(await blob.arrayBuffer());
+    const data = buf.getChannelData(0);
+    const step = Math.max(1, Math.round(buf.sampleRate * FRAME));
+    const env = new Float32Array(Math.ceil(data.length / step));
+    let peak = 1e-4;
+    for (let f = 0; f < env.length; f++) {
+      let sum = 0;
+      const end = Math.min(data.length, (f + 1) * step);
+      for (let i = f * step; i < end; i++) sum += data[i] * data[i];
+      env[f] = Math.sqrt(sum / step);
+      if (env[f] > peak) peak = env[f];
+    }
+    for (let f = 0; f < env.length; f++) env[f] = Math.min(1, Math.pow(env[f] / (peak * 0.7), 0.8));
+    return env;
+  } catch {
+    return null;
+  }
+}
+
 export function stopSpeaking() {
   speakToken += 1;
+  setSpeakingNow(false);
   if (current) {
     current.pause();
     current = null;
@@ -181,6 +230,10 @@ function play(blob: Blob, token: number): Promise<void> {
   const url = URL.createObjectURL(blob);
   const audio = new Audio(url);
   current = audio;
+  envelope = null;
+  void loudness(blob).then((env) => {
+    if (current === audio) envelope = env;
+  });
   return new Promise<void>((resolve) => {
     const done = () => {
       URL.revokeObjectURL(url);
@@ -207,6 +260,7 @@ export async function speak(text: string, lang: Lang, onState?: (speaking: boole
     return;
   }
   onState?.(true);
+  setSpeakingNow(true);
   // A voice clip that never arrives must not leave anything stuck on "speaking".
   const withTimeout = (p: Promise<Blob | null>) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 12_000))]);
   try {
@@ -224,6 +278,7 @@ export async function speak(text: string, lang: Lang, onState?: (speaking: boole
   } finally {
     // Always clear this caller's state, even when a newer speech or "voice off" cancelled it.
     onState?.(false);
+    if (token === speakToken) setSpeakingNow(false);
   }
 }
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegisterSW from "./RegisterSW";
 import Motion from "./Motion";
+import TalkingMascot from "./TalkingMascot";
 import { Inter, Fraunces, Noto_Nastaliq_Urdu } from "next/font/google";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <Motion>{children}</Motion>
         <RegisterSW />
+        <TalkingMascot />
       </body>
     </html>
   );
