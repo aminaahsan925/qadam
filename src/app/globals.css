@@ -5,33 +5,33 @@
    ──────────────────────────────────────────────────────────── */
 
 :root {
-  --paper:      #fafafa;
-  --paper-2:    #f5f5f5;
-  --paper-3:    #eeeeee;
+  --paper:      #f7f8fb;
+  --paper-2:    #f1f3f8;
+  --paper-3:    #e9ecf3;
   --surface:    #ffffff;
-  --surface-2:  #fafafa;
-  --surface-3:  #f5f5f5;
-  --ink:        #000000;
-  --ink-2:      #1a1a1a;
-  --ink-3:      #333333;
-  --muted:      #666666;
-  --muted-2:    #999999;
-  --line:       #e2e2e2;
-  --line-2:     #eeeeee;
-  --brand:      #000000;
+  --surface-2:  #f9fafc;
+  --surface-3:  #f1f3f8;
+  --ink:        #0f1320;
+  --ink-2:      #262b3a;
+  --ink-3:      #3d4357;
+  --muted:      #6b7287;
+  --muted-2:    #9aa0b2;
+  --line:       #e6e9f0;
+  --line-2:     #eef0f5;
+  --brand:      #0f1320;
   --brand-ink:  #ffffff;
-  --brand-soft: #f2f2f2;
-  --brand-tint: #e4e4e4;
-  --brand-dark: #1a1a1a;
-  --brand-glow: rgba(0,0,0,0.14);
-  --accent:     #1a1a1a;
-  --accent-soft:#f0f0f0;
-  --accent-dark: #000000;
-  --accent-glow: rgba(0,0,0,0.14);
-  --highlight:  #1a1a1a;
-  --highlight-soft: #f0f0f0;
-  --cyan:       #333333;
-  --purple:     #333333;
+  --brand-soft: #eaf1fd;
+  --brand-tint: #d6e3fb;
+  --brand-dark: #05070d;
+  --brand-glow: rgba(63,116,224,0.18);
+  --accent:     #3f74e0;
+  --accent-soft:#eaf1fd;
+  --accent-dark: #2a5bc2;
+  --accent-glow: rgba(63,116,224,0.22);
+  --highlight:  #3f74e0;
+  --highlight-soft: #eaf1fd;
+  --cyan:       #138a92;
+  --purple:     #7559d9;
   --radius:     16px;
   --radius-sm:  10px;
   --radius-lg:  24px;
@@ -56,9 +56,8 @@ body {
   text-rendering: optimizeLegibility;
   position: relative;
   background:
-    radial-gradient(1600px 700px at 85% -15%, rgba(0,0,0, 0.065), transparent 55%),
-    radial-gradient(1400px 600px at -8% 120%, rgba(0,0,0, 0.07), transparent 60%),
-    radial-gradient(900px 400px at 50% 50%, rgba(0,0,0, 0.03), transparent 65%),
+    radial-gradient(1600px 700px at 85% -15%, rgba(63,116,224, 0.07), transparent 55%),
+    radial-gradient(1400px 600px at -8% 120%, rgba(117,89,217, 0.06), transparent 60%),
     var(--paper);
 }
 /* Premium paper grain overlay */
@@ -89,6 +88,14 @@ p { margin: 0; color: var(--ink-2); }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .num { font-feature-settings: "tnum", "lnum"; font-variant-numeric: lining-nums tabular-nums; }
+
+/* Friendly sans headings across the app (matches the landing page) */
+h1, h2, h3, .display, .brand-name, .lead h1, .sec h2, .row h3, .aside h3, .sheet-head h2, .opp-head h1,
+.signin-card h1, .signin-brand .brand-name, .landing-sect h2, .stat-cell .value, .score-big, .big-score, .q-kpi b, .pipe-card .num {
+  font-family: var(--sans) !important; font-weight: 750 !important; letter-spacing: -0.03em; font-variation-settings: normal !important;
+}
+.btn.primary, .btn.accent { border-radius: 999px; }
+::selection { background: #d6e3fb; color: #0f1320; }
 
 /* ── Masthead ───────────────────────────────────────────── */
 .masthead {
@@ -1553,3 +1560,10 @@ body::after {
 .apps-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .profile-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .progress-text { display: inline-flex; align-items: center; gap: 8px; } .progress-text small { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Logo: Qadam's knitted buddy */
+.brand-mark, .signin-brand .brand-mark, .intro-card .brand-mark {
+  background: #dce9fc url("/logo.png") center / cover no-repeat !important;
+  color: transparent !important; overflow: hidden; box-shadow: 0 6px 16px -8px rgba(40,70,140,.45);
+}
+.brand-mark > *, .brand-mark .ur { visibility: hidden; }

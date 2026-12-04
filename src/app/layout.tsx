@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   description: "Qadam sweeps live scholarship and fellowship feeds every day, matches them to a Pakistani student's profile with transparent rules, and gives a dated plan for each application, which the student writes and submits themselves.",
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#000000" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#f7f8fb" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
