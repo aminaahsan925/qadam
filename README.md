@@ -1,97 +1,193 @@
+<div align="center">
+
+<img src="public/logo.png" width="96" alt="Qadam logo" />
+
 # Qadam · قدم
 
-> **Qadam** means *step* in Urdu. It's an **AI agent** that works for Pakistani students like the
-> counsellor they can't afford: it **talks with them in their own language**, finds the
-> scholarships, internships and hackathons they actually qualify for, **fact-checks the posts they
-> see on Instagram, LinkedIn and WhatsApp (catching scams)**, gives each application a dated plan the student follows in their own words, and
-> **keeps working while they're away**, messaging them when it finds something or a deadline is close.
+**Your future shouldn't depend on who you know.**
 
-**Live:** https://qadam-five-hazel.vercel.app · **Status:** [/health](https://qadam-five-hazel.vercel.app/health) · Built for the **Google DevFest Builtathon** with **Google Gemini**.
+Qadam is a free AI scholarship buddy for Pakistani students. It finds every scholarship, internship and fellowship a student truly qualifies for, checks whether a post is real or a scam, and walks them to the deadline, in English, Urdu, Roman Urdu or Punjabi.
 
-## Why not just ask ChatGPT?
+[**Live app**](https://qadam-five-hazel.vercel.app) · [System status](https://qadam-five-hazel.vercel.app/health) · [User guide](docs/user-guide.md) · [Architecture](docs/architecture.md)
 
-| | ChatGPT | Qadam |
-|---|---|---|
-| **Who starts?** | You ask, every time | It finds matches and **messages you first** (WhatsApp / email) |
-| **Deadlines** | Often out of date | Today's live listings, swept daily |
-| **"Do I qualify?"** | Can guess wrong | A rules engine checks your CGPA, degree, domicile |
-| **Scam posts** | No warning | Fact-checked with Google; every scam one student finds warns everyone (**scam shield**) |
-| **Remembers you** | Starts over | Tracks every application and plan |
-| **Setup** | A long prompt | 4 taps, in Urdu, Roman Urdu, Punjabi or English |
+Built with **Google Gemini** for the **Google DevFest Builtathon 2026**.
+
+<img src="docs/images/landing.png" alt="Qadam landing page" width="820" />
+
+</div>
+
+---
+
+## Contents
+
+- [The problem](#the-problem)
+- [What Qadam does](#what-qadam-does)
+- [Why it is an agent, not a chatbot](#why-it-is-an-agent-not-a-chatbot)
+- [How it works](#how-it-works)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Team](#team)
 
 ## The problem
 
-- Opportunities reach Pakistani students as **social posts and forwards**, not official lists: scattered, in English, often closed, sometimes fake.
-- Eligibility is confusing (CGPA bars, degree level, **provincial domicile** quotas), so students skip what they'd win or waste weeks on what they can't.
-- A counsellor costs money most families don't have, and many students **think in Urdu or Punjabi**, not English.
+Every year, thousands of Pakistani students miss opportunities they could have won:
 
-## Why it's an agent, not a chatbot
-
-| | What the agent does | How |
-|---|---|---|
-| 🧠 | **Decides its own steps.** *"Find me a fully funded master's in Germany and plan it"* → it searches, checks eligibility, fact-checks, makes the plan, and remembers what matters, choosing among **14 tools** step by step. Every step streams live in the agent console. | Gemini function calling (multi-step loop, parallel tool calls) |
-| 🛡️ | **Fact-checks before it recommends.** Scam patterns (fees, "100% guaranteed", WhatsApp-only, CNIC requests), Qadam's verified list, where the link really goes, the official page, **Google Search** for the official programme and deadline (Google News when Search grounding has no quota), then a Gemini judge. Scams never reach the feed. | Gemini + Google Search grounding + rules |
-| ⏰ | **Acts on its own every day.** For each student: new strong matches → plan prepared; started-but-not-submitted with a deadline close → a nudge; then **one message in their language** by email/WhatsApp. Everything it did is logged on their feed. | Vercel cron + Gemini |
-| 📒 | **Remembers.** Notes about the student (worries, preferences) and every action, used in later conversations and daily runs. | Per-student memory in Redis |
+- **They hear too late.** Opportunities spread as Instagram posts and WhatsApp forwards, not official lists. Many are already closed by the time a student sees them.
+- **They apply for the wrong one.** Eligibility is confusing: CGPA cut-offs, degree level, provincial domicile quotas. Students skip what they would win and waste weeks on what they can't.
+- **They get scammed.** "Pay Rs 2,000 on JazzCash to confirm your seat" posts target exactly these students.
+- **Help costs money.** A counsellor is out of reach for most families, and many students think in Urdu or Punjabi, not English.
 
 ## What Qadam does
 
-| | Feature | Powered by |
+| | Feature | What the student gets |
 |---|---|---|
-| ⚡ | **4-tap onboarding** (about 30 seconds) on a phone, then an instant reveal: how many opportunities you qualify for, how many are fully funded, what closes this month. Or **talk** in Urdu, Punjabi, Roman Urdu or English: Qadam listens patiently (no cutting in), fills the profile live and replies **out loud**. Or upload a CV. | Gemini (speech, PDFs, images) + Gemini TTS |
-| 📲 | **Check a post.** Screenshot, link or text from Instagram/LinkedIn/WhatsApp → *"you can apply"* or *"not for you, because…"* in your language, **plus a live fact-check (real, suspicious or fake, with Google sources) and scam rules** (fees, agents, "guaranteed", money apps); a post that doesn't say who can apply gets *"check the official page"*. Installed on a phone, Qadam sits in the **Share** menu. | Gemini vision + Google Search + rules |
-| 👥 | **Community feed.** Checked posts reach other students once an admin approves them; students can report a listing, and three reports hide it. | — |
-| 🔎 | **Live discovery** daily, de-duplicated and ranked by a **deterministic matcher** that explains every score, checks age, gender, domicile and English rules, and marks listings that don't say who can apply as *check first*. Curated listings show the date they were last verified. | Rules (no AI guessing) |
-| 🤖 | **Agent pipeline** (Scout → Curator → Matcher → Strategist → Scribe) runs daily and from *Refresh my matches*. | Gemini for planning |
-| 🗓️ | **Prepare me fully.** A dated plan to the deadline, a **statement plan** (what each paragraph needs, from the student's real facts), and pointers for each application question. Qadam coaches; it doesn't write the essay. For hackathons: ideas, team roles and a pitch outline. | Gemini |
-| 📝 | **Document review.** Upload a CV/SOP/essay: a score for *this* opportunity, quoted lines to change with reasons, and what's missing. | Gemini |
-| ✅ | **Apply with Qadam.** Your details ready to copy into the official form, the papers Pakistani forms ask for, an **.ics calendar** file, a **WhatsApp share** link, and status tracking (submitted → interview → result). | — |
-| 💬 | **Ask Qadam**: the agent console. Type, speak or attach a screenshot/CV; watch each step it takes. | Gemini function calling |
-| 🎤 | **Interview rehearsal** with questions about the student's own application, and an **advisor chat** grounded in their confirmed matches. | Gemini |
-| 🔔 | **Email reminders** 7/3/1 days before deadlines and for new matches, in the student's language. Double opt-in, one-tap unsubscribe. WhatsApp is built but **off by default** (`WHATSAPP_ENABLED=1`) until numbers are verified. | Brevo (+ WhatsApp Cloud API) |
-| 🔒 | **Your data.** Download everything Qadam keeps, or delete your account, from the profile page. [Privacy](https://qadam-five-hazel.vercel.app/privacy) and [terms](https://qadam-five-hazel.vercel.app/terms) pages. Opened pages work offline. | — |
+| 🛡️ | **Scam check** | Paste a post, link or screenshot. Qadam checks it against scam patterns (fees, "guaranteed selection", personal numbers, CNIC requests), where the link really goes, the official programme page and Google Search, then answers in plain words: real, suspicious or fake. No sign-up needed. |
+| 🎯 | **Honest matches** | A daily feed of live opportunities ranked by a deterministic rules engine. Every "you qualify" has a rule behind it (degree, graduation year, CGPA, domicile, age, language), and every "doesn't fit" says why. |
+| ⚡ | **4-tap onboarding** | Degree, field, CGPA, city. About 30 seconds on a phone. Or just talk, in any of the four languages, or upload a CV. |
+| 🗓️ | **Plan to the deadline** | A dated plan for each application, a statement plan built from the student's real facts, and a document checklist. Qadam coaches; the words stay the student's own. |
+| 📝 | **Document review** | Upload a CV or statement and get a score for that specific opportunity, quoted lines to improve and what is missing. |
+| ✅ | **Apply with Qadam** | Details ready to copy into the official form, the papers Pakistani forms ask for, a calendar file, PDF and DOCX downloads, and status tracking from *submitted* to *result*. |
+| 🔔 | **Reminders** | Emails 7, 3 and 1 day before a deadline, and when a strong new match appears, in the student's language. Double opt-in and one-tap unsubscribe. |
+| 💬 | **Ask Qadam** | An agent console: type, speak or attach a screenshot and watch each step the agent takes. Includes interview rehearsal on the student's own application. |
+| 📲 | **WhatsApp scam check** | Forward a suspicious post to Qadam's WhatsApp number and get a verdict back (off until the business number is verified). |
+| 🔒 | **Student data** | Download everything Qadam stores, or delete the account, from the profile page. |
 
-Qadam **never submits or writes an application**: portals need the student's own account, panels look for the student's own voice, and students stay in control.
+Qadam **never submits or writes an application for the student.** Portals need the student's own account, panels look for the student's own voice, and the student stays in control.
 
-## How it's built
+<p align="center"><img src="docs/images/phone-landing.png" alt="Qadam on a phone" width="300" /></p>
 
-Next.js 16 · React 19 · TypeScript · Gemini 3 Flash / Flash-Lite + Gemini TTS · Upstash Redis · Vercel (cron, serverless).
+## Why it is an agent, not a chatbot
 
-- **An agent with guardrails.** Gemini plans and calls tools; rules decide eligibility, so a "you qualify" is never a hallucination. Posts a student asks about are always fact-checked, even if the model would skip it. Reminders need the student's yes.
-- **Rules decide eligibility, Gemini handles language.**
-- **Never stalls:** hedged Gemini requests race a second model when one is slow, model health is shared across instances, and every AI feature has a non-AI fallback.
-- **Safe by default:** HMAC-signed sessions, auth + rate limits on every endpoint, SSRF-safe link reading, consent + email confirmation before any message.
+| | Chatbot | Qadam |
+|---|---|---|
+| **Who starts?** | You ask, every time | It finds matches and messages you first |
+| **Deadlines** | Often out of date | Live listings, swept every morning |
+| **"Do I qualify?"** | Can guess wrong | Rule-checked against your profile |
+| **Scam posts** | No warning | Fact-checked, with sources |
+| **Memory** | Starts over | Tracks every application and plan |
 
-Details: **[docs/architecture.md](docs/architecture.md)**
+- **Decides its own steps.** Ask *"find me a fully funded master's in Germany and plan it"* and the agent searches, checks eligibility, fact-checks and plans, choosing among its tools step by step with Gemini function calling. Every step streams live.
+- **Acts every day on its own.** A daily run finds new strong matches, prepares plans and sends one reminder message per student.
+- **Remembers.** Per-student memory of preferences, worries and actions, used in later conversations.
+
+## How it works
+
+```
+ Live feeds ──► Scout ──► Curator ──► Matcher ──► Strategist ──► Scribe ──► Courier
+ (scholarships,  fetch    de-duplicate  rules engine   rank by fit     statement    PDF / DOCX
+  internships,   7 feeds  drop closed   scores 0-100   × urgency       plans        application
+  hackathons)                           with reasons                   (Gemini)     pack
+```
+
+- **Rules decide eligibility, Gemini handles language.** A "you qualify" is never a model guess.
+- **Every post a student asks about is fact-checked**, even when the model would skip it.
+- **Never stalls.** Slow Gemini calls race a second model, model health is shared across instances, and every AI feature has a non-AI fallback with a hard time limit.
+- **Safe by default.** Signed sessions, authentication and rate limits on every endpoint, SSRF-safe link fetching, and consent before any message is sent.
+
+Full details: [docs/architecture.md](docs/architecture.md).
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| App | Next.js 16 (App Router), React 19, TypeScript |
+| AI | Google Gemini (Flash and Flash-Lite, function calling, vision, Search grounding, TTS) |
+| Storage | Upstash Redis (local file fallback in development) |
+| Hosting | Vercel (serverless functions, daily cron) |
+| Messaging | Gmail SMTP or Brevo for email, Meta WhatsApp Cloud API |
+| Documents | pdf-lib, docx |
+
+## Getting started
+
+**Requirements:** Node.js 22 or newer.
+
+```bash
+git clone https://github.com/aminaahsan925/qadam.git
+cd qadam
+npm install
+cp .env.example .env.local
+```
+
+Add a free Gemini key from [Google AI Studio](https://aistudio.google.com/apikey) to `.env.local`:
+
+```bash
+GEMINI_API_KEY=your-key
+AUTH_SECRET=$(openssl rand -base64 32)
+```
+
+Start the app at http://localhost:3000:
+
+```bash
+npm run dev
+```
+
+No key? The app still runs: every AI feature falls back to a rule-based version.
+
+## Configuration
+
+Every variable is optional except `AUTH_SECRET` in production. Each one upgrades a fallback.
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | AI features; the model is chosen automatically if unset |
+| `AUTH_SECRET` | Signs session cookies (required in production) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | "Continue with Google" sign-in |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis storage |
+| `CRON_SECRET` | Locks the daily agent run to Vercel's scheduler |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_APP_PASSWORD` | Email reminders through Gmail |
+| `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email reminders through Brevo instead |
+| `WHATSAPP_ENABLED`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE`, `WHATSAPP_TEMPLATE_LANG` | WhatsApp reminders |
+| `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | WhatsApp scam-check bot webhook |
+| `APP_URL` | Public URL used in reminder links |
+| `AI_DAILY_BUDGET` | Gemini calls one student may make per day (default 250) |
+| `ADMIN_EMAILS` | Accounts that may approve community posts |
+| `CONTACT_EMAIL` | Shown on the privacy page |
+
+Deployment steps and troubleshooting: [docs/deploy.md](docs/deploy.md). WhatsApp setup: [docs/whatsapp-setup.md](docs/whatsapp-setup.md).
+
+## Testing
+
+```bash
+npm test              # unit and integration tests
+npm run typecheck     # TypeScript
+BASE=http://localhost:3000 npm run e2e   # full browser journey (Playwright + Chromium)
+```
+
+Latest results and what each suite covers: [docs/testing.md](docs/testing.md).
+
+## Project structure
+
+```
+src/
+  app/          Pages and API routes (Next.js App Router)
+    api/        Endpoints: agent, check, feed, prepare, review, reminders, whatsapp, cron …
+  agents/       The six-agent pipeline (Scout, Curator, Matcher, Strategist, Scribe, Courier)
+  lib/          Matcher, scam rules, Gemini client, storage, auth, notifications
+  data/         Curated opportunity list
+tests/          Unit, integration and end-to-end tests
+docs/           Architecture, API, deployment, testing and user guides
+public/         Logo, icons, mascot images, service worker
+```
 
 ## Documentation
 
-| Doc | For |
+| Document | For |
 |---|---|
-| [docs/user-guide.md](docs/user-guide.md) | Students: every feature, step by step |
-| [docs/architecture.md](docs/architecture.md) | Judges and developers: agents, Gemini usage, storage, security |
-| [docs/api.md](docs/api.md) | Every endpoint |
-| [docs/deploy.md](docs/deploy.md) | Deploying, environment variables, email/WhatsApp setup, troubleshooting |
-| [docs/testing.md](docs/testing.md) | Unit + end-to-end tests and the latest results |
-| [scripts/demo-script.md](scripts/demo-script.md) | The 3-minute demo |
+| [User guide](docs/user-guide.md) | Students: every feature, step by step |
+| [Architecture](docs/architecture.md) | Agents, Gemini usage, storage and security |
+| [API](docs/api.md) | Every endpoint |
+| [Deployment](docs/deploy.md) | Environment variables, email and WhatsApp setup |
+| [Testing](docs/testing.md) | Test suites and latest results |
+| [Demo script](scripts/demo-script.md) | The 3-minute demo |
 
-## Run it locally
+## A note on honesty
 
-```bash
-npm install
-cp .env.example .env.local   # add GEMINI_API_KEY (free at aistudio.google.com/apikey)
-npm run dev                  # http://localhost:3000
-```
+Live listings come from public feeds and posts students share. Qadam labels where each one came from, links the original, and asks students to confirm details on the official page. Curated listings show the date they were last checked.
 
-```bash
-npm test                                    # unit/integration tests
-npm run typecheck
-BASE=http://localhost:3000 npm run e2e      # full browser journey (needs Playwright + Chromium)
-```
+## Team
 
-Every environment variable is optional and only upgrades a fallback: see [docs/deploy.md](docs/deploy.md).
-
-## Honesty note
-
-Live listings come from public feeds and student-shared posts. Qadam labels them (*Live today*, *Shared by N students*),
-links the original, and asks students to confirm details on the official page. Curated deadlines carry the last known date.
+Built by **Amina Ahsan** and **Muneeb Shafiq**.
