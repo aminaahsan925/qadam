@@ -48,9 +48,9 @@ export default function TalkingMascot() {
       // Snap open, snap shut: a hand inside a sock, not a slow fade.
       open += (target - open) * (target > open ? 0.75 : 0.5);
       bob += (open - bob) * 0.18;
-      // Head flips back past the photo's own open mouth (−13° shut … +6° wide).
-      if (top.current) top.current.style.transform = `rotate(${-13 + open * 19}deg)`;
-      if (jaw.current) jaw.current.style.transform = `translateY(${open * 3.5}%) rotate(${open * 2}deg)`;
+      // Hand-puppet action: the head lifts and tips back, the jaw drops — eyes stay steady.
+      if (top.current) top.current.style.transform = `translateY(${-open * 2}%) rotate(${-11 + open * 11.5}deg)`;
+      if (jaw.current) jaw.current.style.transform = `translateY(${open * 2.5}%) rotate(${-open * 1.5}deg)`;
       // The whole puppet bounces and leans into each word.
       if (body.current) body.current.style.transform = `translateY(${-bob * 7}%) rotate(${Math.sin(now / 260) * 3 * bob - 2 * bob}deg) scale(${1 + bob * 0.04}, ${1 - bob * 0.03 + open * 0.05})`;
       raf = requestAnimationFrame(tick);
