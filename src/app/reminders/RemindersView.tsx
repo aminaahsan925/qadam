@@ -108,7 +108,7 @@ export default function RemindersView() {
           )}
           {state && (!state.channels.email || !state.channels.whatsapp) && (
             <p className="small muted" style={{ marginTop: 12 }}>
-              {!state.channels.email && "Email delivery switches on once the app's Brevo key is added. "}
+              {!state.channels.email && "Email delivery switches on once the app's email settings are added. "}
               {!state.channels.whatsapp && "WhatsApp delivery switches on once the app's WhatsApp Business number is connected."} Your settings are saved either way.
             </p>
           )}

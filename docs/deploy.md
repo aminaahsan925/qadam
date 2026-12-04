@@ -18,7 +18,8 @@ shows what is on, what is off, and how to fix it.
 | `AUTH_SECRET` | Signing session cookies (required in production) | Any long random string, e.g. `openssl rand -base64 32` |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Shared, durable storage | Vercel → **Storage → Create → Upstash (Redis)** → connect to the project; both variables are added for you. Pick the **Mumbai (ap-south-1)** region: functions run in `bom1` (see `vercel.json`), and every request makes several Redis calls |
 | `CRON_SECRET` | Locking the daily job to Vercel's scheduler | Any long random string |
-| `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email reminders | See *Email reminders* below |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_EMAIL`, `SMTP_APP_PASSWORD` | Email through Gmail (or any SMTP server) | See *Email reminders* below. Used instead of Brevo when set |
+| `BREVO_API_KEY`, `REMINDER_FROM_EMAIL` | Email through Brevo | See *Email reminders* below |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `WHATSAPP_TEMPLATE` | WhatsApp reminders | See *WhatsApp reminders* below |
 | `WHATSAPP_ENABLED` | Turning WhatsApp on | `1` to enable. Off by default: numbers aren't verified yet, so use it only for a pilot with known numbers |
 | `ADMIN_EMAILS` | Approving shared posts at `/admin/community` | Comma-separated addresses. With none set, a shared post is only shown to the student who shared it |
@@ -29,7 +30,22 @@ shows what is on, what is off, and how to fix it.
 | `GEMINI_MODEL`, `GEMINI_TTS_MODEL` | Pinning a model (not recommended) | Leave empty: Qadam picks and fails over automatically |
 | `WHATSAPP_TEMPLATE_LANG`, `WHATSAPP_API_VERSION` | WhatsApp details | Defaults `en` and `v23.0` |
 
-## 3. Email reminders (Brevo, free, about 10 minutes)
+## 3. Email reminders (Gmail or Brevo, free, about 10 minutes)
+
+Pick one. If both are set, Gmail SMTP is used.
+
+### Option A: Gmail SMTP
+
+1. Use a Gmail account made for the app (e.g. `qadam.app@gmail.com`), not a personal one: students will see it as the sender.
+2. Turn on **2-Step Verification** for it (Google Account → Security).
+3. Google Account → Security → **App passwords** → create one named "Qadam". Copy the 16 letters.
+4. In Vercel add `SMTP_HOST` = `smtp.gmail.com`, `SMTP_PORT` = `587`, `SMTP_EMAIL` = the Gmail address,
+   `SMTP_APP_PASSWORD` = the app password (spaces are fine). Mark the password **Sensitive**. Redeploy.
+
+Keep the app password out of chats, screenshots and the repo. If it leaks, delete it under App passwords and make a new one.
+Gmail sends about 500 emails a day from one account.
+
+### Option B: Brevo
 
 1. Create a free account at **brevo.com**.
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: enter your Gmail and click the link Brevo emails you. No domain needed.
@@ -75,6 +91,8 @@ To message any student, add a real business phone number to the app (Meta busine
 | Gemini: *quota / 429* (*Gemini quota*) | Free-tier limit; wait a minute. Qadam falls back to its offline advisor meanwhile. For a demo or real users, link a billing account to the key's Google Cloud project (aistudio.google.com/apikey shows the project): limits rise a lot, Google Search grounding turns on, and Flash-Lite costs cents per thousand requests. |
 | Google Search (fact-checker): *Last search failed … 429* | The free tier gives this key no Google Search grounding quota. Fact-checks still work using Google News. To turn grounding on: Google Cloud console → the project your Gemini key belongs to → **Billing** → link a billing account (aistudio.google.com/apikey shows the project). |
 | Storage: *Serverless /tmp* | Add Upstash Redis (step 2) so data is shared between instances. |
+| Email: *SMTP 535 … wrong email or app password* | `SMTP_APP_PASSWORD` must be an app password for the `SMTP_EMAIL` account, not the normal Gmail password; 2-Step Verification must be on. |
+| Email: *SMTP ETIMEDOUT / ECONNECTION* | Check `SMTP_HOST` and `SMTP_PORT` (Gmail: `smtp.gmail.com`, `587`). |
 | Email: *Brevo HTTP 401* in a test send | Wrong `BREVO_API_KEY`. |
 | Email: *Brevo HTTP 400 … sender* | `REMINDER_FROM_EMAIL` isn't a verified Brevo sender. |
 | WhatsApp: *HTTP 401 / 190* | Token expired; use a system-user token (step 3). |

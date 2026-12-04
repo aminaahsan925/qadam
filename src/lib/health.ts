@@ -3,7 +3,7 @@ import { readDiscovery, isStale } from "./discovery.ts";
 import { SOURCES } from "./sources.ts";
 import { geminiPing, geminiKey, SEARCH_STATUS_KEY, type SearchStatus } from "./gemini.ts";
 import { usingDevSecret } from "./seal.ts";
-import { emailConfigured, whatsappConfigured } from "./notify.ts";
+import { emailConfigured, emailProvider, emailSender, whatsappConfigured } from "./notify.ts";
 
 export type Status = "ok" | "warn" | "down";
 export interface Check {
@@ -121,8 +121,8 @@ export async function healthReport(opts: { forceGemini?: boolean } = {}): Promis
     id: "email",
     label: "Email reminders",
     status: emailConfigured() ? "ok" : "warn",
-    summary: emailConfigured() ? `Brevo configured · from ${process.env.REMINDER_FROM_EMAIL}` : "Not configured — students can opt in, but no emails are sent yet",
-    fix: emailConfigured() ? undefined : "Create a free Brevo account, verify your Gmail as a sender, then set BREVO_API_KEY and REMINDER_FROM_EMAIL in Vercel.",
+    summary: emailConfigured() ? `${emailProvider() === "smtp" ? `SMTP (${process.env.SMTP_HOST})` : "Brevo"} configured · from ${emailSender()}` : "Not configured — students can opt in, but no emails are sent yet",
+    fix: emailConfigured() ? undefined : "Either set SMTP_HOST=smtp.gmail.com, SMTP_PORT=587, SMTP_EMAIL and SMTP_APP_PASSWORD (a Gmail app password), or create a free Brevo account and set BREVO_API_KEY and REMINDER_FROM_EMAIL in Vercel.",
   });
   checks.push({
     id: "whatsapp",

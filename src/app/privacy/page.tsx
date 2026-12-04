@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <ul>
         <li><b>Google Gemini</b> reads your profile, CV, screenshots, voice notes and chat messages to match, explain and coach. Google&apos;s API terms apply.</li>
         <li><b>Upstash</b> (database) and <b>Vercel</b> (hosting) store and serve the data above.</li>
-        <li><b>Brevo</b> sends sign-in codes and reminder emails. <b>Meta (WhatsApp)</b> delivers WhatsApp reminders, only if you turn them on.</li>
+        <li><b>Google (Gmail)</b> or <b>Brevo</b>, whichever this deployment uses, sends confirmation and reminder emails. <b>Meta (WhatsApp)</b> delivers WhatsApp reminders, only if you turn them on.</li>
         <li><b>Google Sign-In</b> tells us your name and verified email, if you choose it.</li>
       </ul>
       <p>We don&apos;t sell your data or show ads. Qadam never submits an application for you; you do that yourself on the official site.</p>
