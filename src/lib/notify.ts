@@ -1,14 +1,62 @@
+import nodemailer, { type Transporter } from "nodemailer";
+
 /**
- * Outbound messages. Email goes through Brevo (free tier, a verified single
- * sender — no domain needed); WhatsApp through the Meta WhatsApp Cloud API.
+ * Outbound messages. Email goes through SMTP (e.g. Gmail with an app password)
+ * when SMTP_* is set, otherwise through Brevo (free tier, a verified single
+ * sender, no domain needed); WhatsApp through the Meta WhatsApp Cloud API.
  * Each sender reports "not_configured" instead of failing when its keys are absent.
  */
 
 export type SendStatus = "sent" | "not_configured" | "unconfirmed" | "error";
 export interface SendResult { channel: "email" | "whatsapp"; status: SendStatus; detail?: string }
 
+export type EmailProvider = "smtp" | "brevo";
+
+/** SMTP wins when both are set: an operator who added SMTP_* meant to use it. */
+export function emailProvider(): EmailProvider | null {
+  if (process.env.SMTP_HOST?.trim() && process.env.SMTP_EMAIL?.trim() && process.env.SMTP_APP_PASSWORD?.trim()) return "smtp";
+  if (process.env.BREVO_API_KEY?.trim() && process.env.REMINDER_FROM_EMAIL?.trim()) return "brevo";
+  return null;
+}
+
 export function emailConfigured(): boolean {
-  return Boolean(process.env.BREVO_API_KEY?.trim() && process.env.REMINDER_FROM_EMAIL?.trim());
+  return emailProvider() !== null;
+}
+
+/** The address emails come from. Gmail rewrites any other From to the signed-in account, so SMTP uses SMTP_EMAIL. */
+export function emailSender(): string | null {
+  const p = emailProvider();
+  return p === "smtp" ? process.env.SMTP_EMAIL!.trim() : p === "brevo" ? process.env.REMINDER_FROM_EMAIL!.trim() : null;
+}
+
+type MailTransport = Pick<Transporter, "sendMail">;
+let transport: { key: string; t: MailTransport } | null = null;
+
+/** Tests swap in a fake transport; pass null to go back to the real one. */
+export function setMailTransportForTests(t: MailTransport | null): void {
+  transport = t ? { key: "test", t } : null;
+}
+
+function smtpTransport(): MailTransport {
+  const host = process.env.SMTP_HOST!.trim();
+  const port = Number(process.env.SMTP_PORT?.trim() || 587);
+  const user = process.env.SMTP_EMAIL!.trim();
+  // Google shows app passwords in groups of four ("abcd efgh ..."); the spaces aren't part of it.
+  const pass = process.env.SMTP_APP_PASSWORD!.replace(/\s+/g, "");
+  const key = `${host}:${port}:${user}:${pass.length}`;
+  if (transport && (transport.key === "test" || transport.key === key)) return transport.t;
+  const t = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465, // 465 is TLS from the start; 587 upgrades with STARTTLS
+    requireTLS: port !== 465,
+    auth: { user, pass },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  transport = { key, t };
+  return t;
 }
 /**
  * WhatsApp stays off unless the operator turns it on with WHATSAPP_ENABLED=1. Numbers are
@@ -33,7 +81,27 @@ export async function sendEmail(
   msg: { to: string; name?: string; subject: string; html: string; text: string; unsubscribeUrl?: string },
   fetchImpl: typeof fetch = fetch,
 ): Promise<SendResult> {
-  if (!emailConfigured()) return { channel: "email", status: "not_configured", detail: "Add BREVO_API_KEY and REMINDER_FROM_EMAIL in Vercel." };
+  const provider = emailProvider();
+  if (!provider) return { channel: "email", status: "not_configured", detail: "Add SMTP_HOST, SMTP_EMAIL and SMTP_APP_PASSWORD (or BREVO_API_KEY and REMINDER_FROM_EMAIL) in Vercel." };
+  if (provider === "smtp") {
+    try {
+      const from = process.env.SMTP_EMAIL!.trim();
+      await smtpTransport().sendMail({
+        from: { name: "Qadam", address: from },
+        to: msg.name ? { name: msg.name, address: msg.to } : msg.to,
+        subject: msg.subject,
+        html: msg.html,
+        text: msg.text,
+        ...(msg.unsubscribeUrl ? { list: { unsubscribe: msg.unsubscribeUrl } } : {}),
+      });
+      return { channel: "email", status: "sent" };
+    } catch (e) {
+      const err = e as Error & { responseCode?: number; code?: string };
+      // Never echo the password; nodemailer's messages don't include it, but keep the detail short.
+      const hint = err.responseCode === 535 || err.code === "EAUTH" ? " (wrong email or app password; Gmail needs an app password, not your normal one)" : "";
+      return { channel: "email", status: "error", detail: `SMTP ${err.responseCode ?? err.code ?? "error"}: ${err.message.slice(0, 200)}${hint}` };
+    }
+  }
   try {
     const res = await post(
       "https://api.brevo.com/v3/smtp/email",
