@@ -65,7 +65,7 @@ export default function Landing({ signedIn = false }: { signedIn?: boolean }) {
           <span aria-hidden="true" className="ql-dots l" />
           <span aria-hidden="true" className="ql-dots r" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/mascot.webp" alt="Qadam, a friendly blue guide with a backpack and a map, taking a step forward" width={1000} height={750} />
+          <img src="/mascot.webp" alt="Qadam, a friendly blue and white striped puppet with big eyes and a happy open smile" width={1000} height={750} />
           <div className="ql-float2 a fl">
             <span className="ql-ico" style={{ background: "#E4EDFC" }}><Check /></span>
             <span><b>Chevening</b><small>Verified source</small></span>
