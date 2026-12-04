@@ -83,9 +83,9 @@ export default function RemindersView() {
             <span className="rem-toggle"><input type="checkbox" checked={emailOn} onChange={(e) => setEmailOn(e.target.checked)} /><i /></span>
             <span><b>Email</b><small>{state?.contact.email ?? "…"}{state?.contact.emailOn && (state.contact.emailVerified ? " · confirmed ✓" : " · waiting for you to confirm")}</small></span>
           </label>
-          <label className="rem-row">
-            <span className="rem-toggle"><input type="checkbox" checked={waOn} onChange={(e) => setWaOn(e.target.checked)} /><i /></span>
-            <span><b>WhatsApp</b><small>Your number, e.g. 0300 1234567</small></span>
+          <label className="rem-row" style={state && !state.channels.whatsapp ? { opacity: 0.55 } : undefined}>
+            <span className="rem-toggle"><input type="checkbox" checked={waOn} disabled={Boolean(state && !state.channels.whatsapp)} onChange={(e) => setWaOn(e.target.checked)} /><i /></span>
+            <span><b>WhatsApp</b><small>{state && !state.channels.whatsapp ? "Coming soon — use email for now" : "Your number, e.g. 0300 1234567"}</small></span>
           </label>
           <input className="rem-phone" inputMode="tel" placeholder="0300 1234567" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <label className="rem-consent">
